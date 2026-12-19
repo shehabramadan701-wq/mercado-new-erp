@@ -281,3 +281,13 @@ dialog.modal::backdrop { background: rgba(15, 24, 34, .55); }
 .grid-sheet td { padding: 4px; }
 .grid-sheet input { min-height: 36px; padding: 4px 8px; min-width: 110px; border-radius: 6px; }
 
+
+/* ---------- مخزن المعرض (الهدايا والدروع) ---------- */
+.gift-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.gift { border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+.gift h3 { margin: 0; font-size: 1rem; }
+.gift p { margin: 0; }
+.gift-art { aspect-ratio: 4 / 3; border-radius: 8px; background: var(--bg); display: grid; place-items: center; overflow: hidden; color: var(--muted); font-size: .85rem; }
+.gift-art img { width: 100%; height: 100%; object-fit: contain; }
+.gift-carousel { display: flex; align-items: center; justify-content: space-between; text-align: center; gap: 6px; }
+.variant-row { border-bottom: 1px dashed var(--line); padding-bottom: 10px; margin-bottom: 10px; }

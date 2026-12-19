@@ -1,43 +1,23 @@
-// صفحة المعرض: بيانات ومخزن منفصلين تمامًا عن النظام الرئيسي
-// بتستخدم نفس شاشات المخزن، بس على showroomStore.
+// صفحة المعرض: مخزن الهدايا والدروع ببيانات منفصلة تمامًا عن النظام الرئيسي
+// التابات منقولة من برنامج "مخزن الهدايا والدروع" (المخزن، الجرد والتقارير، الوارد والتلفيات).
 import { useCallback, useEffect, useState } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { ArrowRight, ListChecks, LogOut, Menu, Moon, Sun, Warehouse as WarehouseIcon } from 'lucide-react'
+import { ArrowRight, ClipboardList, LogOut, Menu, Moon, PackagePlus, Sun, Warehouse as WarehouseIcon } from 'lucide-react'
 import { AppProvider, useApp } from '../data/AppContext'
 import { showroomStore } from '../data/stores'
-import { makeAccess, staffLabel } from '../logic/access'
+import { staffLabel } from '../logic/access'
 import { useTheme } from '../components/Layout'
-import Warehouse from '../pages/warehouse/Warehouse'
-import QuickCount from '../pages/warehouse/QuickCount'
+import Stock from './Stock'
+import Reports from './Reports'
+import Inventory from './Inventory'
 
 const PAGES = [
   ['', 'المخزن', WarehouseIcon],
-  ['count', 'الجرد', ListChecks],
+  ['reports', 'الجرد والتقارير', ClipboardList],
+  ['inventory', 'وارد وتلفيات وجرد فعلي', PackagePlus],
 ]
 
-// صلاحيات المعرض: أي حد بيدخل المعرض بيدير مخزنه (مفيش أوامر شغل هنا)
-function showroomAccess(d, main) {
-  const base = makeAccess(d, main.user)
-  return {
-    ...base,
-    me: main.me,
-    isManager: main.isManager,
-    accounting: main.accounting,
-    can: (k) => (k === 'stockExport' || k === 'stockExportCost' ? true : main.can(k)),
-    invManage: () => true,
-    invUse: () => true,
-    stockAdmin: () => true,
-    canCount: () => true,
-    stockAccess: (m) => !!m,
-    stockMaterials: () => d.materials,
-    canSeeWarehouse: () => true,
-    visibleJobs: () => [],
-    invJobs: () => [],
-    jobAccessible: () => false,
-  }
-}
-
-function ShowroomLayout({ onSignOut, onlyShowroom }) {
+function ShowroomLayout({ onSignOut, onlyShowroom, staff }) {
   const { a } = useApp()
   const { pathname } = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -72,8 +52,9 @@ function ShowroomLayout({ onSignOut, onlyShowroom }) {
         </header>
         <main className="page">
           <Routes>
-            <Route index element={<Warehouse title="مخزن المعرض" />} />
-            <Route path="count" element={<QuickCount />} />
+            <Route index element={<Stock />} />
+            <Route path="reports" element={<Reports staff={staff} />} />
+            <Route path="inventory" element={<Inventory />} />
             <Route path="*" element={<Navigate to="/showroom" replace />} />
           </Routes>
         </main>
@@ -83,11 +64,11 @@ function ShowroomLayout({ onSignOut, onlyShowroom }) {
 }
 
 export default function Showroom({ onSignOut }) {
-  const { a: main, notify } = useApp()
-  const accessFor = useCallback((d) => showroomAccess(d, main), [main])
+  const { data, a: main, notify } = useApp()
+  const accessFor = useCallback(() => main, [main]) // نفس الموظف وصلاحياته، على بيانات المعرض
   return (
     <AppProvider store={showroomStore} accessFor={accessFor} notify={notify}>
-      <ShowroomLayout onSignOut={onSignOut} onlyShowroom={main.home() === '/showroom'} />
+      <ShowroomLayout onSignOut={onSignOut} onlyShowroom={main.home() === '/showroom'} staff={data.staff} />
     </AppProvider>
   )
 }

@@ -50,7 +50,7 @@ export default function Backup() {
         <p>المعرض ليه بيانات ومخزن منفصلين؛ ليه نسخة احتياطية لوحده.</p>
         <div className="actions">
           <button onClick={() => download('Mercado-showroom-' + day() + '.json', JSON.stringify(showroomStore.get()))}>تصدير نسخة المعرض</button>
-          <label className="btn">استيراد نسخة المعرض<input type="file" hidden accept=".json,application/json" onChange={(e) => restore(e, showroomStore, (d) => { if (!d.inventory) throw new Error('الملف ده مش نسخة المعرض') })} /></label>
+          <label className="btn">استيراد نسخة المعرض<input type="file" hidden accept=".json,application/json" onChange={(e) => restore(e, showroomStore, (d) => { if (!d.items) throw new Error('الملف ده مش نسخة المعرض') })} /></label>
         </div>
       </Card>
       <Card title="البدء من جديد">

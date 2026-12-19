@@ -30,17 +30,15 @@ export function emptyMain() {
 }
 
 // المعرض: داتا ومخزن منفصلين تمامًا عن النظام الرئيسي
+// مخزن الهدايا والدروع: أصناف بألوان/مقاسات + حركات
 export function emptyShowroom() {
   return {
-    version: 1,
-    jobs: [],
-    staff: [],
-    materials: [],
-    services: [],
-    vendorBook: [],
-    inventory: emptyInventory(),
-    materialDirectory: { families: [], makers: [] },
-    variantLists: {},
+    version: 2,
+    items: [],
+    moves: [],
+    categories: ['نوت بوك', 'أقلام', 'كراتة', 'مجات معدن', 'ميداليات', 'فلاشات', 'دروع', 'أخرى'],
+    departments: [],
+    suppliers: [],
   }
 }
 
