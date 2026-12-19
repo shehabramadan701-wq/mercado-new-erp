@@ -1,0 +1,197 @@
+// القطع المشتركة: نافذة، حقول، جدول، تبويبات، شارة
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { X } from 'lucide-react'
+import { isImage, readForm } from '../logic/util'
+
+// نافذة منبثقة (التفاصيل والفورمات)
+export function Modal({ title, onClose, narrow, children }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const dialog = ref.current
+    if (!dialog.open) dialog.showModal()
+    return () => dialog.open && dialog.close()
+  }, [])
+  return createPortal(
+    <dialog
+      ref={ref}
+      className={'modal' + (narrow ? ' narrow' : '')}
+      onCancel={(e) => {
+        e.preventDefault()
+        onClose()
+      }}
+    >
+      <div className="modal-head">
+        <h2>{title}</h2>
+        <button className="sm" onClick={onClose}>
+          <X size={18} /> إغلاق
+        </button>
+      </div>
+      <div className="modal-body">{children}</div>
+    </dialog>,
+    document.body,
+  )
+}
+
+// نافذة فيها فورم: بتقرأ الخانات وتعرض الخطأ وتقفل لوحدها بعد الحفظ
+export function FormModal({ title, onClose, onSubmit, submitLabel = 'حفظ', narrow = true, busy = false, children }) {
+  const [error, setError] = useState('')
+  function handle(e) {
+    e.preventDefault()
+    try {
+      if (onSubmit(readForm(e.currentTarget), e.currentTarget) !== false) onClose()
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+  return (
+    <Modal title={title} onClose={onClose} narrow={narrow}>
+      <form className="form" onSubmit={handle} onInput={() => error && setError('')}>
+        {children}
+        <p className="error full" role="alert">{error}</p>
+        <div className="modal-foot full">
+          <button className="primary" disabled={busy}>{submitLabel}</button>
+          <button type="button" onClick={onClose}>إلغاء</button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+export function Field({ label, hint, full, ...props }) {
+  return (
+    <label className={'field' + (full ? ' full' : '')}>
+      {label}
+      <input {...props} />
+      {hint && <span className="hint">{hint}</span>}
+    </label>
+  )
+}
+
+export function NumberField({ step = 'any', min = 0, ...props }) {
+  return <Field type="number" step={step} min={min} {...props} />
+}
+
+// options: قائمة نصوص أو [{value, label}]
+export function Select({ label, options, placeholder, full, hint, ...props }) {
+  return (
+    <label className={'field' + (full ? ' full' : '')}>
+      {label}
+      <select {...props}>
+        {placeholder !== undefined && <option value="">{placeholder}</option>}
+        {options.map((o) => {
+          const item = typeof o === 'object' ? o : { value: o, label: o }
+          return <option key={item.value} value={item.value}>{item.label}</option>
+        })}
+      </select>
+      {hint && <span className="hint">{hint}</span>}
+    </label>
+  )
+}
+
+export function TextArea({ label, full = true, ...props }) {
+  return (
+    <label className={'field' + (full ? ' full' : '')}>
+      {label}
+      <textarea {...props} />
+    </label>
+  )
+}
+
+export function Check({ label, ...props }) {
+  return (
+    <label className="check">
+      <input type="checkbox" {...props} /> {label}
+    </label>
+  )
+}
+
+// جدول: head = عناوين، rows = صفوف (كل صف قائمة خانات)
+export function Table({ head, rows, empty = 'لا توجد نتائج.' }) {
+  return (
+    <div className="tablewrap">
+      <table>
+        <thead>
+          <tr>{head.map((h, i) => <th key={i}>{h}</th>)}</tr>
+        </thead>
+        <tbody>
+          {rows.length ? (
+            rows.map((r, i) => (
+              <tr key={i}>{r.map((c, k) => <td key={k}>{c ?? '—'}</td>)}</tr>
+            ))
+          ) : (
+            <tr>
+              <td colSpan={head.length} className="empty">{empty}</td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+export function Tabs({ tabs, value, onChange }) {
+  return (
+    <div className="tabs" role="tablist">
+      {tabs.map((t) => {
+        const [key, label] = Array.isArray(t) ? t : [t, t]
+        return (
+          <button key={key} type="button" aria-pressed={value === key} onClick={() => onChange(key)}>
+            {label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+export function Pill({ tone = '', children }) {
+  return <span className={'pill ' + tone}>{children}</span>
+}
+
+export function Empty({ children }) {
+  return <div className="empty">{children}</div>
+}
+
+export function Thumb({ src }) {
+  return isImage(src) ? <img className="thumb" src={src} alt="" /> : null
+}
+
+export function Card({ title, actions, children }) {
+  return (
+    <section className="card">
+      {(title || actions) && (
+        <div className="card-head">
+          {title && <h2>{title}</h2>}
+          {actions}
+        </div>
+      )}
+      {children}
+    </section>
+  )
+}
+
+// طباعة: يحط المحتوى في ورقة ويفتح نافذة الطباعة
+export function usePrint() {
+  const [paper, setPaper] = useState(null)
+  useEffect(() => {
+    if (!paper) return
+    const t = setTimeout(() => {
+      window.print()
+      setPaper(null)
+    }, 50)
+    return () => clearTimeout(t)
+  }, [paper])
+  const sheet = paper
+    ? createPortal(
+        <section className="paper print-only">
+          <b>MERCADO</b>
+          <h1>{paper.title}</h1>
+          <p>{new Date().toLocaleDateString('ar-EG')}</p>
+          {paper.body}
+        </section>,
+        document.body,
+      )
+    : null
+  return [(title, body) => setPaper({ title, body }), sheet]
+}

@@ -1,0 +1,52 @@
+// قائمة أوامر الشغل (وكمان قسم التصميم)
+import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { useApp } from '../../data/AppContext'
+import { Card, Pill, Table, Tabs } from '../../components/ui'
+import { DONE, overdue, stageTone } from '../../logic/jobs'
+import { matches } from '../../logic/util'
+import JobDetails from './JobDetails'
+
+const SECTIONS = [['all', 'الكل'], ['open', 'قيد التنفيذ'], ['late', 'متأخر'], ['done', 'تم التسليم']]
+
+export function JobsTable({ jobs, onOpen }) {
+  return (
+    <Table
+      head={['الأمر', 'العميل', 'الشغل المطلوب', 'المرحلة', 'التسليم', '']}
+      rows={jobs.map((j) => [
+        <span className="ltr">{j.code}</span>,
+        j.client,
+        j.title,
+        <Pill tone={stageTone(j.stage)}>{j.approval === 'pending' ? 'بانتظار اعتماد المدير' : j.stage}</Pill>,
+        <span className={overdue(j) ? 'late' : ''}>{j.due}{overdue(j) ? ' · متأخر' : ''}</span>,
+        <button className="sm" onClick={() => onOpen(j.id)}>فتح</button>,
+      ])}
+    />
+  )
+}
+
+export default function Jobs({ mode }) {
+  const { a } = useApp()
+  const [params] = useSearchParams()
+  const [section, setSection] = useState(params.get('show') || 'all')
+  const [query, setQuery] = useState('')
+  const [open, setOpen] = useState(null)
+
+  const design = mode === 'design'
+  const jobs = a.visibleJobs()
+    .filter((j) => !design || j.stage === 'تصميم' || a.myLines(j).some((i) => /تصميم/.test(i.stage)))
+    .filter((j) => section === 'all' || (section === 'late' ? overdue(j) : section === 'done' ? j.stage === DONE : j.stage !== DONE))
+    .filter((j) => matches([j.code, j.client, j.title, j.owner, ...j.items.map((i) => i.name)].join(' '), query))
+    .sort((x, y) => x.due.localeCompare(y.due))
+
+  return (
+    <Card title={design ? 'أوامر التصميم' : 'قائمة أوامر الشغل'}>
+      <div className="toolbar">
+        <input type="search" placeholder="ابحث بالعميل أو رقم الأمر" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="بحث في الأوامر" />
+      </div>
+      {!design && <Tabs tabs={SECTIONS} value={section} onChange={setSection} />}
+      <JobsTable jobs={jobs} onOpen={setOpen} />
+      {open && <JobDetails jobId={open} onClose={() => setOpen(null)} />}
+    </Card>
+  )
+}
