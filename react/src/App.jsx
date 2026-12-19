@@ -23,6 +23,7 @@ import Expenses from './pages/accounts/Expenses'
 import Assets from './pages/accounts/Assets'
 import Salaries from './pages/accounts/Salaries'
 import Finance from './pages/accounts/Finance'
+import Moderator from './pages/moderator/Moderator'
 import Showroom from './showroom/Showroom'
 
 // يمنع فتح صفحة من غير صلاحية
@@ -70,6 +71,7 @@ export default function App() {
           <Route path="design" element={<Guard allow={(a) => a.isManager || a.inDept('التصميم')}><Jobs mode="design" /></Guard>} />
           <Route path="warehouse" element={<Guard allow={(a) => a.canSeeWarehouse()}><Warehouse /></Guard>} />
           <Route path="count" element={<Guard allow={(a) => a.canCount()}><QuickCount /></Guard>} />
+          <Route path="moderator" element={<Guard allow={(a) => a.accounting()}><Moderator /></Guard>} />
           <Route path="team" element={<Guard allow={(a) => a.isManager}><Team /></Guard>} />
           <Route path="backup" element={<Guard allow={(a) => a.isManager}><Backup /></Guard>} />
           <Route path="accounts/rates" element={<Guard allow={(a) => a.accounting()}><Rates /></Guard>} />

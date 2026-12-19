@@ -1,10 +1,10 @@
 // المنتجات ومواصفاتها (اللي الموظف بيختار منها وقت الطلب)
 import { useState } from 'react'
-import { useApp } from '../data/AppContext'
-import { Card, Field, Modal, NumberField, Table, Thumb } from '../components/ui'
-import { matName } from '../logic/inventory'
-import { saveProduct, splitList } from '../logic/catalog'
-import { money, readForm, shrinkImage, unique } from '../logic/util'
+import { useApp } from '../../data/AppContext'
+import { Card, Field, Modal, NumberField, Table, Thumb } from '../../components/ui'
+import { matName } from '../../logic/inventory'
+import { saveProduct, splitList } from '../../logic/catalog'
+import { money, readForm, shrinkImage, unique } from '../../logic/util'
 
 function ProductForm({ product, onClose }) {
   const { data, commit, notify } = useApp()

@@ -1,10 +1,10 @@
 // الفئات والشركات المصنّعة + الموردون
 import { useState } from 'react'
-import { useApp } from '../data/AppContext'
-import { Card, Field, FormModal, Select, Table } from '../components/ui'
-import { SHORT_TYPES } from '../logic/inventory'
-import { attachMaker, directory, makersOf, saveVendor } from '../logic/catalog'
-import { check, norm } from '../logic/util'
+import { useApp } from '../../data/AppContext'
+import { Card, Field, FormModal, Select, Table } from '../../components/ui'
+import { SHORT_TYPES } from '../../logic/inventory'
+import { attachMaker, directory, makersOf, saveVendor } from '../../logic/catalog'
+import { check, norm } from '../../logic/util'
 
 export function Directory() {
   const { data, commit } = useApp()

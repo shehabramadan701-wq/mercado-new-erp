@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, Clock, Inbox, ClipboardList, CheckCircle2, Wallet, PenTool, Package, ListChecks,
-  Users, TrendingUp, Download, Store, Plus, Menu, Moon, Sun, LogOut, ChevronDown, ChevronLeft,
+  Users, TrendingUp, Settings, Download, Store, Plus, Menu, Moon, Sun, LogOut, ChevronDown, ChevronLeft,
 } from 'lucide-react'
 import { useApp } from '../data/AppContext'
 import { staffLabel } from '../logic/access'
@@ -16,6 +16,7 @@ const TITLES = {
   '/jobs': 'أوامر الشغل',
   '/approvals': 'طلبات الاعتماد',
   '/design': 'قسم التصميم',
+  '/moderator': 'موديريتور · إدارة المنتجات والخامات',
   '/warehouse': 'المخزن',
   '/count': 'الجرد السريع',
   '/team': 'الموارد البشرية · فريق العمل',
@@ -94,6 +95,7 @@ export default function Layout({ onSignOut }) {
             {accountsOpen && links.map(([to, label]) => <NavLink key={to} to={to} className="sub">{label}</NavLink>)}
           </>
         )}
+        {a.accounting() && item('/moderator', 'موديريتور', Settings)}
         {(a.isManager || a.inDept('التصميم')) && item('/design', 'التصميم', PenTool)}
         {a.canSeeWarehouse() && item('/warehouse', 'المخزن', Package)}
         {a.canCount() && item('/count', 'الجرد السريع', ListChecks)}

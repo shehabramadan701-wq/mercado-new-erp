@@ -1,12 +1,12 @@
 // الخامات بمواصفاتها (نفس شاشة الموديريتور): القائمة يمين، والاختيارات كأزرار
 // mode="prices": تعديل الأسعار.  mode="opening": تسجيل رصيد افتتاحي.
 import { useState } from 'react'
-import { useApp } from '../data/AppContext'
-import { Card, Field, FormModal, NumberField, Select } from '../components/ui'
-import { SHORT_TYPES, balances, getMat, matTotal, unitName } from '../logic/inventory'
-import { addVariants, directory, openingStock } from '../logic/catalog'
-import { check, matches, money, notNegative, round, unique } from '../logic/util'
-import { MaterialForm, UnitsModal } from '../pages/warehouse/dialogs'
+import { useApp } from '../../data/AppContext'
+import { Card, Field, FormModal, NumberField, Select } from '../../components/ui'
+import { SHORT_TYPES, balances, getMat, matTotal, unitName } from '../../logic/inventory'
+import { addVariants, directory, openingStock } from '../../logic/catalog'
+import { check, matches, money, notNegative, round, unique } from '../../logic/util'
+import { MaterialForm, UnitsModal } from '../warehouse/dialogs'
 
 const groupKey = (m) => [m.family, m.name, m.inv.type].join('|')
 
@@ -82,7 +82,7 @@ function OpeningForm({ m, onClose }) {
     <FormModal title={'رصيد افتتاحي · ' + m.name} onClose={onClose} submitLabel="تسجيل الرصيد"
       onSubmit={(f) => commit((d) => openingStock(d, a, getMat(d, m.id), { ...f, packages: Number(packages), content: Number(content), total: f.total === '' || Number.isNaN(f.total) ? auto : f.total }), 'تم تسجيل الرصيد الافتتاحي')}>
       <Field label="بادئة الكود" name="code" required defaultValue={'SR-' + (data.inventory.lots.length + 1)} />
-      <Field label="المكان" name="location" required defaultValue="المعرض" />
+      <Field label="المكان" name="location" required defaultValue="المخزن" />
       <NumberField label="عدد الوحدات" step="1" min="1" max="500" value={packages} onChange={(e) => setPackages(e.target.value)} />
       <NumberField label={'محتوى كل وحدة (' + unitName(m) + ')'} value={content} disabled={m.inv.type === 'sheet'} onChange={(e) => setContent(e.target.value)} />
       <NumberField label="إجمالي التكلفة" name="total" placeholder={String(auto)} hint={'لو سبتها فاضية: ' + money(auto) + ' ج.م'} />
@@ -166,7 +166,7 @@ export default function Catalog({ mode }) {
       title={mode === 'opening' ? 'الجرد الافتتاحي' : 'الخامات والمواصفات'}
       actions={<button className="primary" onClick={() => setAdding(true)}>+ خامة جديدة</button>}
     >
-      {mode === 'opening' && <p className="hint">اختار الخامة والمواصفة، وسجّل اللي موجود فعلًا في المعرض كرصيد افتتاحي.</p>}
+      {mode === 'opening' && <p className="hint">اختار الخامة والمواصفة، وسجّل اللي موجود فعلًا في المخزن كرصيد افتتاحي.</p>}
       <div className="split">
         <div className="picklist">
           <input type="search" placeholder="ابحث في الخامات" value={query} onChange={(e) => setQuery(e.target.value)} />

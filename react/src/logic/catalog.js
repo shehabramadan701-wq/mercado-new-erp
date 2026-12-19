@@ -1,4 +1,4 @@
-// دليل الخامات والمنتجات (شاشات المعرض/الموديريتور) + نقل الدليل بين نسختين
+// دليل الخامات والمنتجات (شاشات الموديريتور) + نقل الدليل بين نسختين
 import { check, newId, norm, round, unique } from './util'
 import { SHORT_TYPES, getMat, lotHold, lotQty, matName, receive, rememberChoices } from './inventory'
 

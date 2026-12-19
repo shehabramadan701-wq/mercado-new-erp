@@ -2,25 +2,17 @@
 // بتستخدم نفس شاشات المخزن، بس على showroomStore.
 import { useCallback, useEffect, useState } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { ArrowRight, Boxes, Building2, FileInput, LogOut, Menu, Moon, Package, ShoppingBag, Sun, Truck, Warehouse as WarehouseIcon } from 'lucide-react'
+import { ArrowRight, ListChecks, LogOut, Menu, Moon, Sun, Warehouse as WarehouseIcon } from 'lucide-react'
 import { AppProvider, useApp } from '../data/AppContext'
 import { showroomStore } from '../data/stores'
 import { makeAccess, staffLabel } from '../logic/access'
 import { useTheme } from '../components/Layout'
 import Warehouse from '../pages/warehouse/Warehouse'
-import Catalog from './Catalog'
-import Products from './Products'
-import { Directory, Vendors } from './Directory'
-import Transfer from './Transfer'
+import QuickCount from '../pages/warehouse/QuickCount'
 
 const PAGES = [
-  ['', 'مخزن المعرض', WarehouseIcon],
-  ['materials', 'الخامات', Boxes],
-  ['products', 'المنتجات والمواصفات', ShoppingBag],
-  ['directory', 'الفئات والشركات', Building2],
-  ['vendors', 'الموردون', Truck],
-  ['opening', 'الجرد الافتتاحي', Package],
-  ['transfer', 'نقل البيانات', FileInput],
+  ['', 'المخزن', WarehouseIcon],
+  ['count', 'الجرد', ListChecks],
 ]
 
 // صلاحيات المعرض: أي حد بيدخل المعرض بيدير مخزنه (مفيش أوامر شغل هنا)
@@ -81,12 +73,7 @@ function ShowroomLayout({ onSignOut, onlyShowroom }) {
         <main className="page">
           <Routes>
             <Route index element={<Warehouse title="مخزن المعرض" />} />
-            <Route path="materials" element={<Catalog key="prices" mode="prices" />} />
-            <Route path="products" element={<Products />} />
-            <Route path="directory" element={<Directory />} />
-            <Route path="vendors" element={<Vendors />} />
-            <Route path="opening" element={<Catalog key="opening" mode="opening" />} />
-            <Route path="transfer" element={<Transfer />} />
+            <Route path="count" element={<QuickCount />} />
             <Route path="*" element={<Navigate to="/showroom" replace />} />
           </Routes>
         </main>

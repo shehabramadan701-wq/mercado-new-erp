@@ -1,10 +1,10 @@
 // نقل الدليل (الخامات، المنتجات، الفئات، الموردين، الأسعار، الأرصدة) بملف
 import { useState } from 'react'
-import { useApp } from '../data/AppContext'
-import { Card, Check } from '../components/ui'
-import { matName } from '../logic/inventory'
-import { exportCatalog, importPlan } from '../logic/catalog'
-import { day, download, readForm } from '../logic/util'
+import { useApp } from '../../data/AppContext'
+import { Card, Check } from '../../components/ui'
+import { matName } from '../../logic/inventory'
+import { exportCatalog, importPlan } from '../../logic/catalog'
+import { day, download, readForm } from '../../logic/util'
 
 function Export() {
   const { data, notify } = useApp()
