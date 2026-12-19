@@ -5,7 +5,7 @@ import { AppProvider, useApp } from './data/AppContext'
 import { getUser, mainStore, setUser } from './data/stores'
 import { makeAccess } from './logic/access'
 import Login from './components/Login'
-import Layout from './components/Layout'
+import Layout, { canExpenses } from './components/Layout'
 import Overview from './pages/Overview'
 import Today from './pages/Today'
 import Requests from './pages/requests/Requests'
@@ -15,7 +15,14 @@ import Warehouse from './pages/warehouse/Warehouse'
 import QuickCount from './pages/warehouse/QuickCount'
 import Team from './pages/Team'
 import Backup from './pages/Backup'
-import NotReady from './pages/NotReady'
+import Reports from './pages/Reports'
+import Rates from './pages/accounts/Rates'
+import MaterialsSheet from './pages/accounts/MaterialsSheet'
+import Customers from './pages/accounts/Customers'
+import Expenses from './pages/accounts/Expenses'
+import Assets from './pages/accounts/Assets'
+import Salaries from './pages/accounts/Salaries'
+import Finance from './pages/accounts/Finance'
 import Showroom from './showroom/Showroom'
 
 // يمنع فتح صفحة من غير صلاحية
@@ -65,8 +72,14 @@ export default function App() {
           <Route path="count" element={<Guard allow={(a) => a.canCount()}><QuickCount /></Guard>} />
           <Route path="team" element={<Guard allow={(a) => a.isManager}><Team /></Guard>} />
           <Route path="backup" element={<Guard allow={(a) => a.isManager}><Backup /></Guard>} />
-          <Route path="accounts/:section" element={<NotReady />} />
-          <Route path="reports" element={<NotReady />} />
+          <Route path="accounts/rates" element={<Guard allow={(a) => a.accounting()}><Rates /></Guard>} />
+          <Route path="accounts/materials" element={<Guard allow={(a) => a.accounting()}><MaterialsSheet /></Guard>} />
+          <Route path="accounts/customers" element={<Guard allow={(a) => a.accounting()}><Customers /></Guard>} />
+          <Route path="accounts/expenses" element={<Guard allow={canExpenses}><Expenses /></Guard>} />
+          <Route path="accounts/assets" element={<Guard allow={(a) => a.canAssets()}><Assets /></Guard>} />
+          <Route path="accounts/salaries" element={<Guard allow={(a) => a.canPayroll()}><Salaries /></Guard>} />
+          <Route path="accounts/finance" element={<Guard allow={(a) => a.accounting()}><Finance /></Guard>} />
+          <Route path="reports" element={<Guard allow={(a) => a.isManager || a.operationalPanel()}><Reports /></Guard>} />
           <Route path="*" element={<Home />} />
         </Route>
       </Routes>

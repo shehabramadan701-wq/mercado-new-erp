@@ -21,19 +21,22 @@ const TITLES = {
   '/team': 'الموارد البشرية · فريق العمل',
   '/backup': 'النسخ الاحتياطي',
   '/reports': 'التقارير والربحية',
+  '/accounts/customers': 'ملفات الشركات والعملاء',
   '/accounts/rates': 'التكلفة وسعر البيع',
-  '/accounts/customers': 'الفواتير والعملاء',
+  '/accounts/materials': 'سجل الخامات',
   '/accounts/expenses': 'النثريات والخزنة',
   '/accounts/assets': 'الأصول الثابتة',
   '/accounts/salaries': 'السلف والخصومات',
   '/accounts/finance': 'الحركات المالية',
 }
 
+export const canExpenses = (a) => a.can('dailyExpense') || a.canPrivateExpenses() || a.can('cashReview')
+
 export function accountLinks(a) {
   return [
     ['/accounts/rates', 'التكلفة والبيع', a.accounting()],
     ['/accounts/customers', 'الفواتير والعملاء', a.accounting()],
-    ['/accounts/expenses', 'النثريات والخزنة', a.accounting() || a.can('dailyExpense') || a.can('privateExpenses') || a.can('cashReview')],
+    ['/accounts/expenses', 'النثريات والخزنة', canExpenses(a)],
     ['/accounts/assets', 'الأصول الثابتة', a.canAssets()],
     ['/accounts/salaries', 'السلف والخصومات', a.canPayroll()],
     ['/accounts/finance', 'الحركات المالية', a.isManager || a.can('cost') || a.can('cash')],

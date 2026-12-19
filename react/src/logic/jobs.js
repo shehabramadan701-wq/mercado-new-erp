@@ -55,7 +55,8 @@ export function sales(j) {
 export function costs(data, j) {
   return ledgerSum(data, j, 'مصروف') + ledgerSum(data, j, 'مكافأة') +
     (j.items || []).reduce((s, i) => s + Number(i.qty || 0) * Number(i.unitCost || 0), 0) +
-    extras(j).reduce((s, x) => s + x.qty * x.cost, 0)
+    extras(j).reduce((s, x) => s + x.qty * x.cost, 0) +
+    (j.operatingCosts || []).reduce((s, c) => s + Number(c.total || 0), 0)
 }
 
 // تحديث صنف واحد (المرحلة والمسلّم والعائق)

@@ -9,6 +9,8 @@ import { day, dateTime, money, newId } from '../../logic/util'
 import OrderEditor from './OrderEditor'
 import OpsFile from './OpsFile'
 import JobMaterials from '../warehouse/JobMaterials'
+import IncidentsPanel from '../accounts/Incidents'
+import JobCost from '../accounts/JobCost'
 
 function FollowUp({ j }) {
   const { a, save } = useApp()
@@ -283,6 +285,8 @@ export default function JobDetails({ jobId, onClose }) {
     ['ops', 'ملف التصميم والتركيب'],
     ...(a.canSeeWarehouse() && a.jobAccessible(j.id) ? [['materials', 'خامات الأمر']] : []),
     ...(a.isManager || a.can('trackLabor') ? [['hours', 'ساعات التنفيذ']] : []),
+    ...(a.canPerformance() || (a.can('trackLabor') && a.isVisible(j)) ? [['rework', 'إعادة التنفيذ / الخسائر']] : []),
+    ...(a.accounting() ? [['cost', 'تكلفة الشغلانة والفاتورة']] : []),
   ]
 
   return (
@@ -300,6 +304,8 @@ export default function JobDetails({ jobId, onClose }) {
       {tab === 'ops' && <OpsFile j={j} />}
       {tab === 'materials' && <JobMaterials j={j} />}
       {tab === 'hours' && <Hours j={j} />}
+      {tab === 'rework' && <IncidentsPanel j={j} />}
+      {tab === 'cost' && <JobCost j={j} />}
       {editing && <OrderEditor kind="job" recordId={j.id} onClose={() => setEditing(false)} />}
     </Modal>
   )

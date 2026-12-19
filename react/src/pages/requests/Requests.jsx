@@ -10,7 +10,7 @@ import JobDetails from '../jobs/JobDetails'
 import QuoteForm from './QuoteForm'
 import TeamVisits from '../TeamVisits'
 
-function QuoteSheet({ r, q, contacts }) {
+export function QuoteSheet({ r, q, contacts }) {
   const card = contacts.find((c) => c.name === r.client)
   const person = card?.people?.find((p) => p.id === (q.contactId ?? r.contactId))
   return (
@@ -51,7 +51,7 @@ function ConfirmForm({ r, onClose }) {
   )
 }
 
-function RequestDetail({ id, onClose }) {
+export function RequestDetail({ id, onClose }) {
   const { data, a, save, commit } = useApp()
   const [dialog, setDialog] = useState(null)
   const [print, sheet] = usePrint()

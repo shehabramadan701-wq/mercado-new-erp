@@ -99,9 +99,22 @@ export function makeAccess(data, userName) {
   // الحسابات
   const canPayroll = () => isManager || (accounting() && can('payrollManage'))
   const canAssets = () => can('assetManage')
+  const canReviewCollections = () => can('collectionsReview')
+  const canPrivateExpenses = () => can('privateExpenses')
+  const canPerformance = () => can('performanceReview')
   const operationalPanel = () =>
-    can('collectionsReview') || can('privateExpenses') || can('cashReview') || canAssets() ||
-    can('performanceReview') || can('managementExport')
+    canReviewCollections() || canPrivateExpenses() || can('cashReview') || canAssets() ||
+    canPerformance() || can('managementExport')
+  // أقسام التقارير اللي الموظف يقدر يصدّرها
+  const permittedReports = () => {
+    if (isManager) return ['summary', 'collections', 'customers', 'stock', 'employees', 'payroll', 'expenses', 'assets', 'rates']
+    return Object.entries({
+      collections: canReviewCollections(), customers: accounting(), stock: can('stockExport'), employees: canPerformance(),
+      payroll: canPayroll(), expenses: can('dailyExpense') || canPrivateExpenses() || can('cashReview') || can('fixedEdit'),
+      assets: canAssets(), rates: can('fixedEdit') && accounting(),
+    }).filter(([, ok]) => ok).map(([key]) => key)
+  }
+  const canManagementExport = () => can('managementExport') && permittedReports().length > 0
 
   // المعرض (المودريتور): المدير والحسابات وأي حد في قسم المعرض أو معاه الصلاحية
   const canShowroom = () => isManager || accounting() || inDept(SHOWROOM_DEPT) || has('showroom')
@@ -119,6 +132,7 @@ export function makeAccess(data, userName) {
     user: userName, me, isManager, inDept, can, accounting, accountingReceiver, accountingQuoter, frontDesk,
     ownLine, visibleJobs, isVisible, myLines, editableOrder, intakeAccess, canReceive,
     invManage, invUse, stockAdmin, canCount, stockAccess, stockMaterials, canSeeWarehouse, invJobs, jobAccessible,
-    canPayroll, canAssets, operationalPanel, canShowroom, home,
+    canPayroll, canAssets, canReviewCollections, canPrivateExpenses, canPerformance, operationalPanel,
+    permittedReports, canManagementExport, canShowroom, home,
   }
 }

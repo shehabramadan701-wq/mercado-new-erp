@@ -134,7 +134,7 @@ function DemandSummary({ items }) {
 }
 
 // kind: 'request' أو 'job'  —  recordId: لو تعديل
-export default function OrderEditor({ kind = 'request', recordId, onClose, onSaved }) {
+export default function OrderEditor({ kind = 'request', recordId, preset, onClose, onSaved }) {
   const { data, a, commit, notify } = useApp()
   const isJob = kind === 'job'
   const record = recordId ? (isJob ? data.jobs : data.requests).find((x) => x.id === recordId) : null
@@ -143,6 +143,7 @@ export default function OrderEditor({ kind = 'request', recordId, onClose, onSav
   const [header, setHeader] = useState(() => ({
     client: record?.client || '', contactId: record?.contactId || '', title: record?.title || '',
     due: record?.due || day(4), address: record?.address || '', siteInfo: record?.siteInfo || '',
+    ...(!record && preset),
   }))
   const [items, setItems] = useState(() => structuredClone(record?.items || []))
   const [open, setOpen] = useState(null) // البند المفتوح للتفاصيل

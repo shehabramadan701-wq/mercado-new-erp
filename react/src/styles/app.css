@@ -276,3 +276,8 @@ dialog.modal::backdrop { background: rgba(15, 24, 34, .55); }
   .top { padding: 12px 16px; }
   .split { grid-template-columns: 1fr; }
 }
+
+/* ---------- شيت الخامات ---------- */
+.grid-sheet td { padding: 4px; }
+.grid-sheet input { min-height: 36px; padding: 4px 8px; min-width: 110px; border-radius: 6px; }
+
