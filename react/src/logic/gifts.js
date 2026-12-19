@@ -17,8 +17,9 @@ const net = (m) => (PLUS.includes(m.type) ? m.qty : MINUS.includes(m.type) ? -m.
 
 export const optionLabel = (p) => (p?.option_kind === 'size' ? 'المقاس' : 'اللون')
 export const itemQty = (p) => p.variants.reduce((n, v) => n + (v.qty || 0), 0)
-export const reserved = () => 0
-export const available = (v) => v.qty - reserved(v)
+// المحجوز: عروض أسعار محجوزة لم تُنفذ ولم تُلغ ولم تنته صلاحيتها
+export const reserved = (d, v, except = null) => d.quotes.filter((q) => q.reserved && q.id !== except && liveQuote(q)).reduce((n, q) => n + q.lines.filter((l) => l.variant === v.id).reduce((s, l) => s + l.qty, 0), 0)
+export const available = (d, v, except = null) => v.qty - reserved(d, v, except)
 export const salePrice = (p, v) => v?.sale ?? p.sale
 export const costPrice = (p, v) => v?.cost ?? p.cost
 const num = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v))
@@ -70,7 +71,7 @@ const positiveQty = (qty) => check(Number.isInteger(qty) && qty >= 1 && qty <= 9
 export function moveStock(d, a, variantId, type, qty, note) {
   const { v } = findVariant(d, variantId)
   positiveQty(qty)
-  if (type === 'out') check(qty <= available(v), 'الكمية أكبر من المتاح')
+  if (type === 'out') check(qty <= available(d, v), 'الكمية أكبر من المتاح')
   v.qty += type === 'out' ? -qty : qty
   addMove(d, a, v, type, qty, (note || '').trim())
 }
@@ -87,7 +88,7 @@ export function receipt(d, a, f) {
 export function damage(d, a, f) {
   const { v } = findVariant(d, f.variant)
   positiveQty(f.qty)
-  check(f.reason.trim() && f.qty <= available(v), 'سبب التلف مطلوب والكمية يجب أن تكون متاحة')
+  check(f.reason.trim() && f.qty <= available(d, v), 'سبب التلف مطلوب والكمية يجب أن تكون متاحة')
   v.qty -= f.qty
   addMove(d, a, v, 'damage', f.qty, 'تلفيات: ' + f.reason.trim())
 }
@@ -95,7 +96,7 @@ export function damage(d, a, f) {
 export function count(d, a, f) {
   const { v } = findVariant(d, f.variant)
   check(Number.isInteger(f.qty) && f.qty >= 0 && f.reason.trim(), 'راجع العدد الفعلي والسبب')
-  check(f.qty >= reserved(v), 'العدد الفعلي أقل من المحجوز؛ راجع الحجوزات')
+  check(f.qty >= reserved(d, v), 'العدد الفعلي أقل من المحجوز؛ راجع الحجوزات')
   const delta = f.qty - v.qty
   v.qty = f.qty
   if (delta) addMove(d, a, v, delta > 0 ? 'count_in' : 'count_out', Math.abs(delta), 'فرق جرد: ' + f.reason.trim())
@@ -152,7 +153,7 @@ export function report(d, staffName, f) {
     const providers = [...new Set(during.filter((m) => m.type === 'in').map((m) => m.supplierName || 'غير مسجل'))].join('، ')
     rows.push([
       dept(p), p.code, p.name, v.color, opening, sum(['in', 'opening']), sum(['out']), sum(['return_in']), sum(['damage']), sum(['assembly_in']),
-      sum(['assembly_out']), sum(['count_in']), sum(['count_out']), ending, reserved(v), available(v), providers,
+      sum(['assembly_out']), sum(['count_in']), sum(['count_out']), ending, reserved(d, v), available(d, v), providers,
       sum(['sample_out']), sum(['sample_in']), sum(['sample_sale']), sum(['sample_damage']), salePrice(p, v) ?? '', costPrice(p, v) ?? '',
     ])
     images.push(v.image || p.image || '')
@@ -164,4 +165,109 @@ export function report(d, staffName, f) {
     images,
     footnote: 'الأرصدة أول وآخر الفترة حسب الحركات؛ الحجز والمتاح والأسعار في وقت إصدار التقرير.',
   }
+}
+
+// ---------- عروض الأسعار ----------
+// حفظ العرض لا يخصم؛ الحجز يقلل المتاح؛ التنفيذ فقط يخصم الكميات مرة واحدة.
+export const STAGES = { new: 'جديد', preparing: 'تجهيز', printing: 'طباعة / حفر', ready: 'جاهز', delivered: 'تم التسليم', cancelled: 'ملغى' }
+const STAGE_ORDER = ['new', 'preparing', 'printing', 'ready', 'delivered']
+const today = () => new Date().toLocaleDateString('sv-SE')
+export const quoteExpired = (q) => !!q.expires && q.expires < today()
+export function liveQuote(q) {
+  return q.status !== 'executed' && q.stage !== 'cancelled' && !quoteExpired(q)
+}
+export const quoteTotal = (q) => q.lines.reduce((n, l) => n + l.qty * l.price, 0)
+
+// الأصناف اللي الكمية المطلوبة منها أكبر من المتاح
+export function quoteWarnings(d, lines, except = null) {
+  const sums = new Map()
+  for (const l of lines) sums.set(l.variant, (sums.get(l.variant) || 0) + l.qty)
+  return [...sums].flatMap(([id, qty]) => {
+    const { p, v } = findVariant(d, id)
+    const free = available(d, v, except)
+    return qty > free ? [{ name: p.name, color: v.color, requested: qty, available: free }] : []
+  })
+}
+
+function quoteOf(d, id) {
+  const q = d.quotes.find((x) => x.id === id)
+  check(q, 'العرض غير موجود')
+  return q
+}
+function executable(q) {
+  check(q.status !== 'executed', 'تم التنفيذ بالفعل؛ لن يتكرر الخصم')
+  check(q.stage !== 'cancelled', 'العرض ملغى')
+  check(!quoteExpired(q), 'انتهت صلاحية العرض؛ حدّثه أو أنشئ عرضًا جديدًا')
+}
+
+export function saveQuote(d, a, id, f) {
+  check(f.client.name.trim(), 'اكتب اسم العميل / الشركة')
+  check(f.lines.length, 'أضف بندًا واحدًا على الأقل')
+  const lines = f.lines.map((l) => {
+    const { p, v } = findVariant(d, l.variant)
+    check(Number.isInteger(l.qty) && l.qty >= 1 && l.qty <= 999999, 'كمية غير صالحة')
+    check(Number.isFinite(l.price) && l.price >= 0, 'سعر غير صالح')
+    return { id: l.id || newId(), variant: v.id, item: p.id, name: p.name, code: p.code, color: v.color, qty: l.qty, price: l.price, returned: l.returned || 0 }
+  })
+  const client = Object.fromEntries(Object.entries(f.client).map(([k, v]) => [k, (v || '').trim()]))
+  if (id) {
+    const q = quoteOf(d, id)
+    check(q.status !== 'executed', 'المستند منفذ وغير قابل للتعديل')
+    Object.assign(q, { client, lines, expires: f.expires || '', reserved: false }) // التعديل بيفك الحجز
+    return q.id
+  }
+  const n = d.quotes.reduce((m, q) => Math.max(m, q.n), 0) + 1
+  const q = { id: newId(), n, number: 'Q-' + String(n).padStart(6, '0'), client, lines, expires: f.expires || '', stage: 'new', status: 'quoted', reserved: false, by: a.user, at: nowISO() }
+  d.quotes.unshift(q)
+  return q.id
+}
+
+export function reserveQuote(d, id) {
+  const q = quoteOf(d, id)
+  executable(q)
+  check(!quoteWarnings(d, q.lines, q.id).length, 'لا يمكن الحجز؛ الكمية غير متاحة')
+  q.reserved = true
+}
+export function unreserveQuote(d, id) {
+  quoteOf(d, id).reserved = false
+}
+
+export function executeQuote(d, a, id) {
+  const q = quoteOf(d, id)
+  executable(q)
+  check(!quoteWarnings(d, q.lines, q.id).length, 'الكميات غير متاحة للتنفيذ')
+  const sums = new Map()
+  for (const l of q.lines) sums.set(l.variant, (sums.get(l.variant) || 0) + l.qty)
+  for (const [variant, qty] of sums) {
+    const { v } = findVariant(d, variant)
+    v.qty -= qty
+    addMove(d, a, v, 'out', qty, 'تنفيذ ' + q.number)
+  }
+  Object.assign(q, { status: 'executed', executedBy: a.user, executedAt: nowISO(), reserved: false, stage: q.stage === 'new' ? 'preparing' : q.stage })
+}
+
+export function setStage(d, id, stage) {
+  const q = quoteOf(d, id)
+  if (stage === 'cancelled') {
+    check(q.status !== 'executed', 'لا يمكن إلغاء صرف منفذ؛ استخدم المرتجعات')
+    Object.assign(q, { stage, reserved: false })
+    return
+  }
+  check(q.stage !== 'cancelled' && STAGE_ORDER.includes(stage) && STAGE_ORDER.indexOf(stage) >= STAGE_ORDER.indexOf(q.stage), 'مرحلة غير صالحة أو رجوع لمرحلة سابقة')
+  check(stage !== 'delivered' || q.status === 'executed', 'نفذ الصرف قبل تأكيد التسليم')
+  q.stage = stage
+}
+
+// مرتجع على أوردر منفذ: السليم يرجع للمتاح والتالف لا يرجع
+export function salesReturn(d, a, id, f) {
+  const q = quoteOf(d, id)
+  check(q.status === 'executed', 'المرتجع على أوردر منفذ فقط')
+  const line = q.lines.find((l) => l.id === f.line)
+  check(line, 'اختار البند')
+  check(Number.isInteger(f.qty) && f.qty >= 1 && f.qty <= line.qty - (line.returned || 0), 'العدد أكبر من المصروف ناقص المرتجع')
+  check(f.reason.trim(), 'السبب مطلوب')
+  const { v } = findVariant(d, line.variant)
+  line.returned = (line.returned || 0) + f.qty
+  if (f.condition === 'good') v.qty += f.qty
+  addMove(d, a, v, f.condition === 'good' ? 'return_in' : 'return_damage', f.qty, 'مرتجع ' + q.number + ': ' + f.reason.trim())
 }

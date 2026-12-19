@@ -39,6 +39,7 @@ export function emptyShowroom() {
     categories: ['نوت بوك', 'أقلام', 'كراتة', 'مجات معدن', 'ميداليات', 'فلاشات', 'دروع', 'أخرى'],
     departments: [],
     suppliers: [],
+    quotes: [],
   }
 }
 

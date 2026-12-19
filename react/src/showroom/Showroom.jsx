@@ -2,7 +2,7 @@
 // التابات منقولة من برنامج "مخزن الهدايا والدروع" (المخزن، الجرد والتقارير، الوارد والتلفيات).
 import { useCallback, useEffect, useState } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { ArrowRight, ClipboardList, LogOut, Menu, Moon, PackagePlus, Sun, Warehouse as WarehouseIcon } from 'lucide-react'
+import { ArrowRight, ClipboardList, FileText, LogOut, Menu, Moon, PackagePlus, Sun, Warehouse as WarehouseIcon } from 'lucide-react'
 import { AppProvider, useApp } from '../data/AppContext'
 import { showroomStore } from '../data/stores'
 import { staffLabel } from '../logic/access'
@@ -10,11 +10,13 @@ import { useTheme } from '../components/Layout'
 import Stock from './Stock'
 import Reports from './Reports'
 import Inventory from './Inventory'
+import Quotes from './Quotes'
 
 const PAGES = [
   ['', 'المخزن', WarehouseIcon],
   ['reports', 'الجرد والتقارير', ClipboardList],
   ['inventory', 'وارد وتلفيات وجرد فعلي', PackagePlus],
+  ['quotes', 'عروض الأسعار', FileText],
 ]
 
 function ShowroomLayout({ onSignOut, onlyShowroom, staff }) {
@@ -55,6 +57,7 @@ function ShowroomLayout({ onSignOut, onlyShowroom, staff }) {
             <Route index element={<Stock />} />
             <Route path="reports" element={<Reports staff={staff} />} />
             <Route path="inventory" element={<Inventory />} />
+            <Route path="quotes" element={<Quotes />} />
             <Route path="*" element={<Navigate to="/showroom" replace />} />
           </Routes>
         </main>

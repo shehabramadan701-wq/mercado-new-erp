@@ -28,7 +28,7 @@ export default function Inventory() {
         }}>
           <Select label="الإجراء" options={Object.entries(ACTIONS).map(([value, label]) => ({ value, label }))} value={action} onChange={(e) => setAction(e.target.value)} />
           <Select label="الصنف" options={data.items.map((p) => ({ value: p.id, label: p.name + (p.code ? ' / ' + p.code : '') }))} value={item.id} onChange={(e) => setItemId(e.target.value)} />
-          <Select label="اللون / المقاس" name="variant" key={item.id} options={item.variants.map((v) => ({ value: v.id, label: v.color + ' · الموجود ' + num(v.qty) + ' · المتاح ' + num(available(v)) }))} />
+          <Select label="اللون / المقاس" name="variant" key={item.id} options={item.variants.map((v) => ({ value: v.id, label: v.color + ' · الموجود ' + num(v.qty) + ' · المتاح ' + num(available(data, v)) }))} />
           <NumberField label={action === 'count' ? 'العدد الفعلي' : 'العدد'} name="qty" step="1" min={action === 'count' ? 0 : 1} max={999999999} required />
           {action === 'receipt' && (
             <div className="field">

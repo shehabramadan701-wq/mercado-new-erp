@@ -1,9 +1,11 @@
 // المخزن: كروت الأصناف بصورة كل لون، والتفاصيل فيها الإضافة والسحب والتعديل
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useApp } from '../data/AppContext'
 import { Card, Field, FormModal, Modal, NumberField, Select, Table } from '../components/ui'
 import { addName, available, costPrice, itemQty, moveStock, optionLabel, reserved, salePrice, saveItem } from '../logic/gifts'
 import { matches, money, shrinkImage } from '../logic/util'
+import { addToQuote } from './Quotes'
 
 const num = (n) => Number(n || 0).toLocaleString('ar-EG')
 const price = (v) => (v == null ? null : money(v) + ' ج.م')
@@ -90,10 +92,10 @@ function Detail({ item, onClose, onEdit }) {
         head={[optionLabel(item), 'الموجود', 'المحجوز', 'المتاح', '', 'سعر البيع', 'سعر التكلفة']}
         rows={item.variants.map((v) => [
           <span key="c">{v.color}{v.image && <><br /><img className="thumb" src={v.image} alt={v.color} /></>}</span>,
-          num(v.qty) + ' قطعة', num(reserved(v)), num(available(v)),
+          num(v.qty) + ' قطعة', num(reserved(data, v)), num(available(data, v)),
           <span key="b" className="actions">
             <button className="sm" onClick={() => setMove({ v, type: 'in' })}>+ إضافة</button>
-            <button className="sm" disabled={!available(v)} onClick={() => setMove({ v, type: 'out' })}>− سحب</button>
+            <button className="sm" disabled={!available(data, v)} onClick={() => setMove({ v, type: 'out' })}>− سحب</button>
           </span>,
           price(salePrice(item, v)) || 'غير محدد', price(costPrice(item, v)) || 'غير محددة',
         ])}
@@ -103,7 +105,7 @@ function Detail({ item, onClose, onEdit }) {
         <FormModal title={move.type === 'out' ? 'سحب من المخزن' : 'إضافة للمخزن'} onClose={() => setMove(null)}
           onSubmit={(f) => { commit((d) => moveStock(d, a, move.v.id, move.type, f.qty, f.note), 'تم تسجيل الحركة باسمك وتحديث الرصيد.'); onClose() }}>
           <p className="full">{item.name} · {move.v.color} · الموجود {num(move.v.qty)}</p>
-          <NumberField label="العدد" name="qty" min={1} step="1" max={move.type === 'out' ? available(move.v) : 999999} required defaultValue={1} />
+          <NumberField label="العدد" name="qty" min={1} step="1" max={move.type === 'out' ? available(data, move.v) : 999999} required defaultValue={1} />
           <Field label="ملاحظة" name="note" />
         </FormModal>
       )}
@@ -112,6 +114,7 @@ function Detail({ item, onClose, onEdit }) {
 }
 
 export default function Stock() {
+  const navigate = useNavigate()
   const { data } = useApp()
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('')
@@ -147,8 +150,9 @@ export default function Stock() {
                 <button className="sm" disabled={p.variants.length === 1} onClick={() => step(1)} aria-label={optionLabel(p) + ' التالي'}>❯</button>
               </div>
               <p className="muted">{priceText(p, v)}</p>
-              <p className="muted">المحجوز {num(reserved(v))} · المتاح {num(available(v))}</p>
+              <p className="muted">المحجوز {num(reserved(data, v))} · المتاح {num(available(data, v))}</p>
               <button onClick={() => setDialog({ type: 'detail', id: p.id })}>الاختيارات والإضافة والسحب والتعديل</button>
+              <button onClick={() => { addToQuote(v.id); navigate('/showroom/quotes') }}>+ إلى عرض السعر</button>
               {image && <a className="btn sm" href={image} download={p.name + ' - ' + v.color + '.jpg'}>تنزيل صورة {v.color}</a>}
             </article>
           )
