@@ -2,12 +2,12 @@
 import { useApp } from '../data/AppContext'
 import { Card } from '../components/ui'
 import { showroomStore } from '../data/stores'
-import { emptyMain, emptyShowroom } from '../data/seed'
+import { emptyMain, emptyShowroom, sampleMain, sampleShowroom } from '../data/seed'
 import { day, download } from '../logic/util'
 
 async function readJson(file) {
   const data = JSON.parse(await file.text())
-  if (!data || data.version !== 1) throw new Error('صيغة النسخة غير صحيحة')
+  if (!data || ![1, 2].includes(data.version)) throw new Error('صيغة النسخة غير صحيحة')
   return data
 }
 
@@ -58,6 +58,11 @@ export default function Backup() {
         <div className="actions">
           <button className="danger" onClick={() => reset(store, emptyMain, 'النظام الرئيسي')}>مسح بيانات النظام الرئيسي</button>
           <button className="danger" onClick={() => reset(showroomStore, emptyShowroom, 'المعرض')}>مسح بيانات المعرض</button>
+        </div>
+        <p className="hint">عايز ترجع للبيانات التجريبية؟ ده بيمسح الموجود ويحط بدله أمثلة في كل الصفحات.</p>
+        <div className="actions">
+          <button onClick={() => { reset(store, sampleMain, 'النظام الرئيسي'); }}>تحميل بيانات تجريبية للنظام الرئيسي</button>
+          <button onClick={() => reset(showroomStore, sampleShowroom, 'المعرض')}>تحميل بيانات تجريبية للمعرض</button>
         </div>
       </Card>
     </>

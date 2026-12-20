@@ -1,9 +1,9 @@
 // المخزنين: النظام الرئيسي والمعرض (كل واحد ليه بياناته)
 import { createStore } from './store'
-import { MAIN_KEY, SHOWROOM_KEY, sampleMain, emptyShowroom, upgradeMain, upgradeShowroom } from './seed'
+import { MAIN_KEY, SHOWROOM_KEY, sampleMain, sampleShowroom, upgradeMain, upgradeShowroom } from './seed'
 
 export const mainStore = createStore(MAIN_KEY, sampleMain, upgradeMain)
-export const showroomStore = createStore(SHOWROOM_KEY, emptyShowroom, upgradeShowroom)
+export const showroomStore = createStore(SHOWROOM_KEY, sampleShowroom, upgradeShowroom)
 
 // المستخدم الحالي على الجهاز ده
 const USER_KEY = 'mercado-user'
