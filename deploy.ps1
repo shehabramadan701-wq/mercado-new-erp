@@ -20,7 +20,11 @@ git init -q -b gh-pages
 git config core.autocrlf false
 git add -A 2>$null
 git -c user.name="$name" -c user.email="$email" commit -q -m "Publish $(Get-Date -Format 'yyyy-MM-dd HH:mm')"
-git push -q -f $remote gh-pages
+# النت ممكن يقطع مع الصور: نحاول 3 مرات
+foreach ($try in 1..3) {
+  git -c http.postBuffer=524288000 -c http.version=HTTP/1.1 push -q -f $remote gh-pages
+  if (-not $LASTEXITCODE) { break }
+}
 if ($LASTEXITCODE) { throw 'Push failed' }
 Remove-Item -Recurse -Force .git
 Pop-Location
