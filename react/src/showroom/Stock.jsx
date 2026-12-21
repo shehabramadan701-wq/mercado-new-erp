@@ -139,6 +139,7 @@ function GiftCard({ p, onOpen }) {
       <div className="gift-art">
         <Img src={image} alt={p.name + ' / ' + v.color} loading="lazy" />
         {p.code && <span className="gift-code" dir="ltr">{p.code}</span>}
+        {image && <a className="gift-download" href={image} download={p.name + ' - ' + v.color + '.jpg'} title={'تنزيل صورة ' + v.color} aria-label={'تنزيل صورة ' + v.color}><Download size={17} /></a>}
         {many && <>
           {/* الأسهم على الصورة: تقلّب الألوان، والنقط تحت بتقول انت على أنهي لون */}
           <button className="gift-nav prev" onClick={() => step(-1)} aria-label={optionLabel(p) + ' السابق'}><ChevronRight size={18} /></button>
@@ -147,11 +148,11 @@ function GiftCard({ p, onOpen }) {
         </>}
       </div>
       <div className="gift-body">
-        <h3>{p.name}</h3>
-        <div className="gift-row">
+        <div className="gift-title">
+          <h3>{p.name}</h3>
           <span className="gift-color">{v.color}</span>
-          <span className="muted">{num(v.qty)} قطعة</span>
         </div>
+        <div className="gift-count">الكمية <b>{num(v.qty)} قطعة</b></div>
         <div className="gift-price">
           <b>{sale != null ? money(sale) : '—'} <small>ج.م</small></b>
           {cost != null && <span className="muted">التكلفة {money(cost)}</span>}
@@ -164,7 +165,6 @@ function GiftCard({ p, onOpen }) {
       <div className="gift-actions">
         <button className="primary" onClick={onOpen}><Eye size={16} /> التفاصيل</button>
         <button className="soft" onClick={() => { addToQuote(v.id); navigate('/showroom/quotes') }}><FilePlus size={16} /> عرض سعر</button>
-        {image && <a className="btn icon-btn" href={image} download={p.name + ' - ' + v.color + '.jpg'} title={'تنزيل صورة ' + v.color} aria-label={'تنزيل صورة ' + v.color}><Download size={17} /></a>}
       </div>
     </article>
   )
