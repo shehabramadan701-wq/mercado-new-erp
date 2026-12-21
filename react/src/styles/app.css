@@ -442,3 +442,6 @@ dialog.swal.info .primary { background: var(--brand); border-color: var(--brand)
 .section-title { margin: 28px 0 14px; padding-top: 22px; border-top: 1px solid var(--line); font-size: 1.1rem; }
 .tile.bad { border-top: 3px solid var(--bad); }
 .chips { margin-bottom: 14px; }
+.pager { align-items: center; }
+.pager-info { margin-inline-end: auto; font-size: .88rem; }
+.tablewrap + .pager { margin-top: 12px; }

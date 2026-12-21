@@ -1,7 +1,7 @@
 // الجرد السريع: اكتب اللي عدّيته بس، والفروق بتتسجل مرة واحدة
 import { useState } from 'react'
 import { useApp } from '../../data/AppContext'
-import { Card } from '../../components/ui'
+import { Card, usePage } from '../../components/ui'
 import { balances, finishOf, getMat, quickCount, sizeOf, unitName } from '../../logic/inventory'
 import { matches, money, round } from '../../logic/util'
 import { askConfirm } from '../../components/ErrorAlert'
@@ -12,6 +12,8 @@ export default function QuickCount() {
   const [query, setQuery] = useState('')
   const bal = balances(data)
   const lots = data.inventory.lots.filter((l) => a.stockAccess(getMat(data, l.material)))
+  const textOf = (m) => [m.name, m.inv.brand, finishOf(m), sizeOf(m)].filter(Boolean).join(' / ')
+  const { shown, pager } = usePage(lots.filter((l) => matches(l.code + ' ' + textOf(getMat(data, l.material)), query)))
 
   const edits = Object.entries(counts)
     .filter(([, c]) => c.qty !== '' && c.qty !== undefined)
@@ -40,10 +42,9 @@ export default function QuickCount() {
             <tr><th>الكود</th><th>الخامة والمواصفة</th><th>المسجّل</th><th>الفعلي</th><th>الفرق</th><th>سبب الفرق</th></tr>
           </thead>
           <tbody>
-            {lots.map((l) => {
+            {shown.map((l) => {
               const m = getMat(data, l.material)
-              const text = [m.name, m.inv.brand, finishOf(m), sizeOf(m)].filter(Boolean).join(' / ')
-              if (!matches(l.code + ' ' + text, query)) return null
+              const text = textOf(m)
               const c = counts[l.id] || {}
               const expected = bal.get(l.id) || 0
               const delta = c.qty === undefined || c.qty === '' ? null : round(Number(c.qty) - expected)
@@ -63,6 +64,7 @@ export default function QuickCount() {
           </tbody>
         </table>
       </div>
+      {pager}
       <p className="hint">اكتب الكمية اللي عدّيتها بس. الخانة الفاضية تحتفظ بالرصيد.</p>
     </Card>
   )

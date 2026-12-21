@@ -1,5 +1,5 @@
 // القطع المشتركة: نافذة، حقول، جدول، تبويبات، شارة
-import { useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ImageOff, X } from 'lucide-react'
 import { isImage, readForm } from '../logic/util'
@@ -105,27 +105,63 @@ export function Check({ label, ...props }) {
   )
 }
 
-// جدول: head = عناوين، rows = صفوف (كل صف قائمة خانات)
-export function Table({ head, rows, empty = 'لا توجد نتائج.', className = '' }) {
+// ترقيم الصفحات: 10 صفوف في الصفحة في كل جداول السيستم (الطباعة بتطلع كل الصفوف)
+export const PAGE_SIZE = 10
+const Printing = createContext(false)
+export function usePage(list, size = PAGE_SIZE) {
+  const [page, setPage] = useState(0)
+  const [count, setCount] = useState(list.length)
+  if (count !== list.length) { setCount(list.length); setPage(0) } // بحث أو فلتر جديد يرجع لأول صفحة
+  const all = useContext(Printing)
+  const pages = all ? 1 : Math.max(1, Math.ceil(list.length / size))
+  const current = Math.min(page, pages - 1) // لو الفلتر قلّل الصفوف نرجع لآخر صفحة موجودة
+  const shown = all ? list : list.slice(current * size, current * size + size)
+  return { shown, pager: <Pager page={current} pages={pages} total={list.length} size={size} onChange={setPage} /> }
+}
+
+// أزرار الصفحات: السابق، الأرقام (مع … لو كتير)، التالي
+export function Pager({ page, pages, total, size = PAGE_SIZE, onChange }) {
+  if (pages <= 1) return null
+  const n = (x) => x.toLocaleString('ar-EG-u-nu-latn')
+  const nums = [...new Set([0, page - 1, page, page + 1, pages - 1])].filter((x) => x >= 0 && x < pages).sort((x, y) => x - y)
   return (
-    <div className={'tablewrap ' + className}>
-      <table>
-        <thead>
-          <tr>{head.map((h, i) => <th key={i}>{h}</th>)}</tr>
-        </thead>
-        <tbody>
-          {rows.length ? (
-            rows.map((r, i) => (
-              <tr key={i}>{r.map((c, k) => <td key={k}>{c ?? '—'}</td>)}</tr>
-            ))
-          ) : (
-            <tr>
-              <td colSpan={head.length} className="empty">{empty}</td>
-            </tr>
-          )}
-        </tbody>
-      </table>
-    </div>
+    <nav className="pager" aria-label="الصفحات">
+      <span className="muted pager-info">{n(page * size + 1)}–{n(Math.min(total, page * size + size))} من {n(total)}</span>
+      <button type="button" disabled={!page} onClick={() => onChange(page - 1)}>السابق</button>
+      {nums.map((x, i) => [
+        i > 0 && x - nums[i - 1] > 1 && <span key={'g' + x} className="muted">…</span>,
+        <button type="button" key={x} aria-current={x === page ? 'page' : undefined} onClick={() => onChange(x)}>{n(x + 1)}</button>,
+      ])}
+      <button type="button" disabled={page === pages - 1} onClick={() => onChange(page + 1)}>التالي</button>
+    </nav>
+  )
+}
+
+// جدول: head = عناوين، rows = صفوف (كل صف قائمة خانات)، 10 في الصفحة
+export function Table({ head, rows, empty = 'لا توجد نتائج.', className = '' }) {
+  const { shown, pager } = usePage(rows)
+  return (
+    <>
+      <div className={'tablewrap ' + className}>
+        <table>
+          <thead>
+            <tr>{head.map((h, i) => <th key={i}>{h}</th>)}</tr>
+          </thead>
+          <tbody>
+            {shown.length ? (
+              shown.map((r, i) => (
+                <tr key={i}>{r.map((c, k) => <td key={k}>{c ?? '—'}</td>)}</tr>
+              ))
+            ) : (
+              <tr>
+                <td colSpan={head.length} className="empty">{empty}</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      {pager}
+    </>
   )
 }
 
@@ -196,12 +232,12 @@ export function usePrint() {
   }, [paper])
   const sheet = paper
     ? createPortal(
-        <section className="paper print-only">
+        <Printing.Provider value={true}><section className="paper print-only">
           <b>MERCADO</b>
           <h1>{paper.title}</h1>
           <p>{new Date().toLocaleDateString('ar-EG-u-nu-latn')}</p>
           {paper.body}
-        </section>,
+        </section></Printing.Provider>,
         document.body,
       )
     : null

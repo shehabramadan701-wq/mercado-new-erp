@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../../data/AppContext'
-import { Check, Modal } from '../../components/ui'
+import { Check, Modal, usePage } from '../../components/ui'
 import { newId, unique } from '../../logic/util'
 import { downloadWorkbook, sheet } from '../../logic/xlsx'
 import { askConfirm } from '../../components/ErrorAlert'
@@ -39,6 +39,7 @@ export default function MaterialsSheet() {
   const [linking, setLinking] = useState(null)
   const cols = [...FIELDS, ...draft.extra]
   const shown = draft.rows.filter((r) => (!family || r.family === family) && (!search || cols.some(([k]) => String(r[k] ?? '').toLowerCase().includes(search.toLowerCase()))))
+  const { shown: page, pager } = usePage(shown)
   const linked = (id) => data.services.filter((s) => draft.services[s.id]?.includes(id)).map((s) => s.name).join('، ')
 
   useEffect(() => {
@@ -136,7 +137,7 @@ export default function MaterialsSheet() {
             <tr><th>#</th>{cols.map(([k, label]) => <th key={k}>{label}</th>)}<th>الخدمات المتاحة للمبيعات</th></tr>
           </thead>
           <tbody>
-            {shown.map((r) => (
+            {page.map((r) => (
               <tr key={r.id}>
                 <th>{draft.rows.indexOf(r) + 1}</th>
                 {cols.map(([k, label]) => (
@@ -150,6 +151,7 @@ export default function MaterialsSheet() {
           </tbody>
         </table>
       </div>
+      {pager}
       {linking && (
         <Modal title={'الخدمات المرتبطة · ' + (linking.name || 'خامة جديدة')} onClose={() => setLinking(null)} narrow>
           <form
