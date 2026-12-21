@@ -335,3 +335,14 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
 /* عنوان الحقل وجنبه زرار "+ جديد" */
 .field-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .field-head .link { min-height: 0; padding: 0; font-size: .85rem; font-weight: 500; }
+
+/* الصور: skeleton وهي بتحمّل، وأيقونة هادية لو مفيش صورة أو ما اتحملتش */
+.img { display: inline-grid; place-items: center; overflow: hidden; vertical-align: middle; background: var(--bg); color: var(--muted); }
+.img img { width: 100%; height: 100%; object-fit: inherit; display: block; transition: opacity .25s; }
+.img.loading { background: linear-gradient(90deg, var(--bg) 25%, var(--line) 50%, var(--bg) 75%); background-size: 200% 100%; animation: shimmer 1.2s infinite linear; }
+.img.loading img { opacity: 0; }
+.img.error svg { opacity: .55; }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .img.loading { animation: none; } }
+.gift-art .img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.gift-art .img.error svg { width: 40px; height: 40px; }

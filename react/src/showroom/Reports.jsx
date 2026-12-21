@@ -2,7 +2,7 @@
 // الفلاتر اختيارية: لو كلها فاضية بيفضل الجدول الأساسي زي ما هو. فيه كمان سجل الحركات، والطباعة وExcel.
 import { useState } from 'react'
 import { useApp } from '../data/AppContext'
-import { Card, Field, Select, Table, usePrint } from '../components/ui'
+import { Card, Field, Img, Select, Table, usePrint } from '../components/ui'
 import { REPORT_EVENTS, report } from '../logic/gifts'
 import { staffLabel } from '../logic/access'
 import { readForm } from '../logic/util'
@@ -17,7 +17,7 @@ function ReportTable({ r }) {
       <p className="muted">{r.title} · {r.rows.length.toLocaleString('ar-EG')} {stock ? 'صنف' : 'حركة'}</p>
       <Table head={['الصورة', ...r.columns]}
         rows={r.rows.map((row, i) => [
-          r.images[i] ? <img key="i" className="thumb" src={r.images[i]} alt="" loading="lazy" /> : '—',
+          <Img key="i" className="thumb" src={r.images[i]} loading="lazy" />,
           ...row.map((v, k) => (stock && k === 3 ? <span key="q"><b>{num(v)}</b>{r.parts[i] && r.parts[i].split(' · ').map((t) => <small key={t} className="muted" style={{ display: 'block', whiteSpace: 'nowrap' }}>{t}</small>)}</span> : num(v) || '—')),
         ])} />
     </>

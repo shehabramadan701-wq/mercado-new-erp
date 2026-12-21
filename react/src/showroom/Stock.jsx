@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../data/AppContext'
-import { Card, Field, FormModal, Modal, NumberField, Select, Table } from '../components/ui'
+import { Card, Field, FormModal, Img, Modal, NumberField, Select, Table } from '../components/ui'
 import { addName, available, costPrice, itemQty, moveStock, optionLabel, reserved, salePrice, saveItem } from '../logic/gifts'
 import { matches, money, shrinkImage } from '../logic/util'
 import { addToQuote } from './Quotes'
@@ -18,7 +18,7 @@ function Photo({ value, onChange, label }) {
       <input type="file" accept="image/png,image/jpeg,image/webp" onChange={async (e) => {
         try { if (e.target.files[0]) onChange(await shrinkImage(e.target.files[0], 1200, 'image/jpeg', 0.88)) } catch (err) { notify(err.message, 'bad') }
       }} />
-      {value && <img className="thumb" src={value} alt="" />}
+      {value && <Img className="thumb" src={value} />}
     </label>
   )
 }
@@ -96,7 +96,7 @@ function Detail({ item, onClose, onEdit }) {
       <Table
         head={[optionLabel(item), 'الموجود', 'المحجوز', 'المتاح', '', 'سعر البيع', 'سعر التكلفة']}
         rows={item.variants.map((v) => [
-          <span key="c">{v.color}{v.image && <><br /><img className="thumb" src={v.image} alt={v.color} /></>}</span>,
+          <span key="c">{v.color}{v.image && <><br /><Img className="thumb" src={v.image} alt={v.color} /></>}</span>,
           num(v.qty) + ' قطعة', num(reserved(data, v)), num(available(data, v)),
           <span key="b" className="actions">
             <button className="sm" onClick={() => setMove({ v, type: 'in' })}>+ إضافة</button>
@@ -131,7 +131,7 @@ function GiftCard({ p, onOpen }) {
   return (
     <article className="gift">
       <div className="gift-art">
-        {image ? <img src={image} alt={p.name + ' / ' + v.color} loading="lazy" /> : <span>بدون صورة</span>}
+        <Img src={image} alt={p.name + ' / ' + v.color} loading="lazy" />
         {p.code && <span className="gift-code" dir="ltr">{p.code}</span>}
       </div>
       <div className="gift-body">

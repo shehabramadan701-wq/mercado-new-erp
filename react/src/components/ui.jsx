@@ -1,7 +1,7 @@
 // القطع المشتركة: نافذة، حقول، جدول، تبويبات، شارة
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { X } from 'lucide-react'
+import { ImageOff, X } from 'lucide-react'
 import { isImage, readForm } from '../logic/util'
 
 // نافذة منبثقة (التفاصيل والفورمات)
@@ -153,8 +153,21 @@ export function Empty({ children }) {
   return <div className="empty">{children}</div>
 }
 
+// صورة: skeleton وهي بتحمّل، ولو ما اتحملتش (أو مفيش صورة) يظهر شكل هادي بدل الصورة البايظة
+export function Img({ src, alt = '', className = '', ...props }) {
+  const [state, setState] = useState(src ? 'loading' : 'error')
+  useEffect(() => setState(src ? 'loading' : 'error'), [src])
+  const ready = (el) => { if (el?.complete && state === 'loading') setState(el.naturalWidth ? 'ok' : 'error') } // الصور المتخزنة بتحمّل قبل ما React يسمع
+  return (
+    <span className={'img ' + state + (className ? ' ' + className : '')} role={state === 'error' ? 'img' : undefined} aria-label={state === 'error' ? alt || 'لا توجد صورة' : undefined}>
+      {state !== 'error' && <img ref={ready} src={src} alt={alt} onLoad={() => setState('ok')} onError={() => setState('error')} {...props} />}
+      {state === 'error' && <ImageOff size={22} strokeWidth={1.5} />}
+    </span>
+  )
+}
+
 export function Thumb({ src }) {
-  return isImage(src) ? <img className="thumb" src={src} alt="" /> : null
+  return isImage(src) ? <Img className="thumb" src={src} /> : null
 }
 
 export function Card({ title, actions, children }) {
