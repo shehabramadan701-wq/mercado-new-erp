@@ -28,11 +28,17 @@ function NamedSelect({ label, name, list, value, onChange, placeholder }) {
   const { commit } = useApp()
   return (
     <div className="field">
-      <Select label={label} name={name} placeholder={placeholder} options={list} value={value} onChange={(e) => onChange(e.target.value)} />
-      <button type="button" className="sm" onClick={() => {
-        const n = prompt(label + ' جديد')
-        if (n) onChange(commit((d) => addName(d, name === 'category' ? 'categories' : 'departments', n), 'تمت الإضافة'))
-      }}>+ {label} جديد</button>
+      <span className="field-head">
+        {label}
+        <button type="button" className="link" onClick={() => {
+          const n = prompt(label + ' جديد')
+          if (n) onChange(commit((d) => addName(d, name === 'category' ? 'categories' : 'departments', n), 'تمت الإضافة'))
+        }}>+ جديد</button>
+      </span>
+      <select aria-label={label} name={name} value={value} onChange={(e) => onChange(e.target.value)}>
+        {placeholder !== undefined && <option value="">{placeholder}</option>}
+        {list.map((o) => <option key={o}>{o}</option>)}
+      </select>
     </div>
   )
 }
@@ -69,12 +75,10 @@ function ItemForm({ item, onClose }) {
           <div className="form variant-row" key={r.id || i}>
             <Field label={word} required value={r.color} onChange={(e) => put(i, 'color', e.target.value)} />
             <NumberField label={r.id ? 'الموجود' : 'العدد'} step="1" required readOnly={!!r.id} value={r.qty} onChange={(e) => put(i, 'qty', e.target.value)} />
-            <NumberField label="تكلفة هذا الاختيار" step=".01" placeholder="السعر الافتراضي للصنف" value={r.cost ?? ''} onChange={(e) => put(i, 'cost', e.target.value)} />
-            <NumberField label="بيع هذا الاختيار" step=".01" placeholder="السعر الافتراضي للصنف" value={r.sale ?? ''} onChange={(e) => put(i, 'sale', e.target.value)} />
+            <NumberField label="تكلفة هذا الاختيار" step=".01" placeholder="سعر الصنف" value={r.cost ?? ''} onChange={(e) => put(i, 'cost', e.target.value)} />
+            <NumberField label="بيع هذا الاختيار" step=".01" placeholder="سعر الصنف" value={r.sale ?? ''} onChange={(e) => put(i, 'sale', e.target.value)} />
             <Photo label={'صورة ' + word + ' (اختياري)'} value={r.image} onChange={(v) => put(i, 'image', v)} />
-            <div className="field" style={{ justifyContent: 'end' }}>
-              <button type="button" className="sm" disabled={rows.length === 1 || (r.id && r.qty > 0)} onClick={() => setRows(rows.filter((_, j) => j !== i))}>× حذف</button>
-            </div>
+            {rows.length > 1 && <button type="button" className="remove" disabled={!!(r.id && r.qty > 0)} title={r.id && r.qty > 0 ? 'لا يمكن حذف اختيار عليه كمية' : ''} onClick={() => setRows(rows.filter((_, j) => j !== i))}>× حذف</button>}
           </div>
         ))}
         <button type="button" onClick={() => setRows([...rows, { color: '', qty: 0 }])}>+ إضافة {word}</button>
