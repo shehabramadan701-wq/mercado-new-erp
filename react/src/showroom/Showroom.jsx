@@ -38,11 +38,10 @@ function ShowroomLayout({ onSignOut, onlyShowroom, staff, services }) {
           </NavLink>
         ))}
         <span className="grow" />
-        {!onlyShowroom && (
-          <NavLink to="/" className="showroom-btn">
-            <ArrowRight size={20} /> العودة للنظام الرئيسي
-          </NavLink>
-        )}
+        {/* الرجوع للنظام الرئيسي: موظف المعرض صفحته الرئيسية هي المعرض، فبيرجع لشغل اليوم */}
+        <NavLink to={onlyShowroom ? '/today' : '/'} className="showroom-btn">
+          <ArrowRight size={20} /> العودة للنظام الرئيسي
+        </NavLink>
       </aside>
       <div className="main">
         <header className="top">

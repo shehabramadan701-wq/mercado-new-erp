@@ -137,6 +137,16 @@ export function Pager({ page, pages, total, size = PAGE_SIZE, onChange }) {
   )
 }
 
+// شكل الخانة في كل الجداول: الأكواد (MC-101، Q-000001، ME.THB 0011) في شارة زرقا، والأرقام والتواريخ متتكسرش
+const CODE = /^[A-Z]{1,4}(?:[.\-][A-Z]{0,4})?[ -]?\d{2,}$/
+const FLAT = /^[-+−]?[\d,.]+( ج\.م)?$|^\d{4}-\d{2}(-\d{2})?$/
+function cell(c) {
+  if (c === null || c === undefined || c === '') return <span className="muted">—</span>
+  if (typeof c === 'number') return <span className="nowrap">{c}</span>
+  if (typeof c !== 'string') return c
+  if (CODE.test(c)) return <span className="code-chip">{c}</span>
+  return FLAT.test(c) ? <span className="nowrap">{c}</span> : c
+}
 // جدول: head = عناوين، rows = صفوف (كل صف قائمة خانات)، 10 في الصفحة
 export function Table({ head, rows, empty = 'لا توجد نتائج.', className = '' }) {
   const { shown, pager } = usePage(rows)
@@ -150,7 +160,7 @@ export function Table({ head, rows, empty = 'لا توجد نتائج.', classNa
           <tbody>
             {shown.length ? (
               shown.map((r, i) => (
-                <tr key={i}>{r.map((c, k) => <td key={k}>{c ?? '—'}</td>)}</tr>
+                <tr key={i}>{r.map((c, k) => <td key={k}>{cell(c)}</td>)}</tr>
               ))
             ) : (
               <tr>

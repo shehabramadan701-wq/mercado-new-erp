@@ -1,7 +1,7 @@
 // شغل اليوم: الأصناف المفتوحة حسب أقرب تسليم + اللي محوّل ليك
 import { useState } from 'react'
 import { useApp } from '../data/AppContext'
-import { Card, Empty, Pill } from '../components/ui'
+import { Card, Pill, Table } from '../components/ui'
 import { DONE, receiveLine, stageTone } from '../logic/jobs'
 import { day } from '../logic/util'
 import JobDetails from './jobs/JobDetails'
@@ -15,32 +15,48 @@ export default function Today() {
     .sort((x, y) => String(x.i.due).localeCompare(String(y.i.due)))
   const incoming = data.jobs.flatMap((j) => j.items.map((i, k) => ({ j, i, k })).filter(({ i }) => i.pending === a.user))
 
+  const today = day()
+  const late = rows.filter(({ i }) => i.due && i.due < today).length
+  const dueToday = rows.filter(({ i }) => i.due === today).length
+  // التسليم: متأخر أحمر، النهارده أصفر، غير كده التاريخ عادي
+  const due = (d) => (!d ? <span className="muted">—</span>
+    : d < today ? <span className="badge bad nowrap">متأخر · <bdi>{d}</bdi></span>
+      : d === today ? <span className="badge warn nowrap">النهارده</span>
+        : <span className="nowrap">{d}</span>)
+
   return (
     <>
+      <div className="tiles">
+        <div className="tile"><span>شغل مفتوح عليك</span><strong>{rows.length}</strong></div>
+        <div className="tile bad"><span>متأخر</span><strong>{late}</strong></div>
+        <div className="tile warn"><span>تسليمه النهارده</span><strong>{dueToday}</strong></div>
+        <div className="tile brand"><span>بانتظار استلامك</span><strong>{incoming.length}</strong></div>
+      </div>
       <TeamVisits />
       {incoming.length > 0 && (
         <Card title="بانتظار استلامك">
-          {incoming.map(({ j, i, k }) => (
-            <div className="list-item" key={j.id + k}>
-              <span className="grow"><b>{i.name}</b> · {j.code} · {j.client} · من {i.owner}</span>
-              <button className="primary sm" onClick={() => save((d) => receiveLine(d.jobs.find((x) => x.id === j.id), k, a.user), 'تم استلام الصنف')}>تأكيد استلام الصنف</button>
-            </div>
-          ))}
+          <Table className="pretty" head={['الأوردر', 'الصنف', 'العميل', 'محوّل من', '']}
+            rows={incoming.map(({ j, i, k }) => [
+              <span key="c" className="code-chip">{j.code}</span>,
+              <b key="n">{i.name}</b>,
+              j.client,
+              i.owner,
+              <button key="b" className="primary sm" onClick={() => save((d) => receiveLine(d.jobs.find((x) => x.id === j.id), k, a.user), 'تم استلام الصنف')}>تأكيد الاستلام</button>,
+            ])} />
         </Card>
       )}
       <Card title="الشغل المفتوح حسب أقرب تسليم">
-        {rows.length === 0 && <Empty>مفيش شغل مفتوح عليك دلوقتي.</Empty>}
-        {rows.map(({ j, i }, k) => (
-          <div className="list-item" key={k}>
-            <div className="grow">
-              <b>{i.name}</b>
-              <div className="muted small">{j.client} · {i.owner}</div>
-              <span className={'small ' + (i.due < day() ? 'late' : 'muted')}>{i.due}{i.block ? ' · ' + i.block : ''}</span>
-            </div>
-            <Pill tone={stageTone(i.stage)}>{i.stage}</Pill>
-            <button className="sm" onClick={() => setOpen(j.id)}>فتح الأوردر</button>
-          </div>
-        ))}
+        <Table className="pretty" empty="مفيش شغل مفتوح عليك دلوقتي." head={['الأوردر', 'الصنف', 'العميل', 'المسؤول', 'التسليم', 'المرحلة', 'ملاحظة', '']}
+          rows={rows.map(({ j, i }) => [
+            <span key="c" className="code-chip">{j.code}</span>,
+            <b key="n" className="item-name">{i.name}</b>,
+            j.client,
+            i.owner,
+            due(i.due),
+            <Pill key="s" tone={stageTone(i.stage)}>{i.stage}</Pill>,
+            i.block ? <span key="b" className="text-bad">{i.block}</span> : <span key="b" className="muted">—</span>,
+            <button key="o" className="sm" onClick={() => setOpen(j.id)}>فتح الأوردر</button>,
+          ])} />
       </Card>
       {open && <JobDetails jobId={open} onClose={() => setOpen(null)} />}
     </>

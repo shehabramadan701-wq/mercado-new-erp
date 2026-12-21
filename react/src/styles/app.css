@@ -415,15 +415,14 @@ dialog.swal.info .primary { background: var(--brand); border-color: var(--brand)
 .tile.ok { border-top: 3px solid var(--ok); }
 .tile.warn { border-top: 3px solid var(--warn); }
 .tile.brand { border-top: 3px solid var(--brand); }
-.pretty { border: 0; box-shadow: 0 0 0 1px var(--line), var(--shadow); }
-.pretty th { background: var(--brand-soft); color: var(--brand); font-weight: 700; border-bottom: 2px solid color-mix(in srgb, var(--brand) 25%, transparent); }
-.pretty tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--bg) 55%, var(--card)); }
-.pretty tbody tr:hover td { background: color-mix(in srgb, var(--brand-soft) 45%, var(--card)); }
-.pretty td { padding: 12px 14px; }
-.pretty .sub { display: block; font-size: .8rem; }
+.tablewrap { border: 0; box-shadow: 0 0 0 1px var(--line), var(--shadow); }
+.tablewrap th { background: var(--brand-soft); color: var(--brand); font-weight: 700; border-bottom: 2px solid color-mix(in srgb, var(--brand) 25%, transparent); }
+.tablewrap tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--bg) 55%, var(--card)); }
+.tablewrap tbody tr:hover td { background: color-mix(in srgb, var(--brand-soft) 45%, var(--card)); }
+.tablewrap .sub { display: block; font-size: .8rem; }
 .code-chip { display: inline-block; direction: ltr; padding: 3px 10px; border-radius: 6px; background: var(--info-soft); color: var(--info); font-family: ui-monospace, Consolas, monospace; font-size: .85rem; font-weight: 600; white-space: nowrap; }
-.pretty .money { color: var(--brand); white-space: nowrap; font-size: 1.02rem; }
-.pretty .money small { font-weight: 500; }
+.tablewrap .money { color: var(--brand); white-space: nowrap; font-size: 1.02rem; }
+.tablewrap .money small { font-weight: 500; }
 .qty-cell { display: flex; align-items: center; gap: 10px; }
 .qty-pill { display: inline-grid; place-items: center; min-width: 46px; padding: 4px 10px; border-radius: 999px; font-weight: 700; font-size: 1rem; }
 .qty-pill.ok { background: var(--ok-soft); color: var(--ok); }
@@ -433,8 +432,8 @@ dialog.swal.info .primary { background: var(--brand); border-color: var(--brand)
 .parts small { padding: 1px 8px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
 .text-ok { color: var(--ok); }
 .text-bad { color: var(--bad); }
-.pretty .badge { white-space: nowrap; }
-.pretty .item-name { display: inline-block; min-width: 150px; }
+.tablewrap .badge { white-space: nowrap; }
+.tablewrap .item-name { display: inline-block; min-width: 150px; }
 .parts small.warn { border-color: var(--warn); color: var(--warn); background: var(--warn-soft); font-weight: 700; }
 .parts small.bad { border-color: var(--bad); color: var(--bad); background: var(--bad-soft); font-weight: 700; }
 .qty-cell { min-width: 280px; }
