@@ -1,13 +1,17 @@
 // الوارد والتلفيات والجرد الفعلي
 import { useState } from 'react'
 import { useApp } from '../data/AppContext'
-import { Card, Field, NumberField, Select } from '../components/ui'
-import { addName, available, count, damage, receipt } from '../logic/gifts'
+import { Card, Field, Img, NumberField, Select, Table } from '../components/ui'
+import { showError } from '../components/ErrorAlert'
+import { MOVE_IN, MOVE_TONE, MOVE_TYPES, addName, available, count, damage, findVariant, receipt } from '../logic/gifts'
 import { readForm } from '../logic/util'
 
 const ACTIONS = { receipt: 'وارد مشتريات', damage: 'تلفيات', count: 'عد فعلي / فرق جرد' }
 const DONE = { receipt, damage, count }
 const num = (n) => Number(n || 0).toLocaleString('ar-EG-u-nu-latn')
+// جدول آخر الحركات: كل نوع إجراء والحركات اللي بتطلع منه
+const SHOW = { all: ['in', 'damage', 'count_in', 'count_out'], in: ['in'], damage: ['damage'], count: ['count_in', 'count_out'] }
+const SHOW_LABEL = { all: 'الكل', in: 'الوارد', damage: 'التلفيات', count: 'فروق الجرد' }
 
 export default function Inventory() {
   const { data, a, commit } = useApp()
@@ -15,6 +19,11 @@ export default function Inventory() {
   const [itemId, setItemId] = useState(data.items[0]?.id || '')
   const [supplier, setSupplier] = useState('')
   const item = data.items.find((p) => p.id === itemId) || data.items[0]
+  const [show, setShow] = useState('all')
+  const month = new Date().toISOString().slice(0, 7)
+  const recent = data.moves.filter((m) => SHOW.all.includes(m.type) && findVariant(data, m.variant))
+  const total = (types) => recent.filter((m) => types.includes(m.type) && m.at.startsWith(month)).reduce((n, m) => n + m.qty, 0)
+  const rows = recent.filter((m) => SHOW[show].includes(m.type)).sort((x, y) => y.at.localeCompare(x.at))
   return (
     <Card title="الوارد والتلفيات والجرد الفعلي">
       {!data.items.length ? <p className="empty">أضف أصنافًا للمخزن أولًا.</p> : (
@@ -22,7 +31,7 @@ export default function Inventory() {
           e.preventDefault()
           const form = e.currentTarget
           const f = readForm(form)
-          commit((d) => DONE[action](d, a, { ...f, supplier }), 'تم تسجيل الإجراء وتحديث المخزن.')
+          try { commit((d) => DONE[action](d, a, { ...f, supplier }), 'تم تسجيل الإجراء وتحديث المخزن.') } catch (err) { return showError(err.message) }
           form.reset()
           setSupplier('')
         }}>
@@ -41,6 +50,32 @@ export default function Inventory() {
           <div className="full"><button className="primary">تسجيل الإجراء</button></div>
         </form>
       )}
+
+      <h3 className="section-title">آخر الحركات</h3>
+      <div className="tiles">
+        <div className="tile ok"><span>وارد الشهر ده</span><strong>{num(total(['in']))} <small>قطعة</small></strong></div>
+        <div className="tile bad"><span>تلفيات الشهر ده</span><strong>{num(total(['damage']))} <small>قطعة</small></strong></div>
+        <div className="tile warn"><span>فروق جرد الشهر ده</span><strong>{num(total(['count_in', 'count_out']))} <small>قطعة</small></strong></div>
+      </div>
+      <div className="chips">
+        {Object.entries(SHOW_LABEL).map(([k, label]) => <button key={k} type="button" aria-pressed={show === k} onClick={() => setShow(k)}>{label}</button>)}
+      </div>
+      <Table className="pretty" empty="مفيش حركات لسه." head={['التاريخ', 'الصورة', 'الكود', 'الصنف', 'الإجراء', 'الكمية', 'الرصيد بعدها', 'المورد / الفاتورة', 'البيان']}
+        rows={rows.map((m) => {
+          const { p, v } = findVariant(data, m.variant)
+          const plus = MOVE_IN.has(m.type)
+          return [
+            <span key="d" className="nowrap muted">{m.at.slice(0, 10)}</span>,
+            <Img key="i" className="thumb" src={v.image || p.image} loading="lazy" />,
+            <span key="c" className="code-chip">{p.code}</span>,
+            <span key="n"><b className="item-name">{p.name}</b><small className="muted sub">{v.color}</small></span>,
+            <span key="t" className={'badge ' + (MOVE_TONE[m.type] || '')}>{MOVE_TYPES[m.type]}</span>,
+            <b key="q" className={plus ? 'text-ok' : 'text-bad'} dir="ltr">{(plus ? '+' : '−') + num(m.qty)}</b>,
+            num(m.balance),
+            m.supplierName ? <span key="s">{m.supplierName}{m.invoice && <small className="muted sub" dir="ltr">{m.invoice}</small>}</span> : <span key="s" className="muted">—</span>,
+            <span key="r" className="muted">{m.note}</span>,
+          ]
+        })} />
     </Card>
   )
 }

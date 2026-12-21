@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useApp } from '../data/AppContext'
 import { Card, Field, Img, Select, Table, usePrint } from '../components/ui'
-import { LOW_STOCK, MOVE_TYPES, REPORT_EVENTS, report } from '../logic/gifts'
+import { LOW_STOCK, MOVE_TONE, MOVE_TYPES, REPORT_EVENTS, report } from '../logic/gifts'
 import { staffLabel } from '../logic/access'
 import { readForm } from '../logic/util'
 import { downloadWorkbook, sheet } from '../logic/xlsx'
@@ -12,8 +12,7 @@ const num = (n) => (typeof n === 'number' ? n.toLocaleString('ar-EG-u-nu-latn') 
 
 // ألوان الجدول: الكمية (أحمر خلصان، أصفر قليل، أخضر كويس) ونوع الحركة (داخل / خارج / تالف / تسوية)
 const qtyTone = (n) => (n <= 0 ? 'bad' : n < LOW_STOCK ? 'warn' : 'ok')
-const MOVE_TONE = { in: 'ok', opening: 'ok', return_in: 'ok', assembly_in: 'ok', count_in: 'ok', sample_in: 'ok', out: '', sample_out: '', sample_sale: '', assembly_out: '', damage: 'bad', return_damage: 'bad', sample_damage: 'bad', count_out: 'warn' }
-const toneOfLabel = Object.fromEntries(Object.entries(MOVE_TYPES).map(([k, label]) => [label, MOVE_TONE[k] ?? '']))
+const toneOfLabel = Object.fromEntries(Object.entries(MOVE_TYPES).map(([k, label]) => [label, MOVE_TONE[k] || '']))
 
 function ReportTable({ r }) {
   const stock = !!r.parts

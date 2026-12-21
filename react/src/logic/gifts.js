@@ -7,6 +7,9 @@ export const MOVE_TYPES = {
   assembly_in: 'تجميع Set', assembly_out: 'مكونات Set', count_in: 'تسوية جرد زيادة', count_out: 'تسوية جرد عجز',
   sample_out: 'خروج عينة', sample_in: 'رجوع عينة', sample_sale: 'بيع عينة دون خصم ثانٍ', sample_damage: 'تلف عينة دون خصم ثانٍ',
 }
+// لون كل نوع حركة في الجداول: داخل أخضر، تالف أحمر، عجز جرد أصفر، الصرف عادي
+export const MOVE_TONE = { in: 'ok', opening: 'ok', return_in: 'ok', assembly_in: 'ok', count_in: 'ok', sample_in: 'ok', damage: 'bad', return_damage: 'bad', sample_damage: 'bad', count_out: 'warn' }
+export const MOVE_IN = new Set(['in', 'opening', 'return_in', 'assembly_in', 'count_in', 'sample_in'])
 export const REPORT_EVENTS = {
   in: 'وارد مشتريات', out: 'صرف', return_in: 'مرتجع سليم', return_damage: 'مرتجع تالف', damage: 'تلفيات', assembly_in: 'تجميع جاهز',
   assembly_out: 'مكونات تجميع', count_in: 'تسوية زيادة', count_out: 'تسوية عجز', sample_out: 'خروج عينة', sample_in: 'رجوع عينة', sample_sale: 'بيع عينة',
