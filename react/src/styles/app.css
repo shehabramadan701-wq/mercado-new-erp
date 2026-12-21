@@ -361,14 +361,29 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
 .quote-lines .remove { min-height: 34px; width: 34px; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: 1.2rem; }
 .quote-lines .remove:hover { background: var(--bad-soft); color: var(--bad); }
 .quote-add { display: flex; gap: 10px; margin-top: 12px; }
-.quote-add button { min-height: 38px; border-style: dashed; background: transparent; }
-.quote-summary { display: flex; justify-content: flex-end; align-items: baseline; flex-wrap: wrap; gap: 28px; padding: 4px 6px 18px; }
-.quote-summary div { display: flex; flex-direction: column; gap: 2px; }
-.quote-summary span { color: var(--muted); font-size: .85rem; }
-.quote-summary .total b { font-size: 1.5rem; color: var(--brand); }
 .quote-stage { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
 .quote-stage .field { min-width: 220px; }
 .quote-foot { flex-wrap: wrap; align-items: center; }
 .quote-help { margin-inline-start: auto; font-size: .85rem; }
 @media (max-width: 760px) { .quote-lines table { table-layout: auto; min-width: 640px; } }
 .quote-section .form { grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); }
+.quote-add .add-item { min-height: 38px; border: 0; background: var(--info-soft); color: var(--info); font-weight: 500; }
+.quote-add .add-service { min-height: 38px; border: 0; background: var(--ok-soft); color: var(--ok); font-weight: 500; }
+.quote-add button:hover { filter: brightness(.96); }
+/* تنبيه الكمية: العنوان على الإطار، أحمر لو مش كفاية وأصفر لو هيفضل قليل */
+fieldset.alert { border: 1.5px solid; border-radius: 10px; padding: 4px 16px 10px; margin-top: 16px; }
+fieldset.alert legend { float: none; width: auto; padding: 0 8px; font-size: .9rem; }
+fieldset.alert p { margin: 6px 0 0; color: var(--ink); }
+fieldset.alert.bad { border-color: var(--bad); background: var(--bad-soft); }
+fieldset.alert.bad legend { color: var(--bad); }
+fieldset.alert.warn { border-color: var(--warn); background: var(--warn-soft); }
+fieldset.alert.warn legend { color: var(--warn); }
+/* مربع الإجمالي: صالح حتى + التكلفة والربح + الإجمالي كبير */
+.quote-summary { display: flex; flex-wrap: wrap; align-items: stretch; gap: 14px 24px; padding: 16px 18px; margin-bottom: 16px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.quote-summary > .field { width: 190px; }
+.quote-summary .figure { display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+.quote-summary .figure span { color: var(--muted); font-size: .88rem; }
+.quote-summary .figure b { font-size: 1.1rem; }
+.quote-total { margin-inline-start: auto; display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 200px; padding: 10px 22px; border-radius: 10px; background: var(--brand-soft); }
+.quote-total span { color: var(--brand); font-weight: 500; font-size: .9rem; }
+.quote-total b { color: var(--brand); font-size: 1.7rem; line-height: 1.2; }

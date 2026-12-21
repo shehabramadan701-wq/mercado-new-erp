@@ -190,6 +190,20 @@ export function quoteWarnings(d, lines, except = null) {
   })
 }
 
+// تنبيهات الكمية في شاشة العرض: over = المطلوب أكتر من المتاح، low = المتاح هيفضل أقل من 5 بعد الصرف
+export const LOW_STOCK = 5
+export function quoteStock(d, lines, except = null) {
+  const sums = new Map()
+  for (const l of lines.filter((x) => x.variant)) sums.set(l.variant, (sums.get(l.variant) || 0) + l.qty)
+  return [...sums].flatMap(([id, qty]) => {
+    const { p, v } = findVariant(d, id)
+    const free = available(d, v, except)
+    const left = free - qty
+    const level = left < 0 ? 'over' : left < LOW_STOCK ? 'low' : ''
+    return level ? [{ name: p.name, color: v.color, requested: qty, available: free, left, level }] : []
+  })
+}
+
 function quoteOf(d, id) {
   const q = d.quotes.find((x) => x.id === id)
   check(q, 'العرض غير موجود')

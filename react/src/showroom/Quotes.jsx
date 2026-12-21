@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { useApp } from '../data/AppContext'
 import { Card, Field, FormModal, Modal, NumberField, Select, Table, usePrint } from '../components/ui'
 import {
-  STAGES, costPrice, executeQuote, findVariant, optionLabel, quoteExpired, quoteTotal, quoteWarnings, reserveQuote, salePrice, salesReturn, saveQuote, setStage, unreserveQuote,
+  LOW_STOCK, STAGES, costPrice, executeQuote, findVariant, optionLabel, quoteExpired, quoteStock, quoteTotal, reserveQuote, salePrice, salesReturn, saveQuote, setStage, unreserveQuote,
 } from '../logic/gifts'
 import { money } from '../logic/util'
 import { downloadWorkbook, sheet } from '../logic/xlsx'
@@ -49,7 +49,7 @@ function Editor({ id, seed, services, onClose }) {
   const locked = executed
   const change = (next) => { setDraft(next); setDirty(true); setConfirm(false) }
   const putLine = (i, patch) => change({ ...draft, lines: draft.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)) })
-  const warnings = (() => { try { return locked ? [] : quoteWarnings(data, draft.lines, saved?.id) } catch { return [] } })()
+  const stock = (() => { try { return locked ? [] : quoteStock(data, draft.lines, saved?.id) } catch { return [] } })()
   const total = draft.lines.reduce((n, l) => n + (l.qty || 0) * (l.price || 0), 0)
   const cost = draft.lines.reduce((n, l) => n + (l.qty || 0) * (l.cost || 0), 0)
   const act = (fn, msg) => save(fn, msg)
@@ -109,7 +109,6 @@ function Editor({ id, seed, services, onClose }) {
             <Field key={k} label={label} value={draft.client[k]} disabled={locked} required={k === 'name'} dir={k === 'phone' ? 'ltr' : undefined}
               onChange={(e) => change({ ...draft, client: { ...draft.client, [k]: e.target.value } })} />
           ))}
-          <Field label="صالح حتى (اختياري)" type="date" disabled={locked} value={draft.expires} onChange={(e) => change({ ...draft, expires: e.target.value })} />
         </div>
       </section>
 
@@ -139,17 +138,31 @@ function Editor({ id, seed, services, onClose }) {
         </div>
         {!locked && (
           <div className="quote-add">
-            <button onClick={addItem}>+ صنف من المخزن</button>
-            <button onClick={addService}>+ خدمة</button>
+            <button className="add-item" onClick={addItem}>+ صنف من المخزن</button>
+            <button className="add-service" onClick={addService}>+ خدمة</button>
           </div>
         )}
-        {warnings.length > 0 && <p className="notice">تنبيه الكمية: {warnings.map((w) => `${w.name} / ${w.color} المطلوب ${num(w.requested)} والمتاح ${num(w.available)}`).join('، ')}</p>}
+        {['over', 'low'].map((level) => {
+          const list = stock.filter((w) => w.level === level)
+          return list.length > 0 && (
+            <fieldset key={level} className={'alert ' + (level === 'over' ? 'bad' : 'warn')}>
+              <legend>{level === 'over' ? 'تنبيه الكمية · المطلوب أكتر من المتاح' : 'تنبيه الكمية · هيفضل أقل من ' + num(LOW_STOCK) + ' بعد الصرف'}</legend>
+              {list.map((w) => (
+                <p key={w.name + w.color}>
+                  <b>{w.name} / {w.color}</b>: المطلوب {num(w.requested)} والمتاح {num(w.available)}
+                  {level === 'over' ? ' · ناقص ' + num(-w.left) : ' · هيفضل ' + num(w.left) + ' بس'}
+                </p>
+              ))}
+            </fieldset>
+          )
+        })}
       </section>
 
       <div className="quote-summary">
-        {a.accounting() && <div><span>التكلفة</span><b>{money(cost)} ج.م</b></div>}
-        {a.accounting() && <div><span>الربح التقديري</span><b>{money(total - cost)} ج.م</b></div>}
-        <div className="total"><span>الإجمالي</span><b>{money(total)} ج.م</b></div>
+        <Field label="صالح حتى (اختياري)" type="date" disabled={locked} value={draft.expires} onChange={(e) => change({ ...draft, expires: e.target.value })} />
+        {a.accounting() && <div className="figure"><span>التكلفة</span><b>{money(cost)} ج.م</b></div>}
+        {a.accounting() && <div className="figure"><span>الربح التقديري</span><b>{money(total - cost)} ج.م</b></div>}
+        <div className="quote-total"><span>الإجمالي</span><b>{money(total)} ج.م</b></div>
       </div>
 
       {confirm && (
