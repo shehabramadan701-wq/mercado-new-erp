@@ -1,9 +1,10 @@
 // المخزن: كروت الأصناف بصورة كل لون، والتفاصيل فيها الإضافة والسحب والتعديل
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { ChevronLeft, ChevronRight, Download, Eye, FilePlus } from 'lucide-react'
 import { useApp } from '../data/AppContext'
 import { Card, Field, FormModal, Img, Modal, NumberField, Select, Table } from '../components/ui'
-import { addName, available, costPrice, itemQty, moveStock, optionLabel, reserved, salePrice, saveItem } from '../logic/gifts'
+import { LOW_STOCK, addName, available, costPrice, itemQty, moveStock, optionLabel, reserved, salePrice, saveItem } from '../logic/gifts'
 import { matches, money, shrinkImage } from '../logic/util'
 import { addToQuote } from './Quotes'
 import { confirmDelete } from '../components/ErrorAlert'
@@ -129,30 +130,41 @@ function GiftCard({ p, onOpen }) {
   const image = v.image || p.image
   const many = p.variants.length > 1
   const step = (n) => setI((i + n + p.variants.length) % p.variants.length)
+  const free = available(data, v)
+  const held = reserved(data, v)
+  const sale = salePrice(p, v)
+  const cost = costPrice(p, v)
   return (
     <article className="gift">
       <div className="gift-art">
         <Img src={image} alt={p.name + ' / ' + v.color} loading="lazy" />
         {p.code && <span className="gift-code" dir="ltr">{p.code}</span>}
+        {many && <>
+          {/* الأسهم على الصورة: تقلّب الألوان، والنقط تحت بتقول انت على أنهي لون */}
+          <button className="gift-nav prev" onClick={() => step(-1)} aria-label={optionLabel(p) + ' السابق'}><ChevronRight size={18} /></button>
+          <button className="gift-nav next" onClick={() => step(1)} aria-label={optionLabel(p) + ' التالي'}><ChevronLeft size={18} /></button>
+          <span className="gift-dots">{p.variants.map((x, k) => <i key={x.id} className={k === i % p.variants.length ? 'on' : ''} />)}</span>
+        </>}
       </div>
       <div className="gift-body">
         <h3>{p.name}</h3>
-        <div className="gift-variant">
-          {many && <button className="icon" onClick={() => step(-1)} aria-label={optionLabel(p) + ' السابق'}>›</button>}
-          <span><b>{v.color}</b> · {num(v.qty)} قطعة{many && <small className="muted"> ({num(i % p.variants.length + 1)}/{num(p.variants.length)})</small>}</span>
-          {many && <button className="icon" onClick={() => step(1)} aria-label={optionLabel(p) + ' التالي'}>‹</button>}
+        <div className="gift-row">
+          <span className="gift-color">{v.color}</span>
+          <span className="muted">{num(v.qty)} قطعة</span>
         </div>
-        <dl className="gift-facts">
-          <div><dt>البيع</dt><dd>{price(salePrice(p, v)) || '—'}</dd></div>
-          <div><dt>التكلفة</dt><dd>{price(costPrice(p, v)) || '—'}</dd></div>
-          <div><dt>المحجوز</dt><dd>{num(reserved(data, v))}</dd></div>
-          <div><dt>المتاح</dt><dd>{num(available(data, v))}</dd></div>
-        </dl>
+        <div className="gift-price">
+          <b>{sale != null ? money(sale) : '—'} <small>ج.م</small></b>
+          {cost != null && <span className="muted">التكلفة {money(cost)}</span>}
+        </div>
+        <div className="gift-stock">
+          <span className={'stock ' + (free <= 0 ? 'bad' : free < LOW_STOCK ? 'warn' : 'ok')}>متاح <b>{num(free)}</b></span>
+          <span className={'stock ' + (held ? 'held' : '')}>محجوز <b>{num(held)}</b></span>
+        </div>
       </div>
       <div className="gift-actions">
-        <button className="primary" onClick={onOpen}>التفاصيل والحركة</button>
-        <button onClick={() => { addToQuote(v.id); navigate('/showroom/quotes') }}>+ عرض سعر</button>
-        {image && <a className="btn" href={image} download={p.name + ' - ' + v.color + '.jpg'} title={'تنزيل صورة ' + v.color}>⤓</a>}
+        <button className="primary" onClick={onOpen}><Eye size={16} /> التفاصيل</button>
+        <button className="soft" onClick={() => { addToQuote(v.id); navigate('/showroom/quotes') }}><FilePlus size={16} /> عرض سعر</button>
+        {image && <a className="btn icon-btn" href={image} download={p.name + ' - ' + v.color + '.jpg'} title={'تنزيل صورة ' + v.color} aria-label={'تنزيل صورة ' + v.color}><Download size={17} /></a>}
       </div>
     </article>
   )
