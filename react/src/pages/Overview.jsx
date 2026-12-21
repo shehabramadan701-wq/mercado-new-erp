@@ -25,7 +25,7 @@ export default function Overview() {
   const monthly = Array.from({ length: 4 }, (_, i) => {
     const date = new Date(year, month - 4 + i, 1)
     const p = date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0')
-    return [date.toLocaleString('ar-EG', { month: 'long' }), monthResult(data, p).revenue]
+    return [date.toLocaleString('ar-EG-u-nu-latn', { month: 'long' }), monthResult(data, p).revenue]
   })
   const max = Math.max(1, ...monthly.map((x) => x[1]))
 

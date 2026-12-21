@@ -8,13 +8,13 @@ import { staffLabel } from '../logic/access'
 import { readForm } from '../logic/util'
 import { downloadWorkbook, sheet } from '../logic/xlsx'
 
-const num = (n) => (typeof n === 'number' ? n.toLocaleString('ar-EG') : n)
+const num = (n) => (typeof n === 'number' ? n.toLocaleString('ar-EG-u-nu-latn') : n)
 
 function ReportTable({ r }) {
   const stock = !!r.parts
   return (
     <>
-      <p className="muted">{r.title} · {r.rows.length.toLocaleString('ar-EG')} {stock ? 'صنف' : 'حركة'}</p>
+      <p className="muted">{r.title} · {r.rows.length.toLocaleString('ar-EG-u-nu-latn')} {stock ? 'صنف' : 'حركة'}</p>
       <Table head={['الصورة', ...r.columns]}
         rows={r.rows.map((row, i) => [
           <Img key="i" className="thumb" src={r.images[i]} loading="lazy" />,

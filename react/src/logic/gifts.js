@@ -153,7 +153,7 @@ export function report(d, staffName, f) {
     if (!items.has(p.id)) items.set(p.id, { p, qty: 0, parts: [] })
     const row = items.get(p.id)
     row.qty += ending
-    row.parts.push(v.color + ' ' + ending.toLocaleString('ar-EG'))
+    row.parts.push(v.color + ' ' + ending.toLocaleString('ar-EG-u-nu-latn'))
   }
   const list = [...items.values()]
   return {

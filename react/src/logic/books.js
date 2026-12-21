@@ -5,7 +5,7 @@ import { books, cents } from './reports'
 import { check, day, monthOf, newId, norm } from './util'
 
 export const total = (rows, read) => cents(rows.reduce((s, r) => s + (Number(read(r)) || 0), 0))
-export const bookMoney = (n) => Number(n || 0).toLocaleString('ar-EG', { maximumFractionDigits: 2 }) + ' ج.م'
+export const bookMoney = (n) => Number(n || 0).toLocaleString('ar-EG-u-nu-latn', { maximumFractionDigits: 2 }) + ' ج.م'
 const validNumber = (v, zero = false) => Number.isFinite(v) && (zero ? v >= 0 : v > 0)
 const isMonth = (m) => /^\d{4}-(0[1-9]|1[0-2])$/.test(m || '')
 const ensureBooks = (d) => (d.companyBooks ??= { assets: [], expenses: [], plans: {}, cash: {} })

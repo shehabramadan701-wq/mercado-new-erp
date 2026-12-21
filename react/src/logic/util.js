@@ -15,11 +15,11 @@ export const nowISO = () => new Date().toISOString()
 export const monthOf = (date) => date?.slice(0, 7) || ''
 
 export function money(v) {
-  return Number(v || 0).toLocaleString('ar-EG', { maximumFractionDigits: 2 })
+  return Number(v || 0).toLocaleString('ar-EG-u-nu-latn', { maximumFractionDigits: 2 })
 }
 
 export function dateTime(iso) {
-  return iso ? new Date(iso).toLocaleString('ar-EG') : ''
+  return iso ? new Date(iso).toLocaleString('ar-EG-u-nu-latn') : ''
 }
 
 export const round = (n) => Math.round(Number(n) * 1e6) / 1e6

@@ -99,7 +99,7 @@ export function RequestDetail({ id, onClose }) {
       {r.acceptanceImage && a.intakeAccess(r) && <p>موافقة العميل على عرض السعر <Thumb src={r.acceptanceImage} /></p>}
       <details>
         <summary>سجل الطلب</summary>
-        <ul className="history">{[...(r.history || [])].reverse().map((h, k) => <li key={k}><b>{h.by}</b> · {h.text}<small>{new Date(h.at).toLocaleString('ar-EG')}</small></li>)}</ul>
+        <ul className="history">{[...(r.history || [])].reverse().map((h, k) => <li key={k}><b>{h.by}</b> · {h.text}<small>{new Date(h.at).toLocaleString('ar-EG-u-nu-latn')}</small></li>)}</ul>
       </details>
 
       {dialog === 'survey' && (

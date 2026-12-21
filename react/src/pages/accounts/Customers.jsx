@@ -18,7 +18,7 @@ import OpsFile from '../jobs/OpsFile'
 import { CollectionDetail, InvoiceForm } from './Collections'
 import { PricingForm } from './Finance'
 
-const monthName = (m) => (/^\d{4}-(0[1-9]|1[0-2])$/.test(m) ? new Intl.DateTimeFormat('ar-EG', { year: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(m + '-01T00:00:00Z')) : 'بدون تاريخ')
+const monthName = (m) => (/^\d{4}-(0[1-9]|1[0-2])$/.test(m) ? new Intl.DateTimeFormat('ar-EG-u-nu-latn', { year: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(m + '-01T00:00:00Z')) : 'بدون تاريخ')
 
 // ملف أمر الشغل من ناحية الحسابات
 export function CustomerJobDetail({ jobId, onClose }) {

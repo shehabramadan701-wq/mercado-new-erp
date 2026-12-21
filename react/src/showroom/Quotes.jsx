@@ -8,7 +8,7 @@ import {
 import { money } from '../logic/util'
 import { downloadWorkbook, sheet } from '../logic/xlsx'
 
-const num = (n) => Number(n || 0).toLocaleString('ar-EG')
+const num = (n) => Number(n || 0).toLocaleString('ar-EG-u-nu-latn')
 
 // زرار "+ إلى عرض السعر" في المخزن بيحط البند هنا ويفتح عرض جديد
 let fromStock = null

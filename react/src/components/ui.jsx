@@ -200,7 +200,7 @@ export function usePrint() {
         <section className="paper print-only">
           <b>MERCADO</b>
           <h1>{paper.title}</h1>
-          <p>{new Date().toLocaleDateString('ar-EG')}</p>
+          <p>{new Date().toLocaleDateString('ar-EG-u-nu-latn')}</p>
           {paper.body}
         </section>,
         document.body,

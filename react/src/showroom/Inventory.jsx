@@ -7,7 +7,7 @@ import { readForm } from '../logic/util'
 
 const ACTIONS = { receipt: 'وارد مشتريات', damage: 'تلفيات', count: 'عد فعلي / فرق جرد' }
 const DONE = { receipt, damage, count }
-const num = (n) => Number(n || 0).toLocaleString('ar-EG')
+const num = (n) => Number(n || 0).toLocaleString('ar-EG-u-nu-latn')
 
 export default function Inventory() {
   const { data, a, commit } = useApp()

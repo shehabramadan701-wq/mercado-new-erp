@@ -7,7 +7,7 @@ import { addName, available, costPrice, itemQty, moveStock, optionLabel, reserve
 import { matches, money, shrinkImage } from '../logic/util'
 import { addToQuote } from './Quotes'
 
-const num = (n) => Number(n || 0).toLocaleString('ar-EG')
+const num = (n) => Number(n || 0).toLocaleString('ar-EG-u-nu-latn')
 const price = (v) => (v == null ? null : money(v) + ' ج.م')
 
 function Photo({ value, onChange, label }) {
