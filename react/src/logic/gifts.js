@@ -47,7 +47,7 @@ export function saveItem(d, a, old, f, variants) {
   const item = old ? d.items.find((p) => p.id === old.id) : { id: newId(), variants: [] }
   Object.assign(item, {
     name, code, category: f.category, department: f.department || '', location: (f.location || '').trim(),
-    option_kind: f.option_kind, image: f.image || '', cost: num(f.cost), sale: num(f.sale),
+    option_kind: f.option_kind, image: f.image || '', cost: num(f.cost), sale: num(f.sale), length: num(f.length), width: num(f.width),
   })
   const kept = []
   for (const row of variants) {
@@ -126,21 +126,21 @@ export function report(d, staffName, f) {
   const all = d.moves.filter((m) => byVariant.has(m.variant)).map((m) => ({ ...m, day: m.at.slice(0, 10) }))
   const period = (m) => (!from || m.day >= from) && (!to || m.day <= to)
   const supplierOk = (m) => supplier === '' || (supplier === '0' ? !m.supplier : m.supplier === supplier)
-  const dept = (p) => p.department || 'غير مصنف'
   if (kind === 'movement') {
     const list = all.filter((m) => period(m) && (!employee || m.by === employee) && (!event || m.type === event) && supplierOk(m))
     return {
       title: 'سجل حركات المخزن',
-      columns: ['التاريخ', 'الوقت', 'الموظف', 'نوع الحركة', 'القسم', 'الكود', 'الصنف', 'اللون / المقاس', 'الكمية', 'الرصيد بعد الحركة', 'المورد', 'رقم الفاتورة', 'البيان'],
+      columns: ['التاريخ', 'الكود', 'الصنف', 'اللون / المقاس', 'نوع الحركة', 'الكمية', 'الرصيد بعد الحركة', 'الموظف', 'المورد / الفاتورة', 'البيان'],
       rows: list.map((m) => {
         const { p, v } = byVariant.get(m.variant)
-        return [m.day, new Date(m.at).toLocaleTimeString('ar-EG'), staffName(m.by), MOVE_TYPES[m.type] || m.type, dept(p), p.code, p.name, v.color, m.qty, m.balance, m.supplierName || 'غير مسجل', m.invoice || '', m.note]
+        return [m.day, p.code, p.name, v.color, MOVE_TYPES[m.type] || m.type, m.qty, m.balance, staffName(m.by), [m.supplierName, m.invoice].filter(Boolean).join(' · '), m.note]
       }),
       images: list.map((m) => { const { p, v } = byVariant.get(m.variant); return v.image || p.image || '' }),
     }
   }
-  const rows = []
-  const images = []
+  // الجرد: جدول ثابت لكل صنف (الصورة، الكود، الصنف، النوع، الكمية، الطول والعرض لو متسجلين)
+  // الفلاتر بتختار الأصناف، والكمية هي الرصيد في آخر الفترة
+  const items = new Map()
   for (const { p, v } of byVariant.values()) {
     const moves = all.filter((m) => m.variant === v.id)
     const during = moves.filter(period)
@@ -148,22 +148,18 @@ export function report(d, staffName, f) {
     if (employee && !during.some((m) => m.by === employee)) continue
     if (event && !during.some((m) => m.type === event)) continue
     const ending = v.qty - moves.filter((m) => to && m.day > to).reduce((n, m) => n + net(m), 0)
-    const opening = ending - during.reduce((n, m) => n + net(m), 0)
-    const sum = (types) => during.filter((m) => types.includes(m.type)).reduce((n, m) => n + m.qty, 0)
-    const providers = [...new Set(during.filter((m) => m.type === 'in').map((m) => m.supplierName || 'غير مسجل'))].join('، ')
-    rows.push([
-      dept(p), p.code, p.name, v.color, opening, sum(['in', 'opening']), sum(['out']), sum(['return_in']), sum(['damage']), sum(['assembly_in']),
-      sum(['assembly_out']), sum(['count_in']), sum(['count_out']), ending, reserved(d, v), available(d, v), providers,
-      sum(['sample_out']), sum(['sample_in']), sum(['sample_sale']), sum(['sample_damage']), salePrice(p, v) ?? '', costPrice(p, v) ?? '',
-    ])
-    images.push(v.image || p.image || '')
+    if (!items.has(p.id)) items.set(p.id, { p, qty: 0, parts: [] })
+    const row = items.get(p.id)
+    row.qty += ending
+    row.parts.push(v.color + ' ' + ending.toLocaleString('ar-EG'))
   }
+  const list = [...items.values()]
   return {
-    title: 'جرد المخزن المجمع',
-    columns: ['القسم', 'الكود', 'الصنف', 'اللون / المقاس', 'أول الفترة', 'الوارد', 'المصروف', 'المرتجع السليم', 'التلفيات', 'تجميع جاهز', 'مكونات تجميع', 'تسوية زيادة', 'تسوية عجز', 'آخر الفترة', 'محجوز حاليًا', 'متاح حاليًا', 'موردو الوارد خلال الفترة', 'عينات خرجت', 'عينات رجعت', 'عينات بيعت دون خصم ثانٍ', 'عينات تلفت خارج المخزن', 'سعر البيع الحالي', 'التكلفة الحالية'],
-    rows,
-    images,
-    footnote: 'الأرصدة أول وآخر الفترة حسب الحركات؛ الحجز والمتاح والأسعار في وقت إصدار التقرير.',
+    title: 'جرد المخزن' + (to ? ' حتى ' + to : ''),
+    columns: ['الكود', 'الصنف', 'النوع', 'الكمية', 'الطول (سم)', 'العرض (سم)'],
+    rows: list.map(({ p, qty }) => [p.code, p.name, p.category, qty, p.length ?? '', p.width ?? '']),
+    parts: list.map(({ parts }) => (parts.length > 1 ? parts.join(' · ') : '')),
+    images: list.map(({ p }) => p.image || p.variants.find((v) => v.image)?.image || ''),
   }
 }
 
@@ -177,11 +173,14 @@ export function liveQuote(q) {
   return q.status !== 'executed' && q.stage !== 'cancelled' && !quoteExpired(q)
 }
 export const quoteTotal = (q) => q.lines.reduce((n, l) => n + l.qty * l.price, 0)
+// التكلفة: تكلفة الصنف وقت الحفظ + تكلفة الخدمة من أسعار الخدمات في الحسابات
+export const quoteCost = (q) => q.lines.reduce((n, l) => n + l.qty * (l.cost || 0), 0)
+export const isService = (l) => !!l.service
 
 // الأصناف اللي الكمية المطلوبة منها أكبر من المتاح
 export function quoteWarnings(d, lines, except = null) {
   const sums = new Map()
-  for (const l of lines) sums.set(l.variant, (sums.get(l.variant) || 0) + l.qty)
+  for (const l of lines.filter((x) => x.variant)) sums.set(l.variant, (sums.get(l.variant) || 0) + l.qty)
   return [...sums].flatMap(([id, qty]) => {
     const { p, v } = findVariant(d, id)
     const free = available(d, v, except)
@@ -204,10 +203,12 @@ export function saveQuote(d, a, id, f) {
   check(f.client.name.trim(), 'اكتب اسم العميل / الشركة')
   check(f.lines.length, 'أضف بندًا واحدًا على الأقل')
   const lines = f.lines.map((l) => {
-    const { p, v } = findVariant(d, l.variant)
     check(Number.isInteger(l.qty) && l.qty >= 1 && l.qty <= 999999, 'كمية غير صالحة')
     check(Number.isFinite(l.price) && l.price >= 0, 'سعر غير صالح')
-    return { id: l.id || newId(), variant: v.id, item: p.id, name: p.name, code: p.code, color: v.color, qty: l.qty, price: l.price, returned: l.returned || 0 }
+    // خدمة (طباعة لوجو، حفر…) من أسعار الخدمات في الحسابات: مالهاش مخزن
+    if (l.service) return { id: l.id || newId(), service: l.service, name: l.name, code: '', color: 'خدمة', qty: l.qty, price: l.price, cost: Number(l.cost) || 0 }
+    const { p, v } = findVariant(d, l.variant)
+    return { id: l.id || newId(), variant: v.id, item: p.id, name: p.name, code: p.code, color: v.color, qty: l.qty, price: l.price, cost: costPrice(p, v) ?? 0, returned: l.returned || 0 }
   })
   const client = Object.fromEntries(Object.entries(f.client).map(([k, v]) => [k, (v || '').trim()]))
   if (id) {
@@ -237,7 +238,7 @@ export function executeQuote(d, a, id) {
   executable(q)
   check(!quoteWarnings(d, q.lines, q.id).length, 'الكميات غير متاحة للتنفيذ')
   const sums = new Map()
-  for (const l of q.lines) sums.set(l.variant, (sums.get(l.variant) || 0) + l.qty)
+  for (const l of q.lines.filter((x) => x.variant)) sums.set(l.variant, (sums.get(l.variant) || 0) + l.qty)
   for (const [variant, qty] of sums) {
     const { v } = findVariant(d, variant)
     v.qty -= qty
@@ -263,7 +264,7 @@ export function salesReturn(d, a, id, f) {
   const q = quoteOf(d, id)
   check(q.status === 'executed', 'المرتجع على أوردر منفذ فقط')
   const line = q.lines.find((l) => l.id === f.line)
-  check(line, 'اختار البند')
+  check(line && line.variant, 'اختار بند من أصناف المخزن')
   check(Number.isInteger(f.qty) && f.qty >= 1 && f.qty <= line.qty - (line.returned || 0), 'العدد أكبر من المصروف ناقص المرتجع')
   check(f.reason.trim(), 'السبب مطلوب')
   const { v } = findVariant(d, line.variant)

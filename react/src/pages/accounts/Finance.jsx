@@ -7,6 +7,8 @@ import { LEDGER_TYPES, extras, ledgerSum, log, sales } from '../../logic/jobs'
 import { fullCost, jobRevenue } from '../../logic/reports'
 import { check, day, money, unique } from '../../logic/util'
 import { downloadWorkbook, sheet } from '../../logic/xlsx'
+import { showroomStore } from '../../data/stores'
+import { quoteCost, quoteTotal } from '../../logic/gifts'
 
 const blankCharge = () => ({ name: '', qty: 1, cost: 0, sale: 0 })
 
@@ -181,6 +183,7 @@ export default function Finance() {
             <p className="muted">الإيراد حسب الفواتير المسجلة عند وجودها، وإلا يستخدم سعر أمر الشغل. التكاليف تشمل البنود المحمّلة على الأمر.</p>
             {profitTable}
           </Card>
+          <ShowroomSales month={month} />
           <Card title="المعاملات حسب تاريخ الحركة">{ledgerTable}</Card>
         </>
       ) : (
@@ -190,5 +193,18 @@ export default function Finance() {
       {dialog === 'pricing' && <PricingForm jobId={pricedJob} onClose={() => setDialog('')} />}
       {sheetPaper}
     </>
+  )
+}
+
+// مبيعات المعرض: عروض الأسعار اللي اتنفذت (أصناف المخزن + الخدمات من أسعار الخدمات)
+function ShowroomSales({ month }) {
+  const done = showroomStore.get().quotes.filter((q) => q.status === 'executed' && (!month || (q.executedAt || '').startsWith(month)))
+  const services = (q) => q.lines.filter((l) => l.service).reduce((n, l) => n + l.qty * l.price, 0)
+  const rows = done.map((q) => [q.number, q.client.name, (q.executedAt || '').slice(0, 10), money(quoteTotal(q)), money(services(q)), money(quoteCost(q)), money(quoteTotal(q) - quoteCost(q))])
+  const profit = done.reduce((n, q) => n + quoteTotal(q) - quoteCost(q), 0)
+  return (
+    <Card title={'مبيعات المعرض · ربح ' + money(profit) + ' ج.م'} actions={<Link className="btn" to="/showroom/quotes">عروض أسعار المعرض</Link>}>
+      <Table head={['رقم العرض', 'العميل', 'تاريخ التنفيذ', 'البيع', 'منه خدمات', 'التكلفة', 'الربح']} rows={rows} />
+    </Card>
   )
 }

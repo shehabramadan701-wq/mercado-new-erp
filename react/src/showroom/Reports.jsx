@@ -1,4 +1,5 @@
-// الجرد وحركات المخزن: جرد مجمع أو سجل حركات، مع الطباعة والتحميل Excel
+// الجرد والتقارير: جدول جرد ثابت (الصورة، الكود، الصنف، النوع، الكمية، الطول والعرض)
+// الفلاتر اختيارية: لو كلها فاضية بيفضل الجدول الأساسي زي ما هو. فيه كمان سجل الحركات، والطباعة وExcel.
 import { useState } from 'react'
 import { useApp } from '../data/AppContext'
 import { Card, Field, Select, Table, usePrint } from '../components/ui'
@@ -7,52 +8,55 @@ import { staffLabel } from '../logic/access'
 import { readForm } from '../logic/util'
 import { downloadWorkbook, sheet } from '../logic/xlsx'
 
+const num = (n) => (typeof n === 'number' ? n.toLocaleString('ar-EG') : n)
+
+function ReportTable({ r }) {
+  const stock = !!r.parts
+  return (
+    <>
+      <p className="muted">{r.title} · {r.rows.length.toLocaleString('ar-EG')} {stock ? 'صنف' : 'حركة'}</p>
+      <Table head={['الصورة', ...r.columns]}
+        rows={r.rows.map((row, i) => [
+          r.images[i] ? <img key="i" className="thumb" src={r.images[i]} alt="" loading="lazy" /> : '—',
+          ...row.map((v, k) => (stock && k === 3 ? <span key="q"><b>{num(v)}</b>{r.parts[i] && r.parts[i].split(' · ').map((t) => <small key={t} className="muted" style={{ display: 'block', whiteSpace: 'nowrap' }}>{t}</small>)}</span> : num(v) || '—')),
+        ])} />
+    </>
+  )
+}
+
 export default function Reports({ staff }) {
   const { data, notify } = useApp()
-  const [result, setResult] = useState(null)
+  const [filters, setFilters] = useState({})
   const [print, paper] = usePrint()
   const name = (u) => staffLabel(staff.find((p) => p.name === u)) || u
   const employees = [...new Set(data.moves.map((m) => m.by))]
-
-  function run(form) {
-    try {
-      const r = report(data, name, readForm(form))
-      setResult({ ...r, showImages: form.elements.images.value === '1' })
-      return r
-    } catch (err) {
-      notify(err.message, 'bad')
-    }
-  }
-  const view = (r) => (
-    <>
-      <p>{r.title} · {r.rows.length.toLocaleString('ar-EG')} سجلات</p>
-      <Table head={[...(r.showImages ? ['صورة المنتج'] : []), ...r.columns]}
-        rows={r.rows.map((row, i) => [...(r.showImages ? [r.images[i] ? <img key="i" className="thumb" src={r.images[i]} alt="صورة المنتج" /> : '—'] : []), ...row])} />
-      {r.footnote && <p className="muted">{r.footnote}</p>}
-    </>
-  )
+  const r = report(data, name, filters)
+  const used = Object.values(filters).some((v) => v && v !== 'stock')
 
   return (
-    <Card title="الجرد وحركات المخزن">
-      <form id="report-form" onSubmit={(e) => { e.preventDefault(); run(e.currentTarget) }}>
-        <div className="form">
-          <Select label="نوع التقرير" name="kind" options={[{ value: 'stock', label: 'جرد مجمع' }, { value: 'movement', label: 'الحركات بالتاريخ والموظف والمورد' }]} />
-          <Select label="القسم" name="department" placeholder="كل الأقسام" options={[{ value: '0', label: 'غير مصنف' }, ...data.departments]} />
-          <Field label="من تاريخ" name="from" type="date" />
-          <Field label="إلى تاريخ" name="to" type="date" />
-          <Select label="المورد" name="supplier" placeholder="كل الموردين" options={[{ value: '0', label: 'غير مسجل' }, ...data.suppliers.map((s) => ({ value: s.id, label: s.name }))]} />
-          <Select label="الموظف" name="employee" placeholder="كل الموظفين" options={employees.map((u) => ({ value: u, label: name(u) }))} />
-          <Select label="نوع الحركة" name="event" placeholder="كل الحركات" options={Object.entries(REPORT_EVENTS).map(([value, label]) => ({ value, label }))} />
-          <Select label="صور المنتجات" name="images" options={[{ value: '0', label: 'بدون صور' }, { value: '1', label: 'بالصور' }]} />
-        </div>
+    <Card title="الجرد والتقارير">
+      <form className="filters" onSubmit={(e) => {
+        e.preventDefault()
+        const f = readForm(e.currentTarget)
+        try { report(data, name, f); setFilters(f) } catch (err) { notify(err.message, 'bad') }
+      }} onReset={() => setFilters({})}>
+        <Select label="التقرير" name="kind" options={[{ value: 'stock', label: 'الجرد' }, { value: 'movement', label: 'سجل الحركات' }]} />
+        <Select label="القسم" name="department" placeholder="الكل" options={[{ value: '0', label: 'غير مصنف' }, ...data.departments]} />
+        <Field label="من" name="from" type="date" />
+        <Field label="إلى" name="to" type="date" />
+        <Select label="المورد" name="supplier" placeholder="الكل" options={[{ value: '0', label: 'غير مسجل' }, ...data.suppliers.map((s) => ({ value: s.id, label: s.name }))]} />
+        <Select label="الموظف" name="employee" placeholder="الكل" options={employees.map((u) => ({ value: u, label: name(u) }))} />
+        <Select label="نوع الحركة" name="event" placeholder="الكل" options={Object.entries(REPORT_EVENTS).map(([value, label]) => ({ value, label }))} />
         <div className="actions">
           <button className="primary">عرض التقرير</button>
-          <button type="button" onClick={(e) => { const r = run(e.currentTarget.form); if (r) print(r.title, view({ ...r, showImages: e.currentTarget.form.elements.images.value === '1' })) }}>طباعة / PDF</button>
-          <button type="button" onClick={(e) => { const r = run(e.currentTarget.form); if (r) downloadWorkbook([sheet(r.title, r.columns, r.rows)], 'mercado-report.xlsx') }}>تحميل Excel</button>
+          {used && <button type="reset">مسح الفلاتر</button>}
         </div>
       </form>
-      <p className="muted">في الجرد، فلاتر المورد والموظف ونوع الحركة تختار الأصناف التي لها الحركات المطلوبة؛ أرصدتها تشمل كل الحركات لتظل متطابقة.</p>
-      {result && view(result)}
+      <div className="actions">
+        <button onClick={() => print(r.title, <ReportTable r={r} />)}>طباعة / PDF</button>
+        <button onClick={() => downloadWorkbook([sheet(r.title, r.columns, r.rows)], 'mercado-report.xlsx')}>تحميل Excel</button>
+      </div>
+      <ReportTable r={r} />
       {paper}
     </Card>
   )

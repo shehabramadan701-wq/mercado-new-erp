@@ -4,7 +4,7 @@ import { MANAGER, SHOWROOM_DEPT } from '../logic/access'
 
 export const MAIN_KEY = 'mercado-workshop-preview-nov-v1' // نفس مفتاح النسخة القديمة عشان النسخ الاحتياطية تشتغل
 export const SHOWROOM_KEY = 'mercado-showroom-v1'
-const DEMO = 2 // رقم نسخة البيانات التجريبية: زوّده لما تغيّر الأمثلة
+const DEMO = 3 // رقم نسخة البيانات التجريبية: زوّده لما تغيّر الأمثلة
 
 const emptyInventory = () => ({ version: 2, lots: [], moves: [], needs: [] })
 
@@ -116,6 +116,8 @@ export function sampleMain() {
   d.services = [
     { id: 'print', name: 'طباعة استيكرات', category: 'طباعة', cost: 25, sale: 40, mats: ['us', 'hcr', 'lam'], specs: [{ name: 'التشطيب', values: ['مط', 'لامع'] }] },
     { id: 'laser', name: 'تصنيع أكريليك', category: 'أكريليك', cost: 150, sale: 300, mats: ['ac', 'bolt'], specs: [{ name: 'السُمك', values: ['3 مم', '5 مم'] }] },
+    { id: 'logo', name: 'طباعة لوجو على الهدايا', category: 'هدايا', cost: 8, sale: 20, mats: [], specs: [] },
+    { id: 'engrave', name: 'حفر ليزر بالاسم', category: 'هدايا', cost: 15, sale: 40, mats: [], specs: [] },
   ]
   const rows = [
     ['101', 0, 'taha', 'ملصقات تعريف الكابلات', oct + '04', oct + '18', oct + '25', 18500, 8200, 'تم التسليم', oct + '23', 18500],
@@ -255,37 +257,71 @@ export function sampleMain() {
   return d
 }
 
-// بيانات تجريبية للمعرض: أصناف هدايا ودروع بألوان ومقاسات، موردين، حركات، وعروض أسعار
+// بيانات تجريبية للمعرض: أصناف بصور من كتالوجات ميركادو (public/samples)، موردين، حركات، وعروض أسعار
 export function sampleShowroom() {
   const d = emptyShowroom()
   d.demo = DEMO
   const at = (k) => new Date(Date.now() - k * 86400000).toISOString()
+  const img = (name) => import.meta.env.BASE_URL + 'samples/' + name + '.jpg'
+  d.categories = ['زمزميات حرارية', 'ميداليات', 'أقلام', 'دروع', 'نوت بوك', 'أخرى']
   d.departments = ['الهدايا', 'دروع كريستال']
   d.suppliers = [{ id: 'gs1', name: 'مؤسسة الهدايا الذهبية' }, { id: 'gs2', name: 'كريستال مصر' }]
-  const item = (id, code, name, category, department, kind, sale, cost, variants) => ({
-    id, code, name, category, department, location: 'رف ' + code.slice(-1), option_kind: kind, image: '', sale, cost,
-    variants: variants.map(([color, qty], i) => ({ id: id + '-' + i, color, qty, image: '', sale: null, cost: null })),
+  // [اللون أو المقاس، الكمية، الصورة]
+  const item = (id, code, name, category, sale, cost, size, variants, kind = 'color') => ({
+    id, code, name, category, department: category === 'دروع' ? 'دروع كريستال' : 'الهدايا', location: 'رف ' + (d.items.length % 6 + 1),
+    option_kind: kind, image: variants[0][2] ? img(variants[0][2]) : '', sale, cost, length: size[0], width: size[1],
+    variants: variants.map(([color, qty, photo], i) => ({ id: id + '-' + i, color, qty, image: photo ? img(photo) : '', sale: null, cost: null })),
   })
   d.items = [
-    item('g1', 'SET 01', 'نوت بوك جلد + قلم معدن', 'نوت بوك', 'الهدايا', 'color', 320, 190, [['اسود', 24], ['كحلي', 15], ['بني', 8]]),
-    item('g2', 'MUG 02', 'مج معدن حراري', 'مجات معدن', 'الهدايا', 'color', 180, 95, [['فضي', 40], ['اسود', 22]]),
-    item('g3', 'ME-TC-0038', 'درع شفاف - قاعدة سوداء', 'دروع', 'دروع كريستال', 'size', 650, 380, [['16*24', 12], ['20*28', 6]]),
+    item('g1', 'ME.THB 0001', 'زمزمية حرارية بغطاء شفاف', 'زمزميات حرارية', 260, 150, [26, 7], [['ابيض', 30, 'mug-02'], ['لبني', 18, 'mug-02'], ['بينك', 12, 'mug-02']]),
+    item('g2', 'ME.THB 0002', 'زمزمية حرارية بمقبض', 'زمزميات حرارية', 340, 210, [28, 9], [['اسود', 20, 'mug-03']]),
+    item('g3', 'ME.THB 0003', 'مج حراري بغطاء', 'زمزميات حرارية', 290, 170, [18, 9], [['كحلي', 25, 'mug-04']]),
+    item('g4', 'ME.THB 0004', 'زمزمية حرارية بحلقة', 'زمزميات حرارية', 280, 165, [27, 7], [['اسود', 16, 'mug-05']]),
+    item('g5', 'ME.THB 0005', 'تمبلر حراري', 'زمزميات حرارية', 310, 185, [22, 8], [['اسود', 14, 'mug-06']]),
+    item('g6', 'ME.THB 0011', 'زمزمية حرارية كلاسيك', 'زمزميات حرارية', 240, 140, [20, 7], [['أزرق', 22, 'mug-12'], ['بترولي', 15, 'mug-13'], ['ابيض', 10, 'mug-14'], ['احمر', 8, 'mug-15']]),
+    item('g7', 'ME.THB 0015', 'زمزمية رياضية', 'زمزميات حرارية', 270, 160, [25, 7], [['اخضر', 18, 'mug-16'], ['اسود', 12, 'mug-17']]),
+    item('g8', 'ME.THB 0028', 'تمبلر بمقبض وشفاط', 'زمزميات حرارية', 420, 260, [30, 10], [['اسود', 9, 'mug-18']]),
+    item('g9', 'ME.MDL 0001', 'ميدالية جلد بفتاحة', 'ميداليات', 95, 48, [10, 3], [['أزرق', 60, 'medal-02'], ['اسود', 45, 'medal-04'], ['ابيض', 20, 'medal-10']]),
+    item('g10', 'ME.MDL 0002', 'ميدالية جلد كلاسيك', 'ميداليات', 85, 42, [10, 3], [['اسود', 50, 'medal-03'], ['بني', 30, 'medal-11']]),
+    item('g11', 'ME.MDL 0004', 'ميدالية معدن بوجه خشبي', 'ميداليات', 75, 35, [8, 3], [['خشبي', 40, 'medal-05']]),
+    item('g12', 'ME.MDL 0012', 'ميدالية شكل بيت', 'ميداليات', 70, 32, [5, 5], [['فضي', 35, 'medal-13']]),
+    item('g13', 'ME.PN 0006', 'قلم VIP معدن', 'أقلام', 120, 65, [14, ''], [['رمادي', 40, 'pen-01'], ['اسود وروز جولد', 25, 'pen-02'], ['اسود ودهبي', 30, 'pen-03'], ['فضي', 20, 'pen-04']]),
+    item('g14', 'ME.TC 0038', 'درع شفاف - قاعدة سوداء', 'دروع', 650, 380, [24, 16], [['16*24', 12], ['20*28', 6]], 'size'),
+    item('g15', 'SET 01', 'نوت بوك جلد + قلم معدن', 'نوت بوك', 320, 190, ['', ''], [['اسود', 24], ['كحلي', 15]]),
   ]
-  d.items[2].variants[1].sale = 850 // سعر خاص للمقاس الكبير
-  const move = (variant, type, qty, balance, note, k, extra = {}) => d.moves.push({ id: 'gm' + d.moves.length, variant, type, qty, balance, note, by: MANAGER, at: at(k), ...extra })
-  move('g1-0', 'opening', 20, 20, 'رصيد افتتاحي', 30); move('g1-1', 'opening', 15, 15, 'رصيد افتتاحي', 30); move('g1-2', 'opening', 10, 10, 'رصيد افتتاحي', 30)
-  move('g2-0', 'opening', 30, 30, 'رصيد افتتاحي', 30); move('g2-1', 'opening', 22, 22, 'رصيد افتتاحي', 30)
-  move('g3-0', 'opening', 10, 10, 'رصيد افتتاحي', 30); move('g3-1', 'opening', 6, 6, 'رصيد افتتاحي', 30)
-  move('g1-0', 'in', 10, 30, 'توريد جديد', 12, { supplier: 'gs1', supplierName: 'مؤسسة الهدايا الذهبية', invoice: 'F-2201' })
-  move('g2-0', 'in', 10, 40, 'توريد جديد', 10, { supplier: 'gs1', supplierName: 'مؤسسة الهدايا الذهبية', invoice: 'F-2240' })
-  move('g3-0', 'in', 3, 13, 'توريد دروع', 8, { supplier: 'gs2', supplierName: 'كريستال مصر', invoice: 'C-118' })
-  move('g1-0', 'out', 6, 24, 'تنفيذ Q-000001', 6)
-  move('g1-2', 'damage', 2, 8, 'تلفيات: جلد مخدوش', 4)
-  move('g3-0', 'count_out', 1, 12, 'فرق جرد: جرد آخر الشهر', 2)
-  const line = (id, variant, item, name, code, color, qty, price) => ({ id, variant, item, name, code, color, qty, price, returned: 0 })
+  d.items[13].variants[1].sale = 850 // سعر خاص للمقاس الكبير
+  // حركات بعد الرصيد الافتتاحي: [الاختيار، النوع، الكمية، البيان، من كام يوم، بيانات المورد]
+  const sup = (id, invoice) => ({ supplier: id, supplierName: d.suppliers.find((s) => s.id === id).name, invoice })
+  const later = [
+    ['g1-0', 'in', 10, 'توريد جديد', 12, sup('gs1', 'F-2201')],
+    ['g9-0', 'in', 20, 'توريد جديد', 10, sup('gs1', 'F-2240')],
+    ['g14-0', 'in', 3, 'توريد دروع', 8, sup('gs2', 'C-118')],
+    ['g13-0', 'out', 6, 'تنفيذ Q-000001', 6],
+    ['g15-1', 'damage', 2, 'تلفيات: جلد مخدوش', 4],
+    ['g14-0', 'count_out', 1, 'فرق جرد: جرد آخر الشهر', 2],
+  ]
+  const sign = { in: 1, out: -1, damage: -1, count_out: -1 }
+  const variants = d.items.flatMap((p) => p.variants)
+  for (const v of variants) {
+    const opening = v.qty - later.filter((m) => m[0] === v.id).reduce((n, m) => n + sign[m[1]] * m[2], 0)
+    d.moves.push({ id: 'gm-o-' + v.id, variant: v.id, type: 'opening', qty: opening, balance: opening, note: 'رصيد افتتاحي', by: MANAGER, at: at(30) })
+    v.balance = opening
+  }
+  later.forEach(([variant, type, qty, note, k, extra = {}], i) => {
+    const v = variants.find((x) => x.id === variant)
+    v.balance += sign[type] * qty
+    d.moves.push({ id: 'gm' + i, variant, type, qty, balance: v.balance, note, by: MANAGER, at: at(k), ...extra })
+  })
+  variants.forEach((v) => delete v.balance)
+  const line = (id, variant, p, qty, price) => {
+    const v = d.items.find((x) => x.id === p).variants.find((x) => x.id === variant)
+    const it = d.items.find((x) => x.id === p)
+    return { id, variant, item: p, name: it.name, code: it.code, color: v.color, qty, price, cost: v.cost ?? it.cost, returned: 0 }
+  }
+  const service = (id, svc, name, qty, price, cost) => ({ id, service: svc, name, code: '', color: 'خدمة', qty, price, cost })
   d.quotes = [
-    { id: 'gq2', n: 2, number: 'Q-000002', client: { name: 'شركة المسار للمقاولات', contact: 'ليان', phone: '01055566677', address: 'التجمع الخامس' }, lines: [line('gl3', 'g3-0', 'g3', 'درع شفاف - قاعدة سوداء', 'ME-TC-0038', '16*24', 5, 650), line('gl4', 'g2-1', 'g2', 'مج معدن حراري', 'MUG 02', 'اسود', 10, 180)], expires: '', stage: 'new', status: 'quoted', reserved: true, by: MANAGER, at: at(1) },
-    { id: 'gq1', n: 1, number: 'Q-000001', client: { name: 'شركة المدار للكابلات', contact: 'طه', phone: '01112223334', address: 'مدينة السادات' }, lines: [line('gl1', 'g1-0', 'g1', 'نوت بوك جلد + قلم معدن', 'SET 01', 'اسود', 6, 320)], expires: '', stage: 'ready', status: 'executed', reserved: false, by: MANAGER, at: at(7), executedBy: MANAGER, executedAt: at(6) },
+    { id: 'gq2', n: 2, number: 'Q-000002', client: { name: 'شركة المسار للمقاولات', contact: 'ليان', phone: '01055566677', address: 'التجمع الخامس' }, lines: [line('gl3', 'g14-0', 'g14', 5, 650), line('gl4', 'g1-0', 'g1', 10, 260), service('gl5', 'engrave', 'حفر ليزر بالاسم', 5, 40, 15)], expires: '', stage: 'new', status: 'quoted', reserved: true, by: MANAGER, at: at(1) },
+    { id: 'gq1', n: 1, number: 'Q-000001', client: { name: 'شركة المدار للكابلات', contact: 'طه', phone: '01112223334', address: 'مدينة السادات' }, lines: [line('gl1', 'g13-0', 'g13', 6, 120), service('gl2', 'logo', 'طباعة لوجو على الهدايا', 6, 20, 8)], expires: '', stage: 'ready', status: 'executed', reserved: false, by: MANAGER, at: at(7), executedBy: MANAGER, executedAt: at(6) },
   ]
   return d
 }

@@ -19,7 +19,7 @@ const PAGES = [
   ['quotes', 'عروض الأسعار', FileText],
 ]
 
-function ShowroomLayout({ onSignOut, onlyShowroom, staff }) {
+function ShowroomLayout({ onSignOut, onlyShowroom, staff, services }) {
   const { a } = useApp()
   const { pathname } = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -57,7 +57,7 @@ function ShowroomLayout({ onSignOut, onlyShowroom, staff }) {
             <Route index element={<Stock />} />
             <Route path="reports" element={<Reports staff={staff} />} />
             <Route path="inventory" element={<Inventory />} />
-            <Route path="quotes" element={<Quotes />} />
+            <Route path="quotes" element={<Quotes services={services} />} />
             <Route path="*" element={<Navigate to="/showroom" replace />} />
           </Routes>
         </main>
@@ -71,7 +71,7 @@ export default function Showroom({ onSignOut }) {
   const accessFor = useCallback(() => main, [main]) // نفس الموظف وصلاحياته، على بيانات المعرض
   return (
     <AppProvider store={showroomStore} accessFor={accessFor} notify={notify}>
-      <ShowroomLayout onSignOut={onSignOut} onlyShowroom={main.home() === '/showroom'} staff={data.staff} />
+      <ShowroomLayout onSignOut={onSignOut} onlyShowroom={main.home() === '/showroom'} staff={data.staff} services={data.services} />
     </AppProvider>
   )
 }

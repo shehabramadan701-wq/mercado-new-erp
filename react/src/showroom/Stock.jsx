@@ -9,7 +9,6 @@ import { addToQuote } from './Quotes'
 
 const num = (n) => Number(n || 0).toLocaleString('ar-EG')
 const price = (v) => (v == null ? null : money(v) + ' ج.م')
-const priceText = (p, v) => 'سعر البيع: ' + (price(salePrice(p, v)) || 'غير محدد') + ' · التكلفة: ' + (price(costPrice(p, v)) || 'غير محددة')
 
 function Photo({ value, onChange, label }) {
   const { notify } = useApp()
@@ -58,6 +57,8 @@ function ItemForm({ item, onClose }) {
       <NamedSelect label="النوع" name="category" list={data.categories} value={category} onChange={setCategory} />
       <NamedSelect label="القسم" name="department" list={data.departments} value={department} onChange={setDepartment} placeholder="غير مصنف" />
       <Field label="مكان التخزين" name="location" defaultValue={item?.location} />
+      <NumberField label="الطول (سم) · اختياري" name="length" step=".1" defaultValue={item?.length ?? ''} />
+      <NumberField label="العرض (سم) · اختياري" name="width" step=".1" defaultValue={item?.width ?? ''} />
       <Photo label="صورة الصنف" value={image} onChange={setImage} />
       <NumberField label="سعر التكلفة" name="cost" step=".01" defaultValue={item?.cost ?? ''} />
       <NumberField label="سعر البيع" name="sale" step=".01" defaultValue={item?.sale ?? ''} />
@@ -83,7 +84,7 @@ function ItemForm({ item, onClose }) {
 }
 
 function Detail({ item, onClose, onEdit }) {
-  const { a, commit } = useApp()
+  const { data, a, commit } = useApp()
   const [move, setMove] = useState(null)
   return (
     <Modal title={item.name} onClose={onClose}>
@@ -113,51 +114,79 @@ function Detail({ item, onClose, onEdit }) {
   )
 }
 
-export default function Stock() {
+const PAGE = 8 // 8 أصناف في الصفحة (4 في الصف) عشان الصفحة تفضل خفيفة لما الداتا تيجي من السيرفر
+
+function GiftCard({ p, onOpen }) {
   const navigate = useNavigate()
+  const { data } = useApp()
+  const [i, setI] = useState(0)
+  const v = p.variants[i % p.variants.length]
+  const image = v.image || p.image
+  const many = p.variants.length > 1
+  const step = (n) => setI((i + n + p.variants.length) % p.variants.length)
+  return (
+    <article className="gift">
+      <div className="gift-art">
+        {image ? <img src={image} alt={p.name + ' / ' + v.color} loading="lazy" /> : <span>بدون صورة</span>}
+        {p.code && <span className="gift-code" dir="ltr">{p.code}</span>}
+      </div>
+      <div className="gift-body">
+        <h3>{p.name}</h3>
+        <div className="gift-variant">
+          {many && <button className="icon" onClick={() => step(-1)} aria-label={optionLabel(p) + ' السابق'}>›</button>}
+          <span><b>{v.color}</b> · {num(v.qty)} قطعة{many && <small className="muted"> ({num(i % p.variants.length + 1)}/{num(p.variants.length)})</small>}</span>
+          {many && <button className="icon" onClick={() => step(1)} aria-label={optionLabel(p) + ' التالي'}>‹</button>}
+        </div>
+        <dl className="gift-facts">
+          <div><dt>البيع</dt><dd>{price(salePrice(p, v)) || '—'}</dd></div>
+          <div><dt>التكلفة</dt><dd>{price(costPrice(p, v)) || '—'}</dd></div>
+          <div><dt>المحجوز</dt><dd>{num(reserved(data, v))}</dd></div>
+          <div><dt>المتاح</dt><dd>{num(available(data, v))}</dd></div>
+        </dl>
+      </div>
+      <div className="gift-actions">
+        <button className="primary" onClick={onOpen}>التفاصيل والحركة</button>
+        <button onClick={() => { addToQuote(v.id); navigate('/showroom/quotes') }}>+ عرض سعر</button>
+        {image && <a className="btn" href={image} download={p.name + ' - ' + v.color + '.jpg'} title={'تنزيل صورة ' + v.color}>⤓</a>}
+      </div>
+    </article>
+  )
+}
+
+export default function Stock() {
   const { data } = useApp()
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('')
   const [department, setDepartment] = useState('')
-  const [shown, setShown] = useState({})
+  const [page, setPage] = useState(0)
   const [dialog, setDialog] = useState(null)
   const items = data.items.filter((p) => (!category || p.category === category) && (!department || p.department === department) && matches([p.name, p.code, ...p.variants.map((v) => v.color)].join(' '), query))
+  const pages = Math.max(1, Math.ceil(items.length / PAGE))
+  const current = Math.min(page, pages - 1)
   const total = data.items.reduce((n, p) => n + itemQty(p), 0)
   const open = dialog?.id && data.items.find((p) => p.id === dialog.id)
+  const filter = (set) => (e) => { set(e.target.value); setPage(0) }
   return (
     <Card title="المخزن" actions={<button className="primary" onClick={() => setDialog({ type: 'edit' })}>+ إضافة صنف</button>}>
-      <p className="muted">{num(data.items.length)} أصناف · {num(total)} قطعة</p>
       <div className="toolbar">
-        <input type="search" placeholder="ابحث باسم الصنف أو اللون…" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <select value={category} onChange={(e) => setCategory(e.target.value)}><option value="">كل الأنواع</option>{data.categories.map((c) => <option key={c}>{c}</option>)}</select>
-        <select value={department} onChange={(e) => setDepartment(e.target.value)}><option value="">كل الأقسام</option>{data.departments.map((c) => <option key={c}>{c}</option>)}</select>
+        <input type="search" placeholder="ابحث بالاسم أو الكود أو اللون…" value={query} onChange={filter(setQuery)} />
+        <select value={category} onChange={filter(setCategory)}><option value="">كل الأنواع</option>{data.categories.map((c) => <option key={c}>{c}</option>)}</select>
+        <select value={department} onChange={filter(setDepartment)}><option value="">كل الأقسام</option>{data.departments.map((c) => <option key={c}>{c}</option>)}</select>
+        <span className="muted">{num(data.items.length)} صنف · {num(total)} قطعة</span>
       </div>
       {!items.length && <p className="empty">{data.items.length ? 'لا توجد أصناف مطابقة.' : 'المخزن جاهز لأول صنف. ابدأ بإضافة صنف، صورته، وألوانه وكمياته الفعلية.'}</p>}
       <div className="gift-grid">
-        {items.map((p) => {
-          const i = (shown[p.id] || 0) % p.variants.length
-          const v = p.variants[i]
-          const image = v.image || p.image
-          const step = (n) => setShown({ ...shown, [p.id]: (i + n + p.variants.length) % p.variants.length })
-          return (
-            <article className="gift" key={p.id}>
-              <div className="gift-art">{image ? <img src={image} alt={p.name + ' / ' + v.color} /> : 'بدون صورة لهذا الاختيار'}</div>
-              <small className="muted" dir="ltr">{p.code}</small>
-              <h3>{p.name}</h3>
-              <div className="gift-carousel">
-                <button className="sm" disabled={p.variants.length === 1} onClick={() => step(-1)} aria-label={optionLabel(p) + ' السابق'}>❮</button>
-                <div><b>{v.color}</b><br />{num(v.qty)} قطعة<br /><small className="muted">{num(i + 1)} / {num(p.variants.length)}</small></div>
-                <button className="sm" disabled={p.variants.length === 1} onClick={() => step(1)} aria-label={optionLabel(p) + ' التالي'}>❯</button>
-              </div>
-              <p className="muted">{priceText(p, v)}</p>
-              <p className="muted">المحجوز {num(reserved(data, v))} · المتاح {num(available(data, v))}</p>
-              <button onClick={() => setDialog({ type: 'detail', id: p.id })}>الاختيارات والإضافة والسحب والتعديل</button>
-              <button onClick={() => { addToQuote(v.id); navigate('/showroom/quotes') }}>+ إلى عرض السعر</button>
-              {image && <a className="btn sm" href={image} download={p.name + ' - ' + v.color + '.jpg'}>تنزيل صورة {v.color}</a>}
-            </article>
-          )
-        })}
+        {items.slice(current * PAGE, current * PAGE + PAGE).map((p) => <GiftCard key={p.id} p={p} onOpen={() => setDialog({ type: 'detail', id: p.id })} />)}
       </div>
+      {pages > 1 && (
+        <nav className="pager" aria-label="الصفحات">
+          <button disabled={!current} onClick={() => setPage(current - 1)}>السابق</button>
+          {Array.from({ length: pages }, (_, n) => (
+            <button key={n} aria-current={n === current ? 'page' : undefined} onClick={() => setPage(n)}>{num(n + 1)}</button>
+          ))}
+          <button disabled={current === pages - 1} onClick={() => setPage(current + 1)}>التالي</button>
+        </nav>
+      )}
       {dialog?.type === 'edit' && <ItemForm item={open} onClose={() => setDialog(null)} />}
       {dialog?.type === 'detail' && open && <Detail item={open} onClose={() => setDialog(null)} onEdit={() => setDialog({ type: 'edit', id: open.id })} />}
     </Card>

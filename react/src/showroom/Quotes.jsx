@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { useApp } from '../data/AppContext'
 import { Card, Field, FormModal, Modal, NumberField, Select, Table, usePrint } from '../components/ui'
 import {
-  STAGES, executeQuote, findVariant, optionLabel, quoteExpired, quoteTotal, quoteWarnings, reserveQuote, salePrice, salesReturn, saveQuote, setStage, unreserveQuote,
+  STAGES, costPrice, executeQuote, findVariant, optionLabel, quoteExpired, quoteTotal, quoteWarnings, reserveQuote, salePrice, salesReturn, saveQuote, setStage, unreserveQuote,
 } from '../logic/gifts'
 import { money } from '../logic/util'
 import { downloadWorkbook, sheet } from '../logic/xlsx'
@@ -16,7 +16,7 @@ export function addToQuote(variantId) { fromStock = variantId }
 
 const lineFor = (d, variant) => {
   const { p, v } = findVariant(d, variant)
-  return { variant: v.id, qty: 1, price: salePrice(p, v) ?? 0 }
+  return { variant: v.id, qty: 1, price: salePrice(p, v) ?? 0, cost: costPrice(p, v) ?? 0 }
 }
 
 function QuotePaper({ q }) {
@@ -31,7 +31,10 @@ function QuotePaper({ q }) {
   )
 }
 
-function Editor({ id, seed, onClose }) {
+// بند خدمة من "أسعار الخدمات" في الحسابات (السعر والتكلفة من هناك)
+const serviceLine = (s) => ({ service: s.id, name: s.name, qty: 1, price: s.sale || 0, cost: s.cost || 0 })
+
+function Editor({ id, seed, services, onClose }) {
   const { data, a, commit, save, notify } = useApp()
   const saved = id && data.quotes.find((q) => q.id === id)
   const [draft, setDraft] = useState(() => saved
@@ -48,6 +51,7 @@ function Editor({ id, seed, onClose }) {
   const putLine = (i, patch) => change({ ...draft, lines: draft.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)) })
   const warnings = (() => { try { return locked ? [] : quoteWarnings(data, draft.lines, saved?.id) } catch { return [] } })()
   const total = draft.lines.reduce((n, l) => n + (l.qty || 0) * (l.price || 0), 0)
+  const cost = draft.lines.reduce((n, l) => n + (l.qty || 0) * (l.cost || 0), 0)
   const act = (fn, msg) => save(fn, msg)
   let help = executed ? 'تم خصم الكميات مرة واحدة. المستند غير قابل للتعديل.' : dirty ? 'احفظ التعديلات قبل الطباعة أو التنفيذ.' : 'عرض السعر لا يخصم كميات؛ التنفيذ فقط يقوم بالصرف.'
   if (saved?.reserved) help += ' · الكميات محجوزة لهذا العرض'
@@ -66,6 +70,20 @@ function Editor({ id, seed, onClose }) {
           <thead><tr><th>الصنف / الكود</th><th>اللون / المقاس</th><th>العدد</th><th>سعر البيع</th><th>الإجمالي</th><th /></tr></thead>
           <tbody>
             {draft.lines.map((l, i) => {
+              if (l.service) return (
+                <tr key={l.id || i}>
+                  <td>{locked ? l.name : (
+                    <select aria-label="الخدمة" value={l.service} onChange={(e) => putLine(i, serviceLine(services.find((s) => s.id === e.target.value)))}>
+                      {!services.some((s) => s.id === l.service) && <option value={l.service}>{l.name}</option>}
+                      {services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    </select>)}</td>
+                  <td><span className="badge">خدمة</span></td>
+                  <td><input type="number" aria-label="العدد" min="1" step="1" disabled={locked} value={l.qty} onChange={(e) => putLine(i, { qty: Number(e.target.value) })} /></td>
+                  <td><input type="number" aria-label="سعر البيع" min="0" step=".01" disabled={locked} value={l.price} onChange={(e) => putLine(i, { price: Number(e.target.value) })} /></td>
+                  <td>{money((l.qty || 0) * (l.price || 0))}</td>
+                  <td><button className="sm" disabled={locked} onClick={() => change({ ...draft, lines: draft.lines.filter((_, j) => j !== i) })}>×</button></td>
+                </tr>
+              )
               const { p } = findVariant(data, l.variant)
               return (
                 <tr key={l.id || i}>
@@ -88,13 +106,15 @@ function Editor({ id, seed, onClose }) {
         </table>
       </div>
       <div className="actions">
-        <button disabled={locked} onClick={() => (data.items.length ? change({ ...draft, lines: [...draft.lines, lineFor(data, data.items[0].variants[0].id)] }) : notify('أضف أصنافًا للمخزن أولًا', 'bad'))}>+ إضافة بند</button>
+        <button disabled={locked} onClick={() => (data.items.length ? change({ ...draft, lines: [...draft.lines, lineFor(data, data.items[0].variants[0].id)] }) : notify('أضف أصنافًا للمخزن أولًا', 'bad'))}>+ إضافة صنف</button>
+        <button disabled={locked} onClick={() => (services.length ? change({ ...draft, lines: [...draft.lines, serviceLine(services[0])] }) : notify('عرّف الخدمات الأول من الحسابات ← أسعار الخدمات', 'bad'))}>+ إضافة خدمة</button>
       </div>
       {warnings.length > 0 && <p className="notice">تنبيه الكمية: {warnings.map((w) => `${w.name} / ${w.color} المطلوب ${num(w.requested)} والمتاح ${num(w.available)}`).join('، ')}</p>}
       <div className="form">
         <Field label="صالح حتى" type="date" disabled={locked} value={draft.expires} onChange={(e) => change({ ...draft, expires: e.target.value })} />
       </div>
       <h3>الإجمالي: {money(total)} ج.م</h3>
+      {a.accounting() && <p className="muted">التكلفة {money(cost)} ج.م · الربح التقديري {money(total - cost)} ج.م · بيظهر في الحسابات ← الحركات المالية بعد التنفيذ</p>}
       <div className="actions">
         <button className="primary" disabled={locked} onClick={() => {
           try {
@@ -129,7 +149,7 @@ function Editor({ id, seed, onClose }) {
       {returning && (
         <FormModal title="مرتجع مرتبط بهذا الأوردر" submitLabel="تأكيد المرتجع" onClose={() => setReturning(false)}
           onSubmit={(f) => commit((d) => salesReturn(d, a, saved.id, f), 'تم تسجيل المرتجع؛ السليم رجع للمتاح والتالف لم يُضف للصالح للبيع.')}>
-          <Select label="بند المرتجع" name="line" full options={saved.lines.map((l) => ({ value: l.id, label: `${l.name} / ${l.color} · المصروف ${num(l.qty)} · المرتجع ${num(l.returned)}` }))} />
+          <Select label="بند المرتجع" name="line" full options={saved.lines.filter((l) => l.variant).map((l) => ({ value: l.id, label: `${l.name} / ${l.color} · المصروف ${num(l.qty)} · المرتجع ${num(l.returned)}` }))} />
           <NumberField label="العدد" name="qty" min={1} step="1" required />
           <Select label="حالة المرتجع" name="condition" options={[{ value: 'good', label: 'سليم · يرجع للمتاح' }, { value: 'damaged', label: 'تالف · لا يرجع للمتاح' }]} />
           <Field label="السبب" name="reason" required maxLength={160} full />
@@ -140,7 +160,7 @@ function Editor({ id, seed, onClose }) {
   )
 }
 
-export default function Quotes() {
+export default function Quotes({ services = [] }) {
   const { data, notify } = useApp()
   const [seed, setSeed] = useState(fromStock)
   const [open, setOpen] = useState(seed ? 'new' : null)
@@ -151,7 +171,7 @@ export default function Quotes() {
       <Table head={['الرقم', 'العميل', 'المرحلة', 'الصلاحية', 'الحجز', 'الإجمالي', '']}
         rows={data.quotes.map((q) => [q.number, q.client.name, STAGES[q.stage], (q.expires || 'غير محددة') + (quoteExpired(q) ? ' · منتهي' : ''), q.reserved ? 'محجوز' : '', money(quoteTotal(q)) + ' ج.م',
           <button key="o" className="sm" onClick={() => setOpen(q.id)}>فتح</button>])} />
-      {open && <Editor key={open} id={open === 'new' ? null : open} seed={seed} onClose={(newId) => { setSeed(null); setOpen(typeof newId === 'string' ? newId : null) }} />}
+      {open && <Editor key={open} id={open === 'new' ? null : open} seed={seed} services={services} onClose={(newId) => { setSeed(null); setOpen(typeof newId === 'string' ? newId : null) }} />}
     </Card>
   )
 }
