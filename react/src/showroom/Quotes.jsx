@@ -7,6 +7,7 @@ import {
 } from '../logic/gifts'
 import { money } from '../logic/util'
 import { downloadWorkbook, sheet } from '../logic/xlsx'
+import { showError } from '../components/ErrorAlert'
 
 const num = (n) => Number(n || 0).toLocaleString('ar-EG-u-nu-latn')
 
@@ -42,13 +43,12 @@ function Editor({ id, seed, services, onClose }) {
     : { client: { name: '', contact: '', phone: '', address: '' }, lines: seed ? [lineFor(data, seed)] : data.items.length ? [lineFor(data, data.items[0].variants[0].id)] : [], expires: '' })
   const [dirty, setDirty] = useState(!saved)
   const [confirm, setConfirm] = useState(false)
-  const [error, setError] = useState('')
   const [returning, setReturning] = useState(false)
   const [stage, setStageValue] = useState(saved?.stage || 'new')
   const [print, paper] = usePrint()
   const executed = saved?.status === 'executed'
   const locked = executed
-  const change = (next) => { setDraft(next); setDirty(true); setConfirm(false); setError('') }
+  const change = (next) => { setDraft(next); setDirty(true); setConfirm(false) }
   const putLine = (i, patch) => change({ ...draft, lines: draft.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)) })
   const stock = (() => { try { return locked ? [] : quoteStock(data, draft.lines, saved?.id) } catch { return [] } })()
   const total = draft.lines.reduce((n, l) => n + (l.qty || 0) * (l.price || 0), 0)
@@ -65,7 +65,7 @@ function Editor({ id, seed, services, onClose }) {
       const newId = commit((d) => saveQuote(d, a, saved?.id, draft), 'تم حفظ عرض السعر دون صرف أي كميات.')
       setDirty(false)
       if (!saved) onClose(newId)
-    } catch (err) { setError(err.message) }
+    } catch (err) { showError(err.message) }
   }
   const excel = () => downloadWorkbook([sheet(saved.number, ['الصنف', 'الكود', 'اللون / المقاس', 'العدد', 'سعر البيع', 'الإجمالي'], [...saved.lines.map((l) => [l.name, l.code, l.color, l.qty, l.price, l.qty * l.price]), ['الإجمالي', '', '', '', '', quoteTotal(saved)]])], saved.number + '.xlsx')
 
@@ -195,7 +195,7 @@ function Editor({ id, seed, services, onClose }) {
         {saved?.reserved && !dirty && <button onClick={() => act((d) => unreserveQuote(d, saved.id), 'تم فك الحجز.')}>فك الحجز</button>}
         {saved && !dirty && <button onClick={() => print((executed ? 'أمر تنفيذ ' : 'عرض سعر ') + saved.number, <QuotePaper q={saved} />)}>طباعة / PDF</button>}
         {saved && !dirty && <button onClick={excel}>Excel</button>}
-        {error ? <span className="error quote-help" role="alert">{error}</span> : <span className="muted quote-help">{help}</span>}
+        <span className="muted quote-help">{help}</span>
       </div>
 
       {returning && (

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ImageOff, X } from 'lucide-react'
 import { isImage, readForm } from '../logic/util'
+import { showError } from './ErrorAlert'
 
 // نافذة منبثقة (التفاصيل والفورمات)
 export function Modal({ title, onClose, narrow, children }) {
@@ -35,20 +36,18 @@ export function Modal({ title, onClose, narrow, children }) {
 
 // نافذة فيها فورم: بتقرأ الخانات وتعرض الخطأ وتقفل لوحدها بعد الحفظ
 export function FormModal({ title, onClose, onSubmit, submitLabel = 'حفظ', narrow = true, busy = false, children }) {
-  const [error, setError] = useState('')
   function handle(e) {
     e.preventDefault()
     try {
       if (onSubmit(readForm(e.currentTarget), e.currentTarget) !== false) onClose()
     } catch (err) {
-      setError(err.message)
+      showError(err.message)
     }
   }
   return (
     <Modal title={title} onClose={onClose} narrow={narrow}>
-      <form className="form" onSubmit={handle} onInput={() => error && setError('')}>
+      <form className="form" onSubmit={handle}>
         {children}
-        <p className="error full" role="alert">{error}</p>
         <div className="modal-foot full">
           <button className="primary" disabled={busy}>{submitLabel}</button>
           <button type="button" onClick={onClose}>إلغاء</button>

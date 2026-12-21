@@ -388,4 +388,15 @@ fieldset.alert.warn legend { color: var(--warn); }
 .quote-total { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 200px; padding: 10px 22px; border-radius: 10px; background: var(--brand-soft); }
 .quote-total span { color: var(--brand); font-weight: 500; font-size: .9rem; }
 .quote-total b { color: var(--brand); font-size: 1.7rem; line-height: 1.2; }
-.quote-foot .error { margin-inline-start: 0; padding: 8px 14px; border-radius: 8px; background: var(--bad-soft); font-size: .92rem; font-weight: 700; }
+
+/* رسالة الخطأ (شبه SweetAlert) */
+dialog.swal { width: min(420px, 90vw); border: 0; border-radius: 18px; padding: 30px 28px 24px; text-align: center; background: var(--card); color: var(--ink); box-shadow: 0 20px 60px rgb(0 0 0 / .25); animation: swal-in .25s ease-out; }
+dialog.swal::backdrop { background: rgb(15 23 42 / .45); backdrop-filter: blur(2px); }
+dialog.swal h2 { margin: 16px 0 6px; font-size: 1.35rem; }
+dialog.swal p { margin: 0 0 22px; color: var(--muted); line-height: 1.8; font-size: 1rem; }
+dialog.swal button { min-width: 120px; min-height: 44px; background: var(--bad); border-color: var(--bad); }
+.swal-icon { position: relative; width: 76px; height: 76px; margin: 0 auto; border: 4px solid var(--bad); border-radius: 50%; background: var(--bad-soft); animation: swal-pop .35s ease-out; }
+.swal-icon span { position: absolute; top: 50%; left: 50%; width: 38px; height: 5px; border-radius: 3px; background: var(--bad); transform: translate(-50%, -50%) rotate(45deg); }
+.swal-icon span + span { transform: translate(-50%, -50%) rotate(-45deg); }
+@keyframes swal-in { from { transform: scale(.85); opacity: 0; } }
+@keyframes swal-pop { 0% { transform: scale(.4); } 70% { transform: scale(1.12); } }

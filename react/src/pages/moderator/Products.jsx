@@ -5,12 +5,12 @@ import { Card, Field, Modal, NumberField, Table, Thumb } from '../../components/
 import { matName } from '../../logic/inventory'
 import { saveProduct, splitList } from '../../logic/catalog'
 import { money, readForm, shrinkImage, unique } from '../../logic/util'
+import { showError } from '../../components/ErrorAlert'
 
 function ProductForm({ product, onClose }) {
   const { data, commit, notify } = useApp()
   const [specs, setSpecs] = useState(() => (product?.specs || []).map((s) => ({ ...s, values: s.values.join('، ') })))
   const [photo, setPhoto] = useState(product?.photo || '')
-  const [error, setError] = useState('')
   const setSpec = (k, patch) => setSpecs(specs.map((s, n) => (n === k ? { ...s, ...patch } : s)))
 
   function submit(e) {
@@ -21,7 +21,7 @@ function ProductForm({ product, onClose }) {
       commit((d) => saveProduct(d, product?.id, { ...f, mats: f.mats || [] }, rows, photo), 'تم حفظ المنتج')
       onClose()
     } catch (err) {
-      setError(err.message)
+      showError(err.message)
     }
   }
 
@@ -65,7 +65,6 @@ function ProductForm({ product, onClose }) {
           </div>
         </details>
 
-        <p className="error">{error}</p>
         <div className="modal-foot">
           <button className="primary">حفظ المنتج</button>
           <button type="button" onClick={onClose}>إلغاء</button>

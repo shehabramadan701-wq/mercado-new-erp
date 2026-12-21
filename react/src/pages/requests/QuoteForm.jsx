@@ -6,6 +6,7 @@ import { getMat } from '../../logic/inventory'
 import { FEE_SUGGESTIONS, fullUnits, issueQuote, printOptions, quoteLine } from '../../logic/requests'
 import { day, money, shrinkImage, unique } from '../../logic/util'
 import { staffLabel } from '../../logic/access'
+import { showError } from '../../components/ErrorAlert'
 
 export default function QuoteForm({ requestId, onClose, onEditItems }) {
   const { data, a, commit, notify } = useApp()
@@ -26,7 +27,6 @@ export default function QuoteForm({ requestId, onClose, onEditItems }) {
   const [valid, setValid] = useState(day(14))
   const [terms, setTerms] = useState(last?.terms || '')
   const [labor, setLabor] = useState({ key: '', hours: 1 })
-  const [error, setError] = useState('')
 
   if (!a.accountingQuoter()) {
     return <Modal title="عرض السعر" onClose={onClose} narrow><p>إصدار عرض السعر يحتاج صلاحية من المدير.</p></Modal>
@@ -57,7 +57,7 @@ export default function QuoteForm({ requestId, onClose, onEditItems }) {
 
   function addLabor() {
     const hours = Number(labor.hours)
-    if (!(hours > 0)) return setError('راجع عدد الساعات')
+    if (!(hours > 0)) return showError('راجع عدد الساعات')
     const rate = rates.find((x) => 'rate:' + x.id === labor.key)
     const worker = workers.find((p) => 'staff:' + p.name === labor.key)
     if (!rate && !worker) return
@@ -78,7 +78,7 @@ export default function QuoteForm({ requestId, onClose, onEditItems }) {
       }), 'تم إصدار عرض السعر')
       onClose()
     } catch (err) {
-      setError(err.message)
+      showError(err.message)
     }
   }
 
@@ -174,7 +174,6 @@ export default function QuoteForm({ requestId, onClose, onEditItems }) {
           <Field label="شروط الدفع" value={terms} onChange={(e) => setTerms(e.target.value)} />
         </div>
         <h3 style={{ marginTop: 14 }}>إجمالي عرض العميل {money(total)} جنيه</h3>
-        <p className="error">{error}</p>
         <div className="modal-foot">
           <button className="primary">إصدار عرض السعر</button>
           <button type="button" onClick={onClose}>إلغاء</button>

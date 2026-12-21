@@ -8,6 +8,7 @@ import { recordDiff, log } from '../../logic/jobs'
 import { newRequest } from '../../logic/requests'
 import { check, day, newId, norm, round, unique } from '../../logic/util'
 import LineEditor from './LineEditor'
+import { showError } from '../../components/ErrorAlert'
 
 const categoryOf = (s) => s.category || (s.id === 'print' ? 'طباعة' : s.id === 'laser' ? 'تصنيع' : 'خدمات')
 const productName = (s) => (s.id === 'print' && !s.specs ? 'طباعة فينيل' : s.name)
@@ -147,7 +148,6 @@ export default function OrderEditor({ kind = 'request', recordId, preset, onClos
   }))
   const [items, setItems] = useState(() => structuredClone(record?.items || []))
   const [open, setOpen] = useState(null) // البند المفتوح للتفاصيل
-  const [error, setError] = useState('')
   const [recipe, setRecipe] = useState('')
 
   const card = useMemo(() => data.contacts.find((c) => norm(c.name) === norm(header.client)), [data.contacts, header.client])
@@ -214,7 +214,7 @@ export default function OrderEditor({ kind = 'request', recordId, preset, onClos
       onClose()
       onSaved?.()
     } catch (e) {
-      setError(e.message)
+      showError(e.message)
     }
   }
 
@@ -281,7 +281,6 @@ export default function OrderEditor({ kind = 'request', recordId, preset, onClos
 
       <DemandSummary items={items} />
       <p className="hint">الحفظ يسجّل البنود فقط. عرض السعر لا يسحب خامات. بعد اعتماد العرض تُضاف احتياجات الأمر للمراجعة.</p>
-      <p className="error" role="alert">{error}</p>
       <div className="modal-foot">
         <button className="primary" onClick={save}>{isJob ? 'حفظ بنود الأمر' : 'حفظ الطلب ومواصفاته'}</button>
         <button onClick={onClose}>إلغاء</button>

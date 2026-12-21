@@ -4,6 +4,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppProvider, useApp } from './data/AppContext'
 import { getUser, mainStore, setUser } from './data/stores'
 import { makeAccess } from './logic/access'
+import ErrorAlert, { showError } from './components/ErrorAlert'
 import Login from './components/Login'
 import Layout, { canExpenses } from './components/Layout'
 import Overview from './pages/Overview'
@@ -51,7 +52,7 @@ function Toast({ toast }) {
 }
 export default function App() {
   const [toast, setToast] = useState(null)
-  const notify = useCallback((text, tone = '') => setToast({ text, tone, at: Date.now() }), [])
+  const notify = useCallback((text, tone = '') => (tone === 'bad' ? showError(text) : setToast({ text, tone, at: Date.now() })), [])
   useEffect(() => {
     if (!toast) return
     const t = setTimeout(() => setToast(null), 4500)
@@ -98,6 +99,7 @@ export default function App() {
         </Route>
       </Routes>
       {toast && <Toast toast={toast} />}
+      <ErrorAlert />
     </AppProvider>
   )
 }
