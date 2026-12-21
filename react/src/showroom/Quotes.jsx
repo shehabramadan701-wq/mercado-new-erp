@@ -53,82 +53,105 @@ function Editor({ id, seed, services, onClose }) {
   const total = draft.lines.reduce((n, l) => n + (l.qty || 0) * (l.price || 0), 0)
   const cost = draft.lines.reduce((n, l) => n + (l.qty || 0) * (l.cost || 0), 0)
   const act = (fn, msg) => save(fn, msg)
-  let help = executed ? 'تم خصم الكميات مرة واحدة. المستند غير قابل للتعديل.' : dirty ? 'احفظ التعديلات قبل الطباعة أو التنفيذ.' : 'عرض السعر لا يخصم كميات؛ التنفيذ فقط يقوم بالصرف.'
-  if (saved?.reserved) help += ' · الكميات محجوزة لهذا العرض'
-  if (saved && quoteExpired(saved)) help += ' · العرض منتهي الصلاحية'
+  const help = executed ? 'تم خصم الكميات مرة واحدة. المستند غير قابل للتعديل.' : dirty ? 'احفظ التعديلات قبل الطباعة أو التنفيذ.' : 'عرض السعر لا يخصم كميات؛ التنفيذ فقط يقوم بالصرف.'
+
+  const live = saved && !dirty && !executed && !quoteExpired(saved) && saved.stage !== 'cancelled'
+  const removeLine = (i) => change({ ...draft, lines: draft.lines.filter((_, j) => j !== i) })
+  const addItem = () => (data.items.length ? change({ ...draft, lines: [...draft.lines, lineFor(data, data.items[0].variants[0].id)] }) : notify('أضف أصنافًا للمخزن أولًا', 'bad'))
+  const addService = () => (services.length ? change({ ...draft, lines: [...draft.lines, serviceLine(services[0])] }) : notify('عرّف الخدمات الأول من الحسابات ← أسعار الخدمات', 'bad'))
+  function saveDraft() {
+    try {
+      const newId = commit((d) => saveQuote(d, a, saved?.id, draft), 'تم حفظ عرض السعر دون صرف أي كميات.')
+      setDirty(false)
+      if (!saved) onClose(newId)
+    } catch (err) { notify(err.message, 'bad') }
+  }
+  const excel = () => downloadWorkbook([sheet(saved.number, ['الصنف', 'الكود', 'اللون / المقاس', 'العدد', 'سعر البيع', 'الإجمالي'], [...saved.lines.map((l) => [l.name, l.code, l.color, l.qty, l.price, l.qty * l.price]), ['الإجمالي', '', '', '', '', quoteTotal(saved)]])], saved.number + '.xlsx')
+
+  // خانة الصنف أو الخدمة + خانة اللون في كل بند
+  const pick = (l, i) => {
+    if (l.service) return [
+      locked ? l.name : (
+        <select aria-label="الخدمة" value={l.service} onChange={(e) => putLine(i, serviceLine(services.find((s) => s.id === e.target.value)))}>
+          {!services.some((s) => s.id === l.service) && <option value={l.service}>{l.name}</option>}
+          {services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </select>),
+      <span className="badge">خدمة</span>,
+    ]
+    const { p } = findVariant(data, l.variant)
+    return [
+      locked ? <>{l.name} <small className="muted" dir="ltr">{l.code}</small></> : (
+        <select aria-label="الصنف" value={p.id} onChange={(e) => putLine(i, lineFor(data, data.items.find((x) => x.id === e.target.value).variants[0].id))}>
+          {data.items.map((x) => <option key={x.id} value={x.id}>{x.name + (x.code ? ' · ' + x.code : '')}</option>)}
+        </select>),
+      locked ? l.color : (
+        <select aria-label={optionLabel(p)} value={l.variant} onChange={(e) => putLine(i, { variant: e.target.value, price: salePrice(p, p.variants.find((v) => v.id === e.target.value)) ?? 0 })}>
+          {p.variants.map((v) => <option key={v.id} value={v.id}>{v.color}</option>)}
+        </select>),
+    ]
+  }
 
   return (
     <Modal title={saved ? (executed ? 'أمر تنفيذ ' : 'عرض سعر ') + saved.number : 'عرض سعر جديد'} onClose={() => { if (!dirty || !saved || window.confirm('إغلاق دون حفظ التعديلات؟')) onClose() }}>
-      <div className="form">
-        {[['name', 'اسم العميل / الشركة'], ['contact', 'المسؤول'], ['phone', 'التليفون'], ['address', 'العنوان']].map(([k, label]) => (
-          <Field key={k} label={label} value={draft.client[k]} disabled={locked} required={k === 'name'} dir={k === 'phone' ? 'ltr' : undefined}
-            onChange={(e) => change({ ...draft, client: { ...draft.client, [k]: e.target.value } })} />
-        ))}
+      {saved && (
+        <div className="quote-status">
+          <span className="badge">{STAGES[saved.stage]}</span>
+          {executed && <span className="badge ok">تم التنفيذ والصرف</span>}
+          {saved.reserved && <span className="badge warn">الكميات محجوزة</span>}
+          {quoteExpired(saved) && <span className="badge bad">منتهي الصلاحية</span>}
+        </div>
+      )}
+
+      <section className="quote-section">
+        <h3>بيانات العميل</h3>
+        <div className="form">
+          {[['name', 'اسم العميل / الشركة'], ['contact', 'المسؤول'], ['phone', 'التليفون'], ['address', 'العنوان']].map(([k, label]) => (
+            <Field key={k} label={label} value={draft.client[k]} disabled={locked} required={k === 'name'} dir={k === 'phone' ? 'ltr' : undefined}
+              onChange={(e) => change({ ...draft, client: { ...draft.client, [k]: e.target.value } })} />
+          ))}
+          <Field label="صالح حتى (اختياري)" type="date" disabled={locked} value={draft.expires} onChange={(e) => change({ ...draft, expires: e.target.value })} />
+        </div>
+      </section>
+
+      <section className="quote-section">
+        <h3>البنود <small className="muted">({num(draft.lines.length)})</small></h3>
+        <div className="tablewrap quote-lines">
+          <table>
+            <colgroup><col /><col style={{ width: 170 }} /><col style={{ width: 100 }} /><col style={{ width: 130 }} /><col style={{ width: 120 }} /><col style={{ width: 48 }} /></colgroup>
+            <thead><tr><th>الصنف / الخدمة</th><th>اللون / المقاس</th><th>العدد</th><th>سعر الوحدة</th><th>الإجمالي</th><th /></tr></thead>
+            <tbody>
+              {draft.lines.map((l, i) => {
+                const [what, option] = pick(l, i)
+                return (
+                  <tr key={l.id || i}>
+                    <td>{what}</td>
+                    <td>{option}</td>
+                    <td><input type="number" aria-label="العدد" min="1" step="1" disabled={locked} value={l.qty} onChange={(e) => putLine(i, { qty: Number(e.target.value) })} /></td>
+                    <td><input type="number" aria-label="سعر الوحدة" min="0" step=".01" disabled={locked} value={l.price} onChange={(e) => putLine(i, { price: Number(e.target.value) })} /></td>
+                    <td><b>{money((l.qty || 0) * (l.price || 0))}</b></td>
+                    <td>{!locked && <button className="remove" aria-label="حذف البند" title="حذف البند" onClick={() => removeLine(i)}>×</button>}</td>
+                  </tr>
+                )
+              })}
+              {!draft.lines.length && <tr><td colSpan={6} className="muted">مفيش بنود لسه. أضف صنف من المخزن أو خدمة.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        {!locked && (
+          <div className="quote-add">
+            <button onClick={addItem}>+ صنف من المخزن</button>
+            <button onClick={addService}>+ خدمة</button>
+          </div>
+        )}
+        {warnings.length > 0 && <p className="notice">تنبيه الكمية: {warnings.map((w) => `${w.name} / ${w.color} المطلوب ${num(w.requested)} والمتاح ${num(w.available)}`).join('، ')}</p>}
+      </section>
+
+      <div className="quote-summary">
+        {a.accounting() && <div><span>التكلفة</span><b>{money(cost)} ج.م</b></div>}
+        {a.accounting() && <div><span>الربح التقديري</span><b>{money(total - cost)} ج.م</b></div>}
+        <div className="total"><span>الإجمالي</span><b>{money(total)} ج.م</b></div>
       </div>
-      <div className="tablewrap" style={{ marginTop: 12 }}>
-        <table>
-          <thead><tr><th>الصنف / الكود</th><th>اللون / المقاس</th><th>العدد</th><th>سعر البيع</th><th>الإجمالي</th><th /></tr></thead>
-          <tbody>
-            {draft.lines.map((l, i) => {
-              if (l.service) return (
-                <tr key={l.id || i}>
-                  <td>{locked ? l.name : (
-                    <select aria-label="الخدمة" value={l.service} onChange={(e) => putLine(i, serviceLine(services.find((s) => s.id === e.target.value)))}>
-                      {!services.some((s) => s.id === l.service) && <option value={l.service}>{l.name}</option>}
-                      {services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                    </select>)}</td>
-                  <td><span className="badge">خدمة</span></td>
-                  <td><input type="number" aria-label="العدد" min="1" step="1" disabled={locked} value={l.qty} onChange={(e) => putLine(i, { qty: Number(e.target.value) })} /></td>
-                  <td><input type="number" aria-label="سعر البيع" min="0" step=".01" disabled={locked} value={l.price} onChange={(e) => putLine(i, { price: Number(e.target.value) })} /></td>
-                  <td>{money((l.qty || 0) * (l.price || 0))}</td>
-                  <td><button className="sm" disabled={locked} onClick={() => change({ ...draft, lines: draft.lines.filter((_, j) => j !== i) })}>×</button></td>
-                </tr>
-              )
-              const { p } = findVariant(data, l.variant)
-              return (
-                <tr key={l.id || i}>
-                  <td>{locked ? l.name + ' / ' + l.code : (
-                    <select aria-label="الصنف" value={p.id} onChange={(e) => putLine(i, lineFor(data, data.items.find((x) => x.id === e.target.value).variants[0].id))}>
-                      {data.items.map((x) => <option key={x.id} value={x.id}>{x.name + (x.code ? ' / ' + x.code : '')}</option>)}
-                    </select>)}</td>
-                  <td>{locked ? l.color : (
-                    <select aria-label={optionLabel(p)} value={l.variant} onChange={(e) => putLine(i, { variant: e.target.value, price: salePrice(p, p.variants.find((v) => v.id === e.target.value)) ?? 0 })}>
-                      {p.variants.map((v) => <option key={v.id} value={v.id}>{v.color}</option>)}
-                    </select>)}</td>
-                  <td><input type="number" aria-label="العدد" min="1" step="1" disabled={locked} value={l.qty} onChange={(e) => putLine(i, { qty: Number(e.target.value) })} /></td>
-                  <td><input type="number" aria-label="سعر البيع" min="0" step=".01" disabled={locked} value={l.price} onChange={(e) => putLine(i, { price: Number(e.target.value) })} /></td>
-                  <td>{money((l.qty || 0) * (l.price || 0))}</td>
-                  <td><button className="sm" disabled={locked} onClick={() => change({ ...draft, lines: draft.lines.filter((_, j) => j !== i) })}>×</button></td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
-      <div className="actions">
-        <button disabled={locked} onClick={() => (data.items.length ? change({ ...draft, lines: [...draft.lines, lineFor(data, data.items[0].variants[0].id)] }) : notify('أضف أصنافًا للمخزن أولًا', 'bad'))}>+ إضافة صنف</button>
-        <button disabled={locked} onClick={() => (services.length ? change({ ...draft, lines: [...draft.lines, serviceLine(services[0])] }) : notify('عرّف الخدمات الأول من الحسابات ← أسعار الخدمات', 'bad'))}>+ إضافة خدمة</button>
-      </div>
-      {warnings.length > 0 && <p className="notice">تنبيه الكمية: {warnings.map((w) => `${w.name} / ${w.color} المطلوب ${num(w.requested)} والمتاح ${num(w.available)}`).join('، ')}</p>}
-      <div className="form">
-        <Field label="صالح حتى" type="date" disabled={locked} value={draft.expires} onChange={(e) => change({ ...draft, expires: e.target.value })} />
-      </div>
-      <h3>الإجمالي: {money(total)} ج.م</h3>
-      {a.accounting() && <p className="muted">التكلفة {money(cost)} ج.م · الربح التقديري {money(total - cost)} ج.م · بيظهر في الحسابات ← الحركات المالية بعد التنفيذ</p>}
-      <div className="actions">
-        <button className="primary" disabled={locked} onClick={() => {
-          try {
-            const newId = commit((d) => saveQuote(d, a, saved?.id, draft), 'تم حفظ عرض السعر دون صرف أي كميات.')
-            setDirty(false)
-            if (!saved) onClose(newId)
-          } catch (err) { notify(err.message, "bad") }
-        }}>حفظ عرض السعر</button>
-        <button disabled={!saved || executed || dirty || saved.stage === 'cancelled' || quoteExpired(saved)} onClick={() => setConfirm(true)}>تنفيذ وصرف من المخزن</button>
-        <button disabled={!saved || dirty || executed || quoteExpired(saved) || saved.reserved} onClick={() => act((d) => reserveQuote(d, saved.id), 'تم الحجز دون خصم فعلي.')}>حجز الكميات</button>
-        <button disabled={!saved?.reserved} onClick={() => act((d) => unreserveQuote(d, saved.id), 'تم فك الحجز.')}>فك الحجز</button>
-        <button disabled={!saved || dirty} onClick={() => print((executed ? 'أمر تنفيذ ' : 'عرض سعر ') + saved.number, <QuotePaper q={saved} />)}>طباعة / حفظ PDF</button>
-        <button disabled={!saved || dirty} onClick={() => downloadWorkbook([sheet(saved.number, ['الصنف', 'الكود', 'اللون / المقاس', 'العدد', 'سعر البيع', 'الإجمالي'], [...saved.lines.map((l) => [l.name, l.code, l.color, l.qty, l.price, l.qty * l.price]), ['الإجمالي', '', '', '', '', quoteTotal(saved)]])], saved.number + '.xlsx')}>تحميل Excel</button>
-      </div>
+
       {confirm && (
         <div className="notice">
           <p>تأكيد صرف الكميات المحددة؟ سيتم الخصم من رصيد كل لون.</p>
@@ -138,14 +161,29 @@ function Editor({ id, seed, services, onClose }) {
           </div>
         </div>
       )}
-      <p className="muted">{help}</p>
+
       {saved && (
-        <div className="form" style={{ alignItems: 'end' }}>
-          <Select label="مرحلة التنفيذ" options={Object.entries(STAGES).map(([value, label]) => ({ value, label }))} value={stage} onChange={(e) => setStageValue(e.target.value)} />
-          <div className="field"><button onClick={() => act((d) => setStage(d, saved.id, stage), 'تم تحديث المرحلة.')}>حفظ المرحلة</button></div>
-          {executed && <div className="field"><button onClick={() => setReturning(true)}>مرتجع مرتبط بهذا الأوردر</button></div>}
-        </div>
+        <section className="quote-section">
+          <h3>متابعة التنفيذ</h3>
+          <div className="quote-stage">
+            <Select label="مرحلة التنفيذ" options={Object.entries(STAGES).map(([value, label]) => ({ value, label }))} value={stage} onChange={(e) => setStageValue(e.target.value)} />
+            <button disabled={stage === saved.stage} onClick={() => act((d) => setStage(d, saved.id, stage), 'تم تحديث المرحلة.')}>حفظ المرحلة</button>
+            {executed && <button onClick={() => setReturning(true)}>مرتجع من هذا الأوردر</button>}
+          </div>
+          {a.accounting() && executed && <p className="hint">البيع والتكلفة بيظهروا في الحسابات ← الحركات المالية (مبيعات المعرض).</p>}
+        </section>
       )}
+
+      <div className="modal-foot quote-foot">
+        {!locked && <button className="primary" onClick={saveDraft}>حفظ عرض السعر</button>}
+        {live && <button onClick={() => setConfirm(true)}>تنفيذ وصرف من المخزن</button>}
+        {live && !saved.reserved && <button onClick={() => act((d) => reserveQuote(d, saved.id), 'تم الحجز دون خصم فعلي.')}>حجز الكميات</button>}
+        {saved?.reserved && !dirty && <button onClick={() => act((d) => unreserveQuote(d, saved.id), 'تم فك الحجز.')}>فك الحجز</button>}
+        {saved && !dirty && <button onClick={() => print((executed ? 'أمر تنفيذ ' : 'عرض سعر ') + saved.number, <QuotePaper q={saved} />)}>طباعة / PDF</button>}
+        {saved && !dirty && <button onClick={excel}>Excel</button>}
+        <span className="muted quote-help">{help}</span>
+      </div>
+
       {returning && (
         <FormModal title="مرتجع مرتبط بهذا الأوردر" submitLabel="تأكيد المرتجع" onClose={() => setReturning(false)}
           onSubmit={(f) => commit((d) => salesReturn(d, a, saved.id, f), 'تم تسجيل المرتجع؛ السليم رجع للمتاح والتالف لم يُضف للصالح للبيع.')}>

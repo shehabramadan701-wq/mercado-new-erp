@@ -346,3 +346,29 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
 @media (prefers-reduced-motion: reduce) { .img.loading { animation: none; } }
 .gift-art .img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .gift-art .img.error svg { width: 40px; height: 40px; }
+
+/* شاشة عرض السعر: أقسام، جدول بنود، ملخص، وزراير ثابتة تحت */
+.quote-status { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.badge.ok { background: var(--ok-soft); color: var(--ok); }
+.badge.warn { background: var(--warn-soft); color: var(--warn); }
+.badge.bad { background: var(--bad-soft); color: var(--bad); }
+.quote-section { background: var(--bg); border-radius: var(--radius); padding: 16px 18px; margin-bottom: 16px; }
+.quote-section h3 { font-size: 1rem; margin: 0 0 12px; }
+.quote-lines { border: 1px solid var(--line); border-radius: 10px; }
+.quote-lines table { table-layout: fixed; }
+.quote-lines th, .quote-lines td { padding: 8px 10px; }
+.quote-lines :is(input, select) { min-height: 40px; }
+.quote-lines .remove { min-height: 34px; width: 34px; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: 1.2rem; }
+.quote-lines .remove:hover { background: var(--bad-soft); color: var(--bad); }
+.quote-add { display: flex; gap: 10px; margin-top: 12px; }
+.quote-add button { min-height: 38px; border-style: dashed; background: transparent; }
+.quote-summary { display: flex; justify-content: flex-end; align-items: baseline; flex-wrap: wrap; gap: 28px; padding: 4px 6px 18px; }
+.quote-summary div { display: flex; flex-direction: column; gap: 2px; }
+.quote-summary span { color: var(--muted); font-size: .85rem; }
+.quote-summary .total b { font-size: 1.5rem; color: var(--brand); }
+.quote-stage { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.quote-stage .field { min-width: 220px; }
+.quote-foot { flex-wrap: wrap; align-items: center; }
+.quote-help { margin-inline-start: auto; font-size: .85rem; }
+@media (max-width: 760px) { .quote-lines table { table-layout: auto; min-width: 640px; } }
+.quote-section .form { grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); }
