@@ -73,7 +73,7 @@ function ItemForm({ item, onClose }) {
         <legend>{kind === 'size' ? 'المقاسات والكميات والأسعار' : 'الألوان والكميات والأسعار'}</legend>
         {rows.map((r, i) => (
           <div className="form variant-row" key={r.id || i}>
-            <Field label={word} required value={r.color} onChange={(e) => put(i, 'color', e.target.value)} />
+            <Field label={word + ' · اختياري'} placeholder="موحد" value={r.color} onChange={(e) => put(i, 'color', e.target.value)} />
             <NumberField label={r.id ? 'الموجود' : 'العدد'} step="1" required readOnly={!!r.id} value={r.qty} onChange={(e) => put(i, 'qty', e.target.value)} />
             <NumberField label="تكلفة هذا الاختيار" step=".01" placeholder="سعر الصنف" value={r.cost ?? ''} onChange={(e) => put(i, 'cost', e.target.value)} />
             <NumberField label="بيع هذا الاختيار" step=".01" placeholder="سعر الصنف" value={r.sale ?? ''} onChange={(e) => put(i, 'sale', e.target.value)} />

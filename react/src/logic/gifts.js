@@ -40,8 +40,10 @@ function addMove(d, a, v, type, qty, note, extra = {}) {
 export function saveItem(d, a, old, f, variants) {
   const name = f.name.trim()
   check(name, 'اكتب اسم الصنف')
-  check(variants.length && variants.every((v) => v.color.trim()), 'اكتب ' + (f.option_kind === 'size' ? 'المقاس' : 'اللون') + ' لكل اختيار')
-  check(new Set(variants.map((v) => v.color.trim())).size === variants.length, 'الاختيارات لازم تكون مختلفة')
+  // اللون أو المقاس اختياري: الفاضي بيتسجل "موحد"
+  variants = variants.map((v) => ({ ...v, color: v.color.trim() || 'موحد' }))
+  check(variants.length, 'أضف ' + (f.option_kind === 'size' ? 'مقاس' : 'لون') + ' واحد على الأقل')
+  check(new Set(variants.map((v) => v.color)).size === variants.length, 'الاختيارات لازم تكون مختلفة (اكتب اسم لكل اختيار)')
   const code = (f.code || '').trim()
   check(!code || !d.items.some((p) => p.code === code && p.id !== old?.id), 'الكود ده مستخدم لصنف تاني')
   const item = old ? d.items.find((p) => p.id === old.id) : { id: newId(), variants: [] }
@@ -57,7 +59,7 @@ export function saveItem(d, a, old, f, variants) {
       v = { id: newId(), qty: row.qty }
       if (row.qty) addMove(d, a, v, 'opening', row.qty, 'رصيد افتتاحي')
     }
-    Object.assign(v, { color: row.color.trim(), image: row.image || '', cost: num(row.cost), sale: num(row.sale) })
+    Object.assign(v, { color: row.color, image: row.image || '', cost: num(row.cost), sale: num(row.sale) })
     kept.push(v)
   }
   check(item.variants.every((v) => kept.includes(v) || (v.qty === 0 && !d.moves.some((m) => m.variant === v.id))), 'مينفعش تحذف اختيار ليه رصيد أو حركات')
