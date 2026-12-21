@@ -5,7 +5,7 @@ import { Card, Field, Modal, NumberField, Table, Thumb } from '../../components/
 import { matName } from '../../logic/inventory'
 import { saveProduct, splitList } from '../../logic/catalog'
 import { money, readForm, shrinkImage, unique } from '../../logic/util'
-import { showError } from '../../components/ErrorAlert'
+import { confirmDelete, showError } from '../../components/ErrorAlert'
 
 function ProductForm({ product, onClose }) {
   const { data, commit, notify } = useApp()
@@ -51,7 +51,7 @@ function ProductForm({ product, onClose }) {
             <label className="field" style={{ flex: 1 }}>المواصفة<input required value={s.name} onChange={(e) => setSpec(k, { name: e.target.value })} /></label>
             <label className="field" style={{ flex: 2 }}>الاختيارات<input required placeholder="مط، لامع" value={s.values} onChange={(e) => setSpec(k, { values: e.target.value })} /></label>
             <label className="check" style={{ alignSelf: 'end' }}><input type="checkbox" checked={!!s.required} onChange={(e) => setSpec(k, { required: e.target.checked })} /> إجباري</label>
-            <button type="button" className="sm" style={{ alignSelf: 'end' }} onClick={() => setSpecs(specs.filter((_, n) => n !== k))}>حذف</button>
+            <button type="button" className="sm" style={{ alignSelf: 'end' }} onClick={async () => (await confirmDelete('المواصفة دي')) && setSpecs(specs.filter((_, n) => n !== k))}>حذف</button>
           </div>
         ))}
         <div className="actions"><button type="button" onClick={() => setSpecs([...specs, { name: '', values: '', required: false }])}>+ مواصفة</button></div>

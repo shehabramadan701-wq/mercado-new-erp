@@ -5,6 +5,7 @@ import { useApp } from '../../data/AppContext'
 import { Check, Modal } from '../../components/ui'
 import { newId, unique } from '../../logic/util'
 import { downloadWorkbook, sheet } from '../../logic/xlsx'
+import { askConfirm } from '../../components/ErrorAlert'
 
 const FIELDS = [
   ['name', 'اسم الخامة'], ['family', 'الفئة'], ['code', 'كود الخامة'], ['specification', 'المواصفة / التشطيب'], ['color', 'اللون'], ['thickness', 'التخانة (مم)'],
@@ -112,7 +113,7 @@ export default function MaterialsSheet() {
           <h2>خامات المخزن</h2>
           <p className="muted">عدّل الخلايا مباشرة أو الصق نطاق خلايا من Excel. المقاسات بالسنتيمتر والأسعار لوحدة الخامة كاملة.</p>
         </div>
-        <button onClick={() => (!dirty || window.confirm('فيه تعديلات خامات لسه متحفظتش. تخرج وتتجاهلها؟')) && navigate('/accounts/rates')}>رجوع</button>
+        <button onClick={async () => { if (!dirty || await askConfirm('فيه تعديلات خامات لسه متحفظتش. تخرج وتتجاهلها؟', { title: 'تخرج من غير حفظ؟', ok: 'اخرج' })) navigate('/accounts/rates') }}>رجوع</button>
         <button className="primary" onClick={saveAll}>حفظ التعديلات</button>
       </div>
       <div className="actions">

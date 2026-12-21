@@ -8,7 +8,7 @@ import { recordDiff, log } from '../../logic/jobs'
 import { newRequest } from '../../logic/requests'
 import { check, day, newId, norm, round, unique } from '../../logic/util'
 import LineEditor from './LineEditor'
-import { showError } from '../../components/ErrorAlert'
+import { confirmDelete, showError } from '../../components/ErrorAlert'
 
 const categoryOf = (s) => s.category || (s.id === 'print' ? 'طباعة' : s.id === 'laser' ? 'تصنيع' : 'خدمات')
 const productName = (s) => (s.id === 'print' && !s.specs ? 'طباعة فينيل' : s.name)
@@ -254,9 +254,9 @@ export default function OrderEditor({ kind = 'request', recordId, preset, onClos
                 <div className="muted small">{[i.dimensions && i.dimensions.w + ' × ' + i.dimensions.h + ' سم', 'عدد ' + i.qty, i.note].filter(Boolean).join(' · ')}</div>
               </div>
               <button type="button" className="sm" onClick={() => setOpen(open === k ? null : k)}>{open === k ? 'إخفاء التفاصيل' : 'تفاصيل البند والخامات'}</button>
-              <button type="button" className="sm danger" onClick={() => { setItems(items.filter((_, n) => n !== k)); setOpen(null) }}>حذف</button>
+              <button type="button" className="sm danger" onClick={async () => { if (!(await confirmDelete('البند ده'))) return; setItems(items.filter((_, n) => n !== k)); setOpen(null) }}>حذف</button>
             </div>
-            {open === k && <LineEditor item={i} index={k} onChange={(v) => updateLine(k, v)} onRemove={() => { setItems(items.filter((_, n) => n !== k)); setOpen(null) }} notify={notify} />}
+            {open === k && <LineEditor item={i} index={k} onChange={(v) => updateLine(k, v)} onRemove={async () => { if (!(await confirmDelete('البند ده'))) return; setItems(items.filter((_, n) => n !== k)); setOpen(null) }} notify={notify} />}
           </div>
         ))}
         <details style={{ marginTop: 10 }}>

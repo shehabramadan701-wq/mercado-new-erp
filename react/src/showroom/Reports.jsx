@@ -3,23 +3,44 @@
 import { useState } from 'react'
 import { useApp } from '../data/AppContext'
 import { Card, Field, Img, Select, Table, usePrint } from '../components/ui'
-import { REPORT_EVENTS, report } from '../logic/gifts'
+import { LOW_STOCK, MOVE_TYPES, REPORT_EVENTS, report } from '../logic/gifts'
 import { staffLabel } from '../logic/access'
 import { readForm } from '../logic/util'
 import { downloadWorkbook, sheet } from '../logic/xlsx'
 
 const num = (n) => (typeof n === 'number' ? n.toLocaleString('ar-EG-u-nu-latn') : n)
 
+// ألوان الجدول: الكمية (أحمر خلصان، أصفر قليل، أخضر كويس) ونوع الحركة (داخل / خارج / تالف / تسوية)
+const qtyTone = (n) => (n <= 0 ? 'bad' : n < LOW_STOCK ? 'warn' : 'ok')
+const MOVE_TONE = { in: 'ok', opening: 'ok', return_in: 'ok', assembly_in: 'ok', count_in: 'ok', sample_in: 'ok', out: '', sample_out: '', sample_sale: '', assembly_out: '', damage: 'bad', return_damage: 'bad', sample_damage: 'bad', count_out: 'warn' }
+const toneOfLabel = Object.fromEntries(Object.entries(MOVE_TYPES).map(([k, label]) => [label, MOVE_TONE[k] ?? '']))
+
 function ReportTable({ r }) {
   const stock = !!r.parts
+  const cell = (v, k, i) => {
+    if (k === 0) return <span key={k} className={stock ? 'code-chip' : 'nowrap muted'}>{v}</span>
+    if (stock) {
+      if (k === 1) return <b key={k} className="item-name">{v}</b>
+      if (k === 2) return <span key={k} className="badge">{v}</span>
+      if (k === 3) return (
+        <span key={k} className="qty-cell">
+          <span className={'qty-pill ' + qtyTone(v)}>{num(v)}</span>
+          {r.parts[i] && <span className="parts">{r.parts[i].split(' · ').map((t) => <small key={t} className={qtyTone(Number(t.split(' ').pop().replace(/,/g, '')))}>{t}</small>)}</span>}
+        </span>
+      )
+      return v === '' ? <span key={k} className="muted">—</span> : num(v)
+    }
+    if (k === 1) return <span key={k} className="code-chip">{v}</span>
+    if (k === 2) return <b key={k} className="item-name">{v}</b>
+    if (k === 4) return <span key={k} className={'badge ' + toneOfLabel[v]}>{v}</span>
+    if (k === 5) return <b key={k} className={'text-' + (toneOfLabel[r.rows[i][4]] || 'plain')}>{num(v)}</b>
+    return num(v) || <span key={k} className="muted">—</span>
+  }
   return (
     <>
-      <p className="muted">{r.title} · {r.rows.length.toLocaleString('ar-EG-u-nu-latn')} {stock ? 'صنف' : 'حركة'}</p>
-      <Table head={['الصورة', ...r.columns]}
-        rows={r.rows.map((row, i) => [
-          <Img key="i" className="thumb" src={r.images[i]} loading="lazy" />,
-          ...row.map((v, k) => (stock && k === 3 ? <span key="q"><b>{num(v)}</b>{r.parts[i] && r.parts[i].split(' · ').map((t) => <small key={t} className="muted" style={{ display: 'block', whiteSpace: 'nowrap' }}>{t}</small>)}</span> : num(v) || '—')),
-        ])} />
+      <p className="muted">{r.title} · {num(r.rows.length)} {stock ? 'صنف' : 'حركة'}</p>
+      <Table className="pretty" head={['الصورة', ...r.columns]}
+        rows={r.rows.map((rw, i) => [<Img key="i" className="thumb" src={r.images[i]} loading="lazy" />, ...rw.map((v, k) => cell(v, k, i))])} />
     </>
   )
 }

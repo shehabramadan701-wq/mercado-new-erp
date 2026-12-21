@@ -106,9 +106,9 @@ export function Check({ label, ...props }) {
 }
 
 // جدول: head = عناوين، rows = صفوف (كل صف قائمة خانات)
-export function Table({ head, rows, empty = 'لا توجد نتائج.' }) {
+export function Table({ head, rows, empty = 'لا توجد نتائج.', className = '' }) {
   return (
-    <div className="tablewrap">
+    <div className={'tablewrap ' + className}>
       <table>
         <thead>
           <tr>{head.map((h, i) => <th key={i}>{h}</th>)}</tr>

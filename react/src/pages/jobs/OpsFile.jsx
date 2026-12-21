@@ -4,6 +4,7 @@ import { useApp } from '../../data/AppContext'
 import { Field, FormModal, NumberField, Select, Table, Thumb } from '../../components/ui'
 import { log } from '../../logic/jobs'
 import { check, day, money, newId, shrinkImage } from '../../logic/util'
+import { askConfirm, showError } from '../../components/ErrorAlert'
 
 const DOC_TYPES = ['أمر شراء PO', 'عربون محصّل', 'تحصيل', 'إذن استلام']
 
@@ -104,11 +105,13 @@ export default function OpsFile({ j }) {
           onSubmit={(f) => {
             check(f.crew && f.date && f.to > f.from, 'راجع الفريق والوقت')
             const clash = data.jobs.flatMap((x) => (x.ops?.visits || []).map((v) => ({ v, x }))).find(({ v }) => v.crew === f.crew && v.date === f.date && v.from < f.to && f.from < v.to)
-            if (clash && !window.confirm('الفريق محجوز مع ' + clash.x.client + ' في نفس الوقت. موافق على تداخل الموعدين؟')) return false
-            edit((job) => {
+            const book = () => edit((job) => {
               job.ops.visits.push({ ...f, id: newId(), by: a.user })
               log(job, a.user, 'حجز ' + f.task + ' · ' + f.date)
             }, 'تم حجز الموعد')
+            if (!clash) { book(); return }
+            askConfirm('الفريق محجوز مع ' + clash.x.client + ' في نفس الوقت.', { title: 'تداخل في المواعيد', ok: 'احجز برضه', danger: false }).then((yes) => { if (!yes) return; try { book(); setForm(null) } catch (err) { showError(err.message) } })
+            return false
           }}
         >
           <Field label="اسم الفريق" name="crew" defaultValue="فريق التركيب ١" required />

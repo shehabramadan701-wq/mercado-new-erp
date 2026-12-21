@@ -6,6 +6,7 @@ import { Card, Field, FormModal, Img, Modal, NumberField, Select, Table } from '
 import { addName, available, costPrice, itemQty, moveStock, optionLabel, reserved, salePrice, saveItem } from '../logic/gifts'
 import { matches, money, shrinkImage } from '../logic/util'
 import { addToQuote } from './Quotes'
+import { confirmDelete } from '../components/ErrorAlert'
 
 const num = (n) => Number(n || 0).toLocaleString('ar-EG-u-nu-latn')
 const price = (v) => (v == null ? null : money(v) + ' ج.م')
@@ -78,7 +79,7 @@ function ItemForm({ item, onClose }) {
             <NumberField label="تكلفة هذا الاختيار" step=".01" placeholder="سعر الصنف" value={r.cost ?? ''} onChange={(e) => put(i, 'cost', e.target.value)} />
             <NumberField label="بيع هذا الاختيار" step=".01" placeholder="سعر الصنف" value={r.sale ?? ''} onChange={(e) => put(i, 'sale', e.target.value)} />
             <Photo label={'صورة ' + word + ' (اختياري)'} value={r.image} onChange={(v) => put(i, 'image', v)} />
-            {rows.length > 1 && <button type="button" className="remove" disabled={!!(r.id && r.qty > 0)} title={r.id && r.qty > 0 ? 'لا يمكن حذف اختيار عليه كمية' : ''} onClick={() => setRows(rows.filter((_, j) => j !== i))}>× حذف</button>}
+            {rows.length > 1 && <button type="button" className="remove" disabled={!!(r.id && r.qty > 0)} title={r.id && r.qty > 0 ? 'لا يمكن حذف اختيار عليه كمية' : ''} onClick={async () => (await confirmDelete('الاختيار ده')) && setRows(rows.filter((_, j) => j !== i))}>× حذف</button>}
           </div>
         ))}
         <button type="button" onClick={() => setRows([...rows, { color: '', qty: 0 }])}>+ إضافة {word}</button>

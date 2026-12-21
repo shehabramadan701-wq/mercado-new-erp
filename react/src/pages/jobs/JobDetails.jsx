@@ -11,6 +11,7 @@ import OpsFile from './OpsFile'
 import JobMaterials from '../warehouse/JobMaterials'
 import IncidentsPanel from '../accounts/Incidents'
 import JobCost from '../accounts/JobCost'
+import { askConfirm } from '../../components/ErrorAlert'
 
 function FollowUp({ j }) {
   const { a, save } = useApp()
@@ -21,10 +22,10 @@ function FollowUp({ j }) {
   const delivered = j.stage === DONE
   const act = (change, ok = 'تم الحفظ') => save((d) => change(d.jobs.find((x) => x.id === j.id)), ok)
 
-  function saveStage() {
+  async function saveStage() {
     let confirmed = false
     if (needsClientConfirm(j, stage)) {
-      if (!window.confirm('هل وصلت موافقة العميل على التصميم؟ سيتم تسجيل تأكيدك.')) return
+      if (!(await askConfirm('سيتم تسجيل تأكيدك إن العميل وافق على التصميم.', { title: 'وصلت موافقة العميل؟', ok: 'أيوه وصلت', danger: false }))) return
       confirmed = true
     }
     act((x) => moveStage(x, stage, a.user, confirmed))

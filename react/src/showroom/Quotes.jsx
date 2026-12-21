@@ -7,7 +7,7 @@ import {
 } from '../logic/gifts'
 import { money } from '../logic/util'
 import { downloadWorkbook, sheet } from '../logic/xlsx'
-import { showError } from '../components/ErrorAlert'
+import { askConfirm, confirmDelete, showError } from '../components/ErrorAlert'
 
 const num = (n) => Number(n || 0).toLocaleString('ar-EG-u-nu-latn')
 
@@ -93,7 +93,7 @@ function Editor({ id, seed, services, onClose }) {
   }
 
   return (
-    <Modal title={saved ? (executed ? 'أمر تنفيذ ' : 'عرض سعر ') + saved.number : 'عرض سعر جديد'} onClose={() => { if (!dirty || !saved || window.confirm('إغلاق دون حفظ التعديلات؟')) onClose() }}>
+    <Modal title={saved ? (executed ? 'أمر تنفيذ ' : 'عرض سعر ') + saved.number : 'عرض سعر جديد'} onClose={async () => { if (!dirty || !saved || await askConfirm('التعديلات اللي عملتها مش هتتحفظ.', { title: 'تقفل من غير حفظ؟', ok: 'اقفل' })) onClose() }}>
       {saved && (
         <div className="quote-status">
           <span className="badge">{STAGES[saved.stage]}</span>
@@ -129,7 +129,7 @@ function Editor({ id, seed, services, onClose }) {
                     <td><input type="number" aria-label="العدد" min="1" step="1" disabled={locked} value={l.qty} onChange={(e) => putLine(i, { qty: Number(e.target.value) })} /></td>
                     <td><input type="number" aria-label="سعر الوحدة" min="0" step=".01" disabled={locked} value={l.price} onChange={(e) => putLine(i, { price: Number(e.target.value) })} /></td>
                     <td><b>{money((l.qty || 0) * (l.price || 0))}</b></td>
-                    <td>{!locked && <button className="remove" aria-label="حذف البند" title="حذف البند" onClick={() => removeLine(i)}>×</button>}</td>
+                    <td>{!locked && <button className="remove" aria-label="حذف البند" title="حذف البند" onClick={async () => (await confirmDelete('البند ده')) && removeLine(i)}>×</button>}</td>
                   </tr>
                 )
               })}
@@ -212,16 +212,34 @@ function Editor({ id, seed, services, onClose }) {
   )
 }
 
+// لون مرحلة التنفيذ في الجدول
+const STAGE_TONE = { new: '', preparing: 'warn', printing: 'warn', ready: 'ok', delivered: 'ok', cancelled: 'bad' }
+
 export default function Quotes({ services = [] }) {
   const { data, notify } = useApp()
   const [seed, setSeed] = useState(fromStock)
   const [open, setOpen] = useState(seed ? 'new' : null)
   useEffect(() => { fromStock = null }, [])
+  const executed = data.quotes.filter((q) => q.status === 'executed')
   return (
     <Card title="عروض الأسعار" actions={<button className="primary" onClick={() => (data.items.length ? setOpen('new') : notify('أضف أصنافًا للمخزن أولًا', 'bad'))}>+ عرض سعر جديد</button>}>
       <p className="muted">حفظ العرض لا يخصم؛ التنفيذ فقط يخصم الكميات مرة واحدة.</p>
-      <Table head={['الرقم', 'العميل', 'المرحلة', 'الصلاحية', 'الحجز', 'الإجمالي', '']}
-        rows={data.quotes.map((q) => [q.number, q.client.name, STAGES[q.stage], (q.expires || 'غير محددة') + (quoteExpired(q) ? ' · منتهي' : ''), q.reserved ? 'محجوز' : '', money(quoteTotal(q)) + ' ج.م',
+      <div className="tiles">
+        <div className="tile"><span>كل العروض</span><strong>{num(data.quotes.length)}</strong></div>
+        <div className="tile warn"><span>كمياتها محجوزة</span><strong>{num(data.quotes.filter((q) => q.reserved).length)}</strong></div>
+        <div className="tile ok"><span>تم تنفيذها</span><strong>{num(executed.length)}</strong></div>
+        <div className="tile brand"><span>مبيعات منفذة</span><strong>{money(executed.reduce((n, q) => n + quoteTotal(q), 0))} <small>ج.م</small></strong></div>
+      </div>
+      <Table className="pretty" head={['رقم العرض', 'العميل', 'المرحلة', 'الحالة', 'صالح حتى', 'الإجمالي', '']}
+        rows={data.quotes.map((q) => [
+          <span key="n" className="code-chip">{q.number}</span>,
+          <span key="c"><b>{q.client.name}</b>{q.client.phone && <small className="muted sub" dir="ltr">{q.client.phone}</small>}</span>,
+          <span key="s" className={'badge ' + STAGE_TONE[q.stage]}>{STAGES[q.stage]}</span>,
+          q.status === 'executed' ? <span key="x" className="badge ok">✓ تم التنفيذ</span>
+            : quoteExpired(q) ? <span key="x" className="badge bad">منتهي</span>
+              : q.reserved ? <span key="x" className="badge warn">محجوز</span> : <span key="x" className="muted">عرض سعر</span>,
+          q.expires || <span key="e" className="muted">مفتوح</span>,
+          <b key="t" className="money">{money(quoteTotal(q))} <small>ج.م</small></b>,
           <button key="o" className="sm" onClick={() => setOpen(q.id)}>فتح</button>])} />
       {open && <Editor key={open} id={open === 'new' ? null : open} seed={seed} services={services} onClose={(newId) => { setSeed(null); setOpen(typeof newId === 'string' ? newId : null) }} />}
     </Card>

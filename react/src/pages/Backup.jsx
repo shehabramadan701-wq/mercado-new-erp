@@ -4,6 +4,7 @@ import { Card } from '../components/ui'
 import { showroomStore } from '../data/stores'
 import { emptyMain, emptyShowroom, sampleMain, sampleShowroom } from '../data/seed'
 import { day, download } from '../logic/util'
+import { askConfirm } from '../components/ErrorAlert'
 
 async function readJson(file) {
   const data = JSON.parse(await file.text())
@@ -21,7 +22,7 @@ export default function Backup() {
     try {
       const next = await readJson(file)
       check(next)
-      if (!window.confirm('استيراد النسخة هيستبدل البيانات الحالية بالكامل. متأكد؟')) return
+      if (!(await askConfirm('استيراد النسخة هيستبدل البيانات الحالية بالكامل.', { title: 'استيراد النسخة؟', ok: 'استبدل البيانات' }))) return
       target.replace(next)
       notify('تم استيراد النسخة')
     } catch (err) {
@@ -29,8 +30,8 @@ export default function Backup() {
     }
   }
 
-  function reset(target, empty, label) {
-    if (!window.confirm('هيتم مسح كل بيانات ' + label + ' والبدء من جديد. صدّرت نسخة احتياطية الأول؟')) return
+  async function reset(target, empty, label) {
+    if (!(await askConfirm('هيتم مسح كل بيانات ' + label + ' والبدء من جديد. صدّرت نسخة احتياطية الأول؟', { title: 'مسح كل البيانات؟', ok: 'امسح' }))) return
     if (window.prompt('اكتب كلمة: مسح') !== 'مسح') return
     target.replace(empty())
     notify('تم مسح البيانات')

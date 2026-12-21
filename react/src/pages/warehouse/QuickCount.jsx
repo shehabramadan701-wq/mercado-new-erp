@@ -4,6 +4,7 @@ import { useApp } from '../../data/AppContext'
 import { Card } from '../../components/ui'
 import { balances, finishOf, getMat, quickCount, sizeOf, unitName } from '../../logic/inventory'
 import { matches, money, round } from '../../logic/util'
+import { askConfirm } from '../../components/ErrorAlert'
 
 export default function QuickCount() {
   const { data, a, save } = useApp()
@@ -19,9 +20,9 @@ export default function QuickCount() {
 
   const set = (id, patch) => setCounts({ ...counts, [id]: { ...counts[id], ...patch } })
 
-  function submit() {
+  async function submit() {
     if (!edits.length) return
-    if (!window.confirm('تسجيل فروق الجرد في ' + edits.length + ' من أرصدة المخزن؟')) return
+    if (!(await askConfirm('هيتم تعديل ' + edits.length + ' من أرصدة المخزن حسب الجرد.', { title: 'تسجيل فروق الجرد؟', ok: 'سجّل', danger: false }))) return
     if (save((d) => quickCount(d, a, edits), 'تم حفظ فروق الجرد')) setCounts({})
   }
 

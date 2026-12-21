@@ -9,6 +9,7 @@ import { check, day, money, unique } from '../../logic/util'
 import { downloadWorkbook, sheet } from '../../logic/xlsx'
 import { showroomStore } from '../../data/stores'
 import { quoteCost, quoteTotal } from '../../logic/gifts'
+import { confirmDelete } from '../../components/ErrorAlert'
 
 const blankCharge = () => ({ name: '', qty: 1, cost: 0, sale: 0 })
 
@@ -64,7 +65,7 @@ export function PricingForm({ jobId, onClose }) {
           <NumberField label="العدد" min={0.001} required value={Number.isFinite(x.qty) ? x.qty : ''} onChange={(e) => setCharge(k, 'qty', num(e))} />
           <NumberField label="تكلفة الوحدة" required value={Number.isFinite(x.cost) ? x.cost : ''} onChange={(e) => setCharge(k, 'cost', num(e))} />
           <NumberField label="بيع الوحدة" required value={Number.isFinite(x.sale) ? x.sale : ''} onChange={(e) => setCharge(k, 'sale', num(e))} />
-          <button type="button" className="sm danger" style={{ alignSelf: 'end' }} onClick={() => setCharges(charges.filter((_, n) => n !== k))}>إزالة</button>
+          <button type="button" className="sm danger" style={{ alignSelf: 'end' }} onClick={async () => (await confirmDelete('البند ده')) && setCharges(charges.filter((_, n) => n !== k))}>إزالة</button>
         </div>
       ))}
       <details className="full">

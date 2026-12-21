@@ -6,7 +6,7 @@ import { getMat } from '../../logic/inventory'
 import { FEE_SUGGESTIONS, fullUnits, issueQuote, printOptions, quoteLine } from '../../logic/requests'
 import { day, money, shrinkImage, unique } from '../../logic/util'
 import { staffLabel } from '../../logic/access'
-import { showError } from '../../components/ErrorAlert'
+import { confirmDelete, showError } from '../../components/ErrorAlert'
 
 export default function QuoteForm({ requestId, onClose, onEditItems }) {
   const { data, a, commit, notify } = useApp()
@@ -145,7 +145,7 @@ export default function QuoteForm({ requestId, onClose, onEditItems }) {
               </label>
               <NumberField label="تكلفة" value={f.cost} onChange={(e) => setFee(k, { cost: e.target.value })} />
               <NumberField label="بيع" value={f.sale} onChange={(e) => setFee(k, { sale: e.target.value })} />
-              <button type="button" className="sm" style={{ alignSelf: 'end' }} onClick={() => setFees(fees.filter((_, n) => n !== k))}>إزالة</button>
+              <button type="button" className="sm" style={{ alignSelf: 'end' }} onClick={async () => (await confirmDelete('البند ده')) && setFees(fees.filter((_, n) => n !== k))}>إزالة</button>
             </div>
           ))}
           <div className="actions">

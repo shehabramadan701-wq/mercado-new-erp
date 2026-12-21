@@ -7,6 +7,7 @@ import {
   receive, rememberChoices, saveMaterial, saveNeed, transfer, unitName, useFullRolls,
 } from '../../logic/inventory'
 import { dateTime, shrinkImage, unique } from '../../logic/util'
+import { confirmDelete } from '../../components/ErrorAlert'
 
 const jobOptions = (a) => a.invJobs().map((j) => ({ value: j.id, label: j.code + ' · ' + j.title }))
 
@@ -187,7 +188,7 @@ function CutForm({ l, jobs, jobId, onClose }) {
         <div className="row full" key={k}>
           <NumberField label="العرض سم" value={p.w} onChange={(e) => setPiece(k, { w: +e.target.value })} />
           <NumberField label="الطول سم" value={p.h} onChange={(e) => setPiece(k, { h: +e.target.value })} />
-          <button type="button" className="sm" style={{ alignSelf: 'end' }} onClick={() => setPieces(pieces.filter((_, n) => n !== k))}>إزالة</button>
+          <button type="button" className="sm" style={{ alignSelf: 'end' }} onClick={async () => (await confirmDelete('القطعة دي')) && setPieces(pieces.filter((_, n) => n !== k))}>إزالة</button>
         </div>
       ))}
       <div className="full"><button type="button" onClick={() => setPieces([...pieces, { w: 30, h: 40 }])}>+ قطعة متبقية</button></div>
