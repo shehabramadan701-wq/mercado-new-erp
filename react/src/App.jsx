@@ -1,5 +1,5 @@
 // خريطة الصفحات
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppProvider, useApp } from './data/AppContext'
 import { getUser, mainStore, setUser } from './data/stores'
@@ -37,6 +37,18 @@ function Home() {
   return <Navigate to={a.home()} replace />
 }
 
+
+// الرسالة بتتعرض كـ popover عشان تظهر فوق أي شاشة مفتوحة (الـ dialog كان بيغطيها)
+function Toast({ toast }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el?.showPopover) return
+    if (el.matches(':popover-open')) el.hidePopover()
+    el.showPopover()
+  }, [toast])
+  return <div ref={ref} popover="manual" className={'toast ' + toast.tone} role={toast.tone === 'bad' ? 'alert' : 'status'}>{toast.text}</div>
+}
 export default function App() {
   const [toast, setToast] = useState(null)
   const notify = useCallback((text, tone = '') => setToast({ text, tone, at: Date.now() }), [])
@@ -85,7 +97,7 @@ export default function App() {
           <Route path="*" element={<Home />} />
         </Route>
       </Routes>
-      {toast && <div className={'toast ' + toast.tone} role="status">{toast.text}</div>}
+      {toast && <Toast toast={toast} />}
     </AppProvider>
   )
 }

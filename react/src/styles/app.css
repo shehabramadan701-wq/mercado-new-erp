@@ -250,6 +250,7 @@ dialog.modal::backdrop { background: rgba(15, 24, 34, .45); backdrop-filter: blu
   max-width: 90vw;
 }
 .toast.bad { background: var(--bad); color: #fff; }
+.toast[popover] { inset: 20px auto auto 50%; margin: 0; border: 0; font: inherit; font-weight: 500; }
 
 /* ---------- الدخول ---------- */
 .login { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--nav); }
@@ -367,9 +368,9 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
 .quote-help { margin-inline-start: auto; font-size: .85rem; }
 @media (max-width: 760px) { .quote-lines table { table-layout: auto; min-width: 640px; } }
 .quote-section .form { grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); }
-.quote-add .add-item { min-height: 38px; border: 0; background: var(--info-soft); color: var(--info); font-weight: 500; }
-.quote-add .add-service { min-height: 38px; border: 0; background: var(--ok-soft); color: var(--ok); font-weight: 500; }
-.quote-add button:hover { filter: brightness(.96); }
+.quote-add .add-item { min-height: 40px; border: 0; background: var(--info); color: #fff; font-weight: 700; box-shadow: var(--shadow); }
+.quote-add .add-service { min-height: 40px; border: 0; background: var(--ok); color: #fff; font-weight: 700; box-shadow: var(--shadow); }
+.quote-add button:hover { filter: brightness(1.1); }
 /* تنبيه الكمية: العنوان على الإطار، أحمر لو مش كفاية وأصفر لو هيفضل قليل */
 fieldset.alert { border: 1.5px solid; border-radius: 10px; padding: 4px 16px 10px; margin-top: 16px; }
 fieldset.alert legend { float: none; width: auto; padding: 0 8px; font-size: .9rem; }
@@ -380,10 +381,11 @@ fieldset.alert.warn { border-color: var(--warn); background: var(--warn-soft); }
 fieldset.alert.warn legend { color: var(--warn); }
 /* مربع الإجمالي: صالح حتى + التكلفة والربح + الإجمالي كبير */
 .quote-summary { display: flex; flex-wrap: wrap; align-items: stretch; gap: 14px 24px; padding: 16px 18px; margin-bottom: 16px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
-.quote-summary > .field { width: 190px; }
+.quote-summary > .field { width: 190px; margin-inline-start: auto; }
 .quote-summary .figure { display: flex; flex-direction: column; justify-content: center; gap: 4px; }
 .quote-summary .figure span { color: var(--muted); font-size: .88rem; }
 .quote-summary .figure b { font-size: 1.1rem; }
-.quote-total { margin-inline-start: auto; display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 200px; padding: 10px 22px; border-radius: 10px; background: var(--brand-soft); }
+.quote-total { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 200px; padding: 10px 22px; border-radius: 10px; background: var(--brand-soft); }
 .quote-total span { color: var(--brand); font-weight: 500; font-size: .9rem; }
 .quote-total b { color: var(--brand); font-size: 1.7rem; line-height: 1.2; }
+.quote-foot .error { margin-inline-start: 0; padding: 8px 14px; border-radius: 8px; background: var(--bad-soft); font-size: .92rem; font-weight: 700; }

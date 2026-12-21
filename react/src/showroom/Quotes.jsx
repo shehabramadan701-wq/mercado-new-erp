@@ -42,12 +42,13 @@ function Editor({ id, seed, services, onClose }) {
     : { client: { name: '', contact: '', phone: '', address: '' }, lines: seed ? [lineFor(data, seed)] : data.items.length ? [lineFor(data, data.items[0].variants[0].id)] : [], expires: '' })
   const [dirty, setDirty] = useState(!saved)
   const [confirm, setConfirm] = useState(false)
+  const [error, setError] = useState('')
   const [returning, setReturning] = useState(false)
   const [stage, setStageValue] = useState(saved?.stage || 'new')
   const [print, paper] = usePrint()
   const executed = saved?.status === 'executed'
   const locked = executed
-  const change = (next) => { setDraft(next); setDirty(true); setConfirm(false) }
+  const change = (next) => { setDraft(next); setDirty(true); setConfirm(false); setError('') }
   const putLine = (i, patch) => change({ ...draft, lines: draft.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)) })
   const stock = (() => { try { return locked ? [] : quoteStock(data, draft.lines, saved?.id) } catch { return [] } })()
   const total = draft.lines.reduce((n, l) => n + (l.qty || 0) * (l.price || 0), 0)
@@ -64,7 +65,7 @@ function Editor({ id, seed, services, onClose }) {
       const newId = commit((d) => saveQuote(d, a, saved?.id, draft), 'تم حفظ عرض السعر دون صرف أي كميات.')
       setDirty(false)
       if (!saved) onClose(newId)
-    } catch (err) { notify(err.message, 'bad') }
+    } catch (err) { setError(err.message) }
   }
   const excel = () => downloadWorkbook([sheet(saved.number, ['الصنف', 'الكود', 'اللون / المقاس', 'العدد', 'سعر البيع', 'الإجمالي'], [...saved.lines.map((l) => [l.name, l.code, l.color, l.qty, l.price, l.qty * l.price]), ['الإجمالي', '', '', '', '', quoteTotal(saved)]])], saved.number + '.xlsx')
 
@@ -159,10 +160,10 @@ function Editor({ id, seed, services, onClose }) {
       </section>
 
       <div className="quote-summary">
-        <Field label="صالح حتى (اختياري)" type="date" disabled={locked} value={draft.expires} onChange={(e) => change({ ...draft, expires: e.target.value })} />
+        <div className="quote-total"><span>الإجمالي</span><b>{money(total)} ج.م</b></div>
         {a.accounting() && <div className="figure"><span>التكلفة</span><b>{money(cost)} ج.م</b></div>}
         {a.accounting() && <div className="figure"><span>الربح التقديري</span><b>{money(total - cost)} ج.م</b></div>}
-        <div className="quote-total"><span>الإجمالي</span><b>{money(total)} ج.م</b></div>
+        <Field label="صالح حتى (اختياري)" type="date" disabled={locked} value={draft.expires} onChange={(e) => change({ ...draft, expires: e.target.value })} />
       </div>
 
       {confirm && (
@@ -194,7 +195,7 @@ function Editor({ id, seed, services, onClose }) {
         {saved?.reserved && !dirty && <button onClick={() => act((d) => unreserveQuote(d, saved.id), 'تم فك الحجز.')}>فك الحجز</button>}
         {saved && !dirty && <button onClick={() => print((executed ? 'أمر تنفيذ ' : 'عرض سعر ') + saved.number, <QuotePaper q={saved} />)}>طباعة / PDF</button>}
         {saved && !dirty && <button onClick={excel}>Excel</button>}
-        <span className="muted quote-help">{help}</span>
+        {error ? <span className="error quote-help" role="alert">{error}</span> : <span className="muted quote-help">{help}</span>}
       </div>
 
       {returning && (
