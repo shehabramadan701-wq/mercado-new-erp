@@ -3,30 +3,45 @@ import { useState } from 'react'
 import { useApp } from '../../data/AppContext'
 import { Card, Field, FormModal, Select, Table } from '../../components/ui'
 import { SHORT_TYPES } from '../../logic/inventory'
-import { attachMaker, directory, makersOf, saveVendor } from '../../logic/catalog'
-import { check, norm } from '../../logic/util'
+import { attachMaker, brandOf, directory, familiesOf, groupKey, makersOf, saveVendor } from '../../logic/catalog'
+import { check, money, norm, unique } from '../../logic/util'
 
-export function Directory() {
+export function Directory({ onOpen }) {
   const { data, commit } = useApp()
   const [dialog, setDialog] = useState(null)
-  const dir = directory(data)
+  const families = familiesOf(data)
+  const mats = data.materials.filter((m) => m.inv)
   const types = Object.entries(SHORT_TYPES).map(([value, label]) => ({ value, label }))
   return (
     <Card title="الفئات والشركات المصنّعة" actions={
       <div className="row">
         <button className="primary" onClick={() => setDialog('family')}>+ فئة</button>
-        <button onClick={() => setDialog('maker')} disabled={!dir.families.length}>+ شركة مصنّعة</button>
+        <button className="add-service" onClick={() => setDialog('maker')} disabled={!families.length}>+ شركة مصنّعة</button>
       </div>
     }>
       <Table
-        head={['الفئة', 'الوحدة', 'الشركات المصنّعة']}
-        rows={dir.families.map((f) => [f.name, SHORT_TYPES[f.type] || '—', makersOf(data, f.name).join('، ') || '—'])}
+        head={['الفئة', 'الوحدة', 'الخامات', 'الشركات المصنّعة', '']}
+        rows={families.map((f) => {
+          const inFamily = mats.filter((m) => m.family === f.name)
+          return [
+            <b className="item-name">{f.name}</b>,
+            SHORT_TYPES[f.type] || '—',
+            unique(inFamily.map((m) => m.name)).join('، ') || '—',
+            <div className="chips">{makersOf(data, f.name).map((maker) => {
+              const m = inFamily.find((x) => norm(brandOf(x)) === norm(maker))
+              return m
+                ? <button key={maker} className="sm" title="افتح خامات الشركة" onClick={() => onOpen({ group: groupKey(m), brand: brandOf(m) })}>{maker}</button>
+                : <span key={maker} className="badge">{maker}</span>
+            })}</div>,
+            inFamily.length > 0 && <button className="sm" onClick={() => onOpen({ query: f.name })}>عرض الخامات</button>,
+          ]
+        })}
         empty="لا توجد فئات بعد."
       />
       {dialog === 'family' && (
         <FormModal title="فئة جديدة" onClose={() => setDialog(null)}
           onSubmit={(f) => commit((d) => {
-            check(f.name && !directory(d).families.some((x) => norm(x.name) === norm(f.name)), 'الفئة موجودة بالفعل')
+            check(f.name && !familiesOf(d).some((x) => norm(x.name) === norm(f.name)), 'الفئة موجودة بالفعل')
             directory(d).families.push({ name: f.name, type: f.type })
           }, 'تم حفظ الفئة')}>
           <Field label="اسم الفئة" name="name" required />
@@ -41,22 +56,33 @@ export function Directory() {
             attachMaker(d, f.name, f.family)
           }, 'تم حفظ الشركة')}>
           <Field label="اسم الشركة" name="name" required />
-          <Select label="الفئة" name="family" options={dir.families.map((x) => x.name)} />
+          <Select label="الفئة" name="family" options={families.map((x) => x.name)} />
         </FormModal>
       )}
     </Card>
   )
 }
 
-export function Vendors() {
+export function Vendors({ onOpen }) {
   const { data, commit } = useApp()
   const [editing, setEditing] = useState(null) // vendor | 'new'
   const vendor = editing === 'new' ? null : editing
   return (
     <Card title="الموردون" actions={<button className="primary" onClick={() => setEditing('new')}>+ مورد</button>}>
       <Table
-        head={['المورد', 'التواصل', 'ملاحظات', '']}
-        rows={(data.vendorBook || []).map((v) => [v.name, v.phone || '—', v.notes || '—', <button className="sm" onClick={() => setEditing(v)}>تعديل</button>])}
+        head={['المورد', 'التواصل', 'بيورّد', 'الشركات', 'ملاحظات', '']}
+        rows={(data.vendorBook || []).map((v) => {
+          const supplied = data.materials.filter((m) => m.inv && (data.offers || []).some((o) => o.vendor === v.id && o.material === m.id))
+          return [
+            <b className="item-name">{v.name}</b>, v.phone || '—',
+            supplied.length ? <>{unique(supplied.map((m) => m.name)).join('، ')} <small className="muted">· {money(supplied.length)} مواصفة</small></> : '—',
+            unique(supplied.map(brandOf)).join('، ') || '—', v.notes || '—',
+            <div className="row">
+              {supplied.length > 0 && <button className="sm" onClick={() => onOpen({ query: v.name })}>عرض الخامات</button>}
+              <button className="sm" onClick={() => setEditing(v)}>تعديل</button>
+            </div>,
+          ]
+        })}
         empty="لا يوجد موردون بعد."
       />
       {editing && (

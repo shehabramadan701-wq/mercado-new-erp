@@ -17,13 +17,15 @@ const TABS = [
 
 export default function Moderator() {
   const [tab, setTab] = useState('materials')
+  const [start, setStart] = useState(null) // الخامة اللي تفتح لما ندوس على شركة أو فئة أو مورد
+  const openMaterials = (target) => { setStart(target); setTab('materials') }
   return (
     <>
-      <Tabs tabs={TABS} value={tab} onChange={setTab} />
-      {tab === 'materials' && <Catalog key="prices" mode="prices" />}
+      <Tabs tabs={TABS} value={tab} onChange={(t) => { setStart(null); setTab(t) }} />
+      {tab === 'materials' && <Catalog key="prices" mode="prices" start={start} />}
       {tab === 'products' && <Products />}
-      {tab === 'directory' && <Directory />}
-      {tab === 'vendors' && <Vendors />}
+      {tab === 'directory' && <Directory onOpen={openMaterials} />}
+      {tab === 'vendors' && <Vendors onOpen={openMaterials} />}
       {tab === 'opening' && <Catalog key="opening" mode="opening" />}
       {tab === 'transfer' && <Transfer />}
     </>

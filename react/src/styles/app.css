@@ -358,9 +358,9 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
 .quote-help { margin-inline-start: auto; font-size: .85rem; }
 @media (max-width: 760px) { .quote-lines table { table-layout: auto; min-width: 640px; } }
 .quote-section .form { grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); }
-.quote-add .add-item { min-height: 40px; border: 0; background: var(--info); color: #fff; font-weight: 700; box-shadow: var(--shadow); }
-.quote-add .add-service { min-height: 40px; border: 0; background: var(--ok); color: #fff; font-weight: 700; box-shadow: var(--shadow); }
-.quote-add button:hover { filter: brightness(1.1); }
+.add-item, .quote-add .add-item { min-height: 40px; border: 0; background: var(--info); color: #fff; font-weight: 700; box-shadow: var(--shadow); }
+.add-service, .quote-add .add-service { min-height: 40px; border: 0; background: var(--ok); color: #fff; font-weight: 700; box-shadow: var(--shadow); }
+.add-item:hover, .add-service:hover { filter: brightness(1.1); }
 /* تنبيه الكمية: العنوان على الإطار، أحمر لو مش كفاية وأصفر لو هيفضل قليل */
 fieldset.alert { border: 1.5px solid; border-radius: 10px; padding: 4px 16px 10px; margin-top: 16px; }
 fieldset.alert legend { float: none; width: auto; padding: 0 8px; font-size: .9rem; }
@@ -473,3 +473,49 @@ dialog.swal.info .primary { background: var(--brand); border-color: var(--brand)
 .gift-count b { color: var(--ink); }
 @media (max-width: 760px) { .gift h3 { font-size: .95rem; } .gift-color { font-size: .82rem; padding: 2px 10px; } }
 @media (max-width: 760px) { .top h1 { font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; } .top .who { display: none; } }
+
+/* ---------- الخامات: الشجرة على اليمين والمواصفة على الشمال ---------- */
+.mat-tree { display: grid; gap: 8px; max-height: 74vh; overflow-y: auto; padding: 10px; border-radius: var(--radius); background: var(--bg); }
+.mat { border-radius: 10px; overflow: hidden; background: var(--info-soft); }
+.mat button { width: 100%; border: 0; border-radius: 0; box-shadow: none; text-align: right; white-space: normal; }
+.mat-name { min-height: 54px; justify-content: flex-start; gap: 8px; background: transparent; color: var(--ink); }
+.mat-name span { display: grid; gap: 2px; flex: 1; }
+.mat-name small { color: var(--muted); font-weight: 400; }
+.mat-name .count { white-space: nowrap; }
+.mat.on .mat-name { background: var(--info); color: #fff; }
+.mat.on .mat-name small { color: #e3ecfb; }
+.mat-brand { min-height: 42px; justify-content: space-between; padding-right: 36px; background: transparent; color: var(--ink); }
+.mat-brand + .mat-brand { border-top: 1px solid var(--line); }
+.mat-brand small { color: var(--muted); font-weight: 400; }
+.mat-brand[aria-pressed='true'] { background: var(--brand-soft); color: var(--brand); font-weight: 700; box-shadow: inset -4px 0 0 var(--brand); }
+
+.spec { display: grid; gap: 16px; min-width: 0; }
+.spec .actions { margin: 0; }
+.spec-head { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: flex-start; }
+.spec-head h3 { margin: 0 0 4px; font-size: 1.25rem; }
+.spec-brand { display: inline-block; margin-inline-start: 6px; padding: 2px 12px; border-radius: 99px; background: var(--brand-soft); color: var(--brand); font-size: .9rem; }
+.spec-options { border: 1px solid var(--line); border-radius: var(--radius); }
+.spec-row { display: flex; align-items: center; gap: 12px; padding: 8px 14px; min-height: 50px; }
+.spec-row + .spec-row { border-top: 1px solid var(--line); }
+.spec-row > span { flex: 0 0 76px; color: var(--muted); font-size: .92rem; }
+.spec-row .chips { margin: 0; }
+.spec-row .chips button { min-height: 36px; padding: 4px 16px; border-radius: 99px; }
+.spec-row .chips b { font-weight: 600; }
+.spec-facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.spec-facts > div { display: grid; gap: 4px; align-content: start; padding: 12px 14px; border-radius: 10px; background: var(--bg); }
+.spec-facts span, .spec-facts small { color: var(--muted); font-size: .88rem; font-weight: 400; }
+.spec-facts strong { font-size: 1.35rem; line-height: 1.4; }
+.spec-facts .ok { background: var(--ok-soft); } .spec-facts .ok strong { color: var(--ok); }
+.spec-facts .bad { background: var(--bad-soft); } .spec-facts .bad strong { color: var(--bad); }
+.spec-facts .brand { background: var(--brand-soft); } .spec-facts .brand strong { color: var(--brand); }
+.spec-vendors { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tablewrap td .chips { margin: 0; }
+
+.company-row { display: grid; grid-template-columns: repeat(4, 1fr) auto; gap: 10px; align-items: end; padding: 10px 0; }
+.company-row .remove { min-height: 44px; border: 0; background: var(--bad-soft); color: var(--bad); }
+.company-row + .company-row { border-top: 1px dashed var(--line); }
+@media (max-width: 800px) {
+  .mat-tree { max-height: 46vh; }
+  .spec-facts { grid-template-columns: 1fr 1fr; }
+  .company-row { grid-template-columns: 1fr 1fr; }
+}

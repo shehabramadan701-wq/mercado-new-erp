@@ -4,7 +4,55 @@ import { SHORT_TYPES, getMat, lotHold, lotQty, matName, receive, rememberChoices
 
 export const splitList = (value) => unique(String(value ?? '').split(/[,،;؛\n]/).map((x) => x.trim()))
 export const directory = (d) => (d.materialDirectory ??= { families: [], makers: [] })
-export const makersOf = (d, family) => directory(d).makers.filter((m) => m.families?.includes(family)).map((m) => m.name)
+
+// الخامة = فئة + اسم + وحدة، وتحتها شركات، وتحت كل شركة مواصفاتها
+export const groupKey = (m) => [m.family, m.name, m.inv.type].join('|')
+export const brandOf = (m) => m.inv.brand || 'غير محدد'
+
+// الفئات والشركات = المتسجل في الدليل + اللي جاي من الخامات نفسها، فأي خامة جديدة تظهر لوحدها
+export function familiesOf(d) {
+  const list = [...directory(d).families]
+  for (const m of d.materials) if (m.inv && m.family && !list.some((f) => norm(f.name) === norm(m.family))) list.push({ name: m.family, type: m.inv.type })
+  return list
+}
+export function makersOf(d, family) {
+  const all = [
+    ...directory(d).makers.filter((m) => !family || m.families?.includes(family)).map((m) => m.name),
+    ...d.materials.filter((m) => m.inv?.brand && (!family || m.family === family)).map((m) => m.inv.brand),
+  ]
+  return all.filter((x, i) => all.findIndex((y) => norm(y) === norm(x)) === i)
+}
+
+// ربط مورد بمواصفات وسعر شرائه (نفس أسعار الموردين اللي في الحسابات). المورد الجديد بيتضاف لوحده
+export function linkVendor(d, name, materialIds, price) {
+  check(name, 'اكتب اسم المورد')
+  check(Number.isFinite(price) && price >= 0, 'راجع سعر الشراء')
+  const find = () => (d.vendorBook || []).find((v) => norm(v.name) === norm(name))
+  if (!find()) saveVendor(d, null, { name, phone: '', notes: '' })
+  const vendor = find().id
+  d.offers ??= []
+  for (const material of materialIds) {
+    const old = d.offers.find((o) => o.material === material && o.vendor === vendor)
+    if (old) old.price = price
+    else d.offers.push({ id: newId(), material, vendor, price, note: '' })
+  }
+}
+
+// خامة جديدة من أكتر من شركة: نفس المقاسات والتشطيبات، ولكل شركة مورد وتكلفة وسعر
+export function addMaterial(d, f, companies) {
+  const names = companies.map((c) => norm(c.brand))
+  check(companies.length && names.every(Boolean), 'اكتب اسم الشركة المصنّعة')
+  check(new Set(names).size === names.length, 'الشركة مكررة؛ كل شركة تتكتب مرة واحدة')
+  let first = null
+  let skipped = 0
+  for (const c of companies) {
+    const r = addVariants(d, { ...f, brand: c.brand.trim(), cost: c.cost, sale: c.sale })
+    if (c.vendor?.trim()) linkVendor(d, c.vendor.trim(), r.added.map((m) => m.id), Number(c.cost) || 0)
+    first ??= r.added[0]
+    skipped += r.skipped
+  }
+  return { first, skipped }
+}
 
 // يربط شركة مصنّعة بفئة (ويضيف الفئة لو جديدة)
 export function attachMaker(d, maker, family, type = '') {
@@ -31,7 +79,7 @@ export function addVariants(d, f) {
   check(widths.length * finishes.length * thick.length <= 100, 'أضف ١٠٠ مواصفة على الأكثر في المرة الواحدة')
   const length = roll || sheet ? Number(f.length) : 1
   check(length > 0, 'راجع الطول')
-  let last = null
+  const added = []
   let skipped = 0
   for (const finish of finishes)
     for (const w of widths)
@@ -44,12 +92,12 @@ export function addVariants(d, f) {
         }
         if (d.materials.some((x) => x.inv && identity(x) === identity(m))) { skipped++; continue }
         d.materials.push(m)
-        last = m
+        added.push(m)
       }
-  check(last, 'كل المواصفات دي موجودة بالفعل')
+  check(added.length, 'كل المواصفات دي موجودة بالفعل عند ' + f.brand)
   attachMaker(d, f.brand, f.family, type)
   rememberChoices(d)
-  return { last, skipped }
+  return { added, skipped }
 }
 
 // رصيد افتتاحي من شاشة الجرد الافتتاحي

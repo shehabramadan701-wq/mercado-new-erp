@@ -90,7 +90,7 @@ export function ReceiveForm({ materialId, onClose }) {
         </>
       )}
       <NumberField key={'c' + id} label="تكلفة شراء الدفعة الواحدة بالكامل" name="total" defaultValue={m?.cost ?? 0} />
-      <Field label="المورد / مرجع فاتورة الشراء" name="vendor" />
+      <Suggest label="المورد / مرجع فاتورة الشراء" name="vendor" values={(data.vendorBook || []).map((v) => v.name)} />
       <Field label="المكان" name="location" defaultValue="المخزن" required />
       <Field label="ملاحظات" name="note" />
       <p className="hint full">وحدة الرصيد: {unitName(m)}؛ سعر الدفعة بالكامل يُقسم على رصيدها لتحديد تكلفة الاستهلاك. لا نعتبر الوارد مصروفًا على أوردر.</p>

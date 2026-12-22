@@ -4,7 +4,8 @@ import { MANAGER, SHOWROOM_DEPT } from '../logic/access'
 
 export const MAIN_KEY = 'mercado-workshop-preview-nov-v1' // نفس مفتاح النسخة القديمة عشان النسخ الاحتياطية تشتغل
 export const SHOWROOM_KEY = 'mercado-showroom-v1'
-const DEMO = 5 // رقم نسخة البيانات التجريبية: زوّده لما تغيّر الأمثلة
+const DEMO = 5 // نسخة البيانات التجريبية للمعرض: زوّدها لما تغيّر أمثلته
+const MAIN_DEMO = 6 // نفس الفكرة للنظام الرئيسي
 
 const emptyInventory = () => ({ version: 2, lots: [], moves: [], needs: [] })
 
@@ -47,7 +48,7 @@ export function emptyShowroom() {
 // يكمّل أي خانات ناقصة في نسخة قديمة
 export function upgradeMain(d) {
   // البيانات التجريبية القديمة (أوامرها ليها أرقام ثابتة زي job-101) بتتحدث لوحدها لآخر نسخة
-  if ((d.demo || 0) < DEMO && d.jobs?.some((j) => j.id === 'job-101')) return sampleMain()
+  if ((d.demo || 0) < MAIN_DEMO && d.jobs?.some((j) => j.id === 'job-101')) return sampleMain()
   const base = emptyMain()
   for (const k of Object.keys(base)) d[k] ??= base[k]
   d.inventory.lots ??= []
@@ -73,7 +74,7 @@ export function upgradeShowroom(d) {
 
 export function sampleMain() {
   const d = emptyMain()
-  d.demo = DEMO
+  d.demo = MAIN_DEMO
   // الشهور بتمشي مع النهارده: M1 قبل شهرين، M2 الشهر اللي فات، M3 الشهر الحالي
   const ym = (k) => { const t = new Date(); t.setDate(1); t.setMonth(t.getMonth() - k); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') }
   const [M1, M2, M3] = [ym(2), ym(1), ym(0)]
@@ -93,29 +94,56 @@ export function sampleMain() {
     { name: 'شركة النخبة للصناعات', phone: '01001234567', months: [M1, M2, M3], people: [{ id: 'rim', name: 'ريم', position: 'المشتريات' }] },
     { name: 'شركة المسار للمقاولات', phone: '', months: [M2, M3], people: [{ id: 'layan', name: 'ليان', position: 'إدارة الموقع' }] },
   ]
-  const mat = (id, name, family, type, brand, finish, width, length, thickness, cost, sale) => ({
+  const mat = (id, name, family, type, brand, finish, width, length, thickness, cost, sale, color = 'أبيض') => ({
     id, name, family, w: type === 'roll' ? width * 100 : width, h: type === 'roll' ? length * 100 : length, cost, sale,
-    inv: { type, brand, finish, width, length, thickness, color: 'أبيض', purchase: { qty: type === 'roll' ? length : 1 } },
+    inv: { type, brand, finish, width, length, thickness, color, purchase: { qty: type === 'roll' ? length : 1 } },
   })
   d.materials = [
     mat('us', 'فينيل أبيض', 'الفينيل', 'roll', 'US', 'مط', 1.07, 50, 0, 4100, 5700),
     mat('hcr', 'فينيل أبيض', 'الفينيل', 'roll', 'HCR', 'لامع', 1.07, 50, 0, 3700, 5100),
-    mat('lam', 'لامينيشن شفاف', 'اللامينيشن', 'roll', 'Hero', 'مط', 1.07, 50, 0, 2600, 3700),
-    mat('ac', 'لوح أكريليك', 'الأكريليك', 'sheet', 'مصنع ألواح النور', 'شفاف', 120, 200, 5, 1500, 2100),
-    mat('bolt', 'مسامير تثبيت', 'مستلزمات التركيب', 'count', 'المتحد', 'فضي', 1, 1, 0, 2.5, 4),
+    mat('lam', 'لامينيشن شفاف', 'اللامينيشن', 'roll', 'Hero', 'مط', 1.07, 50, 0, 2600, 3700, 'شفاف'),
+    mat('ac', 'لوح أكريليك', 'الأكريليك', 'sheet', 'مصنع ألواح النور', 'لامع', 120, 200, 5, 1500, 2100, 'شفاف'),
+    mat('bolt', 'مسامير تثبيت', 'مستلزمات التركيب', 'count', 'المتحد', 'فضي', 1, 1, 0, 2.5, 4, ''),
+    // نفس الخامة من شركات مختلفة، وكل شركة بتشطيباتها ومقاساتها وأسعارها
+    mat('us-g', 'فينيل أبيض', 'الفينيل', 'roll', 'US', 'لامع', 1.07, 50, 0, 4200, 5900),
+    mat('us-m127', 'فينيل أبيض', 'الفينيل', 'roll', 'US', 'مط', 1.27, 50, 0, 4900, 6800),
+    mat('us-g127', 'فينيل أبيض', 'الفينيل', 'roll', 'US', 'لامع', 1.27, 50, 0, 5050, 7000),
+    mat('hcr-m', 'فينيل أبيض', 'الفينيل', 'roll', 'HCR', 'مط', 1.07, 50, 0, 3600, 4950),
+    mat('hcr-g127', 'فينيل أبيض', 'الفينيل', 'roll', 'HCR', 'لامع', 1.27, 50, 0, 4400, 6050),
+    mat('nile-m', 'فينيل أبيض', 'الفينيل', 'roll', 'النيل', 'مط', 1.07, 50, 0, 2900, 4100),
+    mat('nile-g', 'فينيل أبيض', 'الفينيل', 'roll', 'النيل', 'لامع', 1.07, 50, 0, 2950, 4200),
+    mat('col-us-r', 'فينيل ملون', 'الفينيل', 'roll', 'US', 'لامع', 1.22, 50, 0, 5200, 7300, 'أحمر'),
+    mat('col-us-b', 'فينيل ملون', 'الفينيل', 'roll', 'US', 'لامع', 1.22, 50, 0, 5200, 7300, 'أزرق'),
+    mat('col-us-k', 'فينيل ملون', 'الفينيل', 'roll', 'US', 'مط', 1.22, 50, 0, 5350, 7500, 'أسود'),
+    mat('col-hcr-r', 'فينيل ملون', 'الفينيل', 'roll', 'HCR', 'لامع', 1.22, 50, 0, 4600, 6400, 'أحمر'),
+    mat('col-hcr-k', 'فينيل ملون', 'الفينيل', 'roll', 'HCR', 'مط', 1.22, 50, 0, 4700, 6550, 'أسود'),
+    mat('lam-g', 'لامينيشن شفاف', 'اللامينيشن', 'roll', 'Hero', 'لامع', 1.07, 50, 0, 2550, 3600, 'شفاف'),
+    mat('lam-us-m', 'لامينيشن شفاف', 'اللامينيشن', 'roll', 'US', 'مط', 1.07, 50, 0, 3100, 4400, 'شفاف'),
+    mat('lam-us-g', 'لامينيشن شفاف', 'اللامينيشن', 'roll', 'US', 'لامع', 1.27, 50, 0, 3450, 4900, 'شفاف'),
+    mat('ac-3', 'لوح أكريليك', 'الأكريليك', 'sheet', 'مصنع ألواح النور', 'لامع', 120, 200, 3, 980, 1450, 'شفاف'),
+    mat('ac-k5', 'لوح أكريليك', 'الأكريليك', 'sheet', 'مصنع ألواح النور', 'لامع', 120, 200, 5, 1620, 2300, 'أسود'),
+    mat('ac-d3', 'لوح أكريليك', 'الأكريليك', 'sheet', 'الدلتا للأكريليك', 'لامع', 122, 244, 3, 1150, 1700, 'شفاف'),
+    mat('ac-d5', 'لوح أكريليك', 'الأكريليك', 'sheet', 'الدلتا للأكريليك', 'لامع', 122, 244, 5, 1780, 2550, 'شفاف'),
+    mat('ac-dr3', 'لوح أكريليك', 'الأكريليك', 'sheet', 'الدلتا للأكريليك', 'لامع', 122, 244, 3, 1240, 1820, 'أحمر'),
+    mat('ban-m', 'بنر مضيء', 'البنر', 'roll', 'ستار فليكس', 'مط', 3.2, 50, 0, 6400, 9200),
+    mat('ban-g', 'بنر مضيء', 'البنر', 'roll', 'ستار فليكس', 'لامع', 3.2, 50, 0, 6550, 9400),
+    mat('ban-n', 'بنر مضيء', 'البنر', 'roll', 'النيل', 'لامع', 3.2, 50, 0, 5300, 7700),
+    mat('bolt-g', 'مسامير تثبيت', 'مستلزمات التركيب', 'count', 'المتحد', 'ذهبي', 1, 1, 0, 3, 5, ''),
+    mat('bolt-n', 'مسامير تثبيت', 'مستلزمات التركيب', 'count', 'النسر', 'فضي', 1, 1, 0, 2, 3.5, ''),
   ]
   d.materialDirectory = {
     families: [
       { name: 'الفينيل', type: 'roll', departments: ['المطبعة'] },
       { name: 'اللامينيشن', type: 'roll', departments: ['المطبعة'] },
+      { name: 'البنر', type: 'roll', departments: ['المطبعة'] },
       { name: 'الأكريليك', type: 'sheet', departments: ['المطبعة', 'التركيبات'] },
       { name: 'مستلزمات التركيب', type: 'count', departments: ['التركيبات'] },
     ],
     makers: [],
   }
   d.services = [
-    { id: 'print', name: 'طباعة استيكرات', category: 'طباعة', cost: 25, sale: 40, mats: ['us', 'hcr', 'lam'], specs: [{ name: 'التشطيب', values: ['مط', 'لامع'] }] },
-    { id: 'laser', name: 'تصنيع أكريليك', category: 'أكريليك', cost: 150, sale: 300, mats: ['ac', 'bolt'], specs: [{ name: 'السُمك', values: ['3 مم', '5 مم'] }] },
+    { id: 'print', name: 'طباعة استيكرات', category: 'طباعة', cost: 25, sale: 40, mats: d.materials.filter((m) => m.inv.type === 'roll').map((m) => m.id), specs: [{ name: 'التشطيب', values: ['مط', 'لامع'] }] },
+    { id: 'laser', name: 'تصنيع أكريليك', category: 'أكريليك', cost: 150, sale: 300, mats: d.materials.filter((m) => m.inv.type !== 'roll').map((m) => m.id), specs: [{ name: 'السُمك', values: ['3 مم', '5 مم'] }] },
     { id: 'logo', name: 'طباعة لوجو على الهدايا', category: 'هدايا', cost: 8, sale: 20, mats: [], specs: [] },
     { id: 'engrave', name: 'حفر ليزر بالاسم', category: 'هدايا', cost: 15, sale: 40, mats: [], specs: [] },
   ]
@@ -168,6 +196,18 @@ export function sampleMain() {
   receipt('LAM-002', 'lam', 50, nov + '06', 52)
   for (let k = 1; k <= 4; k++) receipt('AC-00' + k, 'ac', 1, nov + '01', 1500, k === 1 ? 1 : 0, 'job-103', nov + '05')
   receipt('FX-001', 'bolt', 120, oct + '16', 2.5, 28, 'job-104', nov + '15')
+  // رصيد مختلف لكل مواصفة: [الخامة، بادئة الكود، عدد الوحدات]. اللي مش هنا رصيده صفر
+  const stock = [
+    ['us-g', 'USG', 3], ['us-m127', 'USM127', 2], ['us-g127', 'USG127', 1], ['hcr-m', 'HCRM', 4], ['nile-m', 'NLM', 6], ['nile-g', 'NLG', 2],
+    ['col-us-r', 'CUSR', 2], ['col-us-b', 'CUSB', 1], ['col-hcr-r', 'CHR', 3], ['col-hcr-k', 'CHK', 1],
+    ['lam-g', 'LAMG', 3], ['lam-us-m', 'LUSM', 2], ['ac-3', 'AC3', 8], ['ac-k5', 'ACK5', 2], ['ac-d3', 'ACD3', 6], ['ac-d5', 'ACD5', 4],
+    ['ban-m', 'BNM', 2], ['ban-g', 'BNG', 1], ['ban-n', 'BNN', 3], ['bolt-g', 'FXG', 1], ['bolt-n', 'FXN', 1],
+  ]
+  for (const [material, code, count] of stock) {
+    const m = d.materials.find((x) => x.id === material)
+    const qty = { roll: m.inv.length, sheet: 1, count: 80 }[m.inv.type]
+    for (let k = 1; k <= count; k++) receipt(code + '-00' + k, material, qty, nov + '20', m.inv.type === 'roll' ? m.cost / m.inv.length : m.cost)
+  }
   d.inventory.needs = [
     { id: 'need-1', job: 'job-105', material: 'us', qty: 35, mode: 'base', note: 'فينيل مط' },
     { id: 'need-2', job: 'job-105', material: 'lam', qty: 95, mode: 'base', note: 'لامينيشن مط' },
@@ -236,13 +276,14 @@ export function sampleMain() {
   d.vendorBook = [
     { id: 'v1', name: 'الشركة المصرية للفينيل', phone: '01223344556', notes: 'توريد خلال يومين' },
     { id: 'v2', name: 'مصنع ألواح النور', phone: '01099887766', notes: 'أكريليك وبولي كربونات' },
+    { id: 'v3', name: 'الدلتا للتوريدات', phone: '01144556677', notes: 'أكريليك ومستلزمات تركيب' },
+    { id: 'v4', name: 'النيل لخامات الإعلان', phone: '01066778899', notes: 'فينيل وبنر، دفع آجل 15 يوم' },
   ]
-  d.offers = [
-    { id: 'o1', material: 'us', vendor: 'v1', price: 4050, note: 'سعر الرول 50 متر' },
-    { id: 'o2', material: 'ac', vendor: 'v2', price: 1480, note: 'اللوح 120×200' },
-  ]
+  // كل شركة مصنّعة بيوردها مين، وفرق سعره عن التكلفة المسجلة
+  const suppliers = { US: [['v1', -50], ['v4', 60]], HCR: [['v1', 0], ['v4', -40]], Hero: [['v1', -30]], 'النيل': [['v4', 0]], 'ستار فليكس': [['v4', -100]], 'مصنع ألواح النور': [['v2', -20], ['v3', 40]], 'الدلتا للأكريليك': [['v3', 0]], 'المتحد': [['v3', 0]], 'النسر': [['v3', 0]] }
+  d.offers = d.materials.flatMap((m) => suppliers[m.inv.brand].map(([vendor, diff]) => ({ id: 'o-' + m.id + '-' + vendor, material: m.id, vendor, price: m.cost + diff, note: '' })))
   d.costList = [{ name: 'نقل وتوصيل', cost: 300, sale: 450 }, { name: 'تركيب بالموقع', cost: 600, sale: 1000 }]
-  d.materialDirectory.makers = [{ name: 'US', families: ['الفينيل'] }, { name: 'HCR', families: ['الفينيل'] }, { name: 'مصنع ألواح النور', families: ['الأكريليك'] }]
+  d.materialDirectory.makers = [...new Set(d.materials.map((m) => m.inv.brand))].map((name) => ({ name, families: [...new Set(d.materials.filter((m) => m.inv.brand === name).map((m) => m.family))] }))
   // الحسابات: أصول ومصاريف الشهر الحالي وسلف وحالات إعادة تنفيذ
   const books = d.companyBooks
   books.assetCategories.push({ id: 'car', name: 'سيارات' })
