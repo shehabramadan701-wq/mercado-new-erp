@@ -1,5 +1,6 @@
 // الصلاحيات: مين يشوف إيه ومين يعدّل إيه
 // نفس قواعد النظام القديم بالظبط، متجمعة في مكان واحد.
+import { DONE, STAGE_DEPTS } from './jobs'
 
 export const MANAGER = 'محمود' // حساب المدير الأساسي
 
@@ -10,7 +11,7 @@ export const GRANT_GROUPS = [
     createOrder: 'إنشاء أوردر',
     editOrder: 'تعديل بيانات وأصناف الأوردرات',
     scope: 'عرض شغل القسم كله مش شغله بس',
-    progress: 'تحديث التنفيذ ونسبة الإنجاز',
+    progress: 'تحديث تنفيذ الأصناف وكتابة الملاحظات',
     handoff: 'تحويل صنف لموظف تاني',
     trackLabor: 'تسجيل ساعات التنفيذ',
   } },
@@ -100,6 +101,8 @@ export function makeAccess(data, userName) {
   const visibleJobs = () => data.jobs.filter((j) => isManager || j.owner === userName || j.items?.some(ownLine))
   const isVisible = (j) => isManager || j.owner === userName || !!j.items?.some(ownLine)
   const myLines = (j) => (j.items || []).filter(ownLine)
+  // تسليم الشغل للقسم اللي بعده: المسؤول عن الأمر أو أي حد في قسم المرحلة، من غير موافقة حد
+  const canHandOver = (j) => isManager || (j.stage !== DONE && (j.owner === userName || !!STAGE_DEPTS[j.stage]?.some(inDept)))
   const editableOrder = (j) => isManager || (can('editOrder') && isVisible(j) && (j.items || []).every(ownLine))
   const intakeAccess = (r) =>
     (can('createOrder') && r.owner === userName) || frontDesk() || accounting() || r.survey?.owner === userName
@@ -161,7 +164,7 @@ export function makeAccess(data, userName) {
 
   return {
     user: userName, me, isManager, inDept, can, accounting, accountingReceiver, accountingQuoter, frontDesk,
-    ownLine, visibleJobs, isVisible, myLines, editableOrder, intakeAccess, canReceive,
+    ownLine, visibleJobs, isVisible, myLines, canHandOver, editableOrder, intakeAccess, canReceive,
     invManage, invUse, stockAdmin, canCount, stockAccess, stockMaterials, canSeeWarehouse, invJobs, jobAccessible,
     canPayroll, canAssets, canReviewCollections, canPrivateExpenses, canPerformance, operationalPanel,
     permittedReports, canManagementExport, canShowroom, canStockDetail, invEdit, canBoard, canDesign, home,

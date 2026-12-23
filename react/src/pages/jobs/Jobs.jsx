@@ -2,8 +2,8 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useApp } from '../../data/AppContext'
-import { Card, Pill, Table, Tabs } from '../../components/ui'
-import { DONE, overdue, stageTone } from '../../logic/jobs'
+import { Card, Pill, Progress, Table, Tabs } from '../../components/ui'
+import { DONE, overdue, progressOf, stageTone } from '../../logic/jobs'
 import { matches } from '../../logic/util'
 import JobDetails from './JobDetails'
 import JobForm from './JobForm'
@@ -13,12 +13,13 @@ const SECTIONS = [['all', 'الكل'], ['open', 'قيد التنفيذ'], ['late
 export function JobsTable({ jobs, onOpen }) {
   return (
     <Table
-      head={['الأمر', 'العميل', 'الشغل المطلوب', 'المرحلة', 'التسليم', '']}
+      head={['الأمر', 'العميل', 'الشغل المطلوب', 'المرحلة', 'الإنجاز', 'التسليم', '']}
       rows={jobs.map((j) => [
         <span className="ltr">{j.code}</span>,
         j.client,
         j.title,
-        <Pill tone={stageTone(j.stage)}>{j.approval === 'pending' ? 'بانتظار اعتماد المدير' : j.stage}</Pill>,
+        <Pill tone={stageTone(j.stage)}>{j.stage}</Pill>,
+        <Progress value={progressOf(j)} />,
         <span className={overdue(j) ? 'late' : ''}>{j.due}{overdue(j) ? ' · متأخر' : ''}</span>,
         <button className="sm" onClick={() => onOpen(j.id)}>فتح</button>,
       ])}

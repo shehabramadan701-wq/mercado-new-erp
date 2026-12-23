@@ -4,14 +4,20 @@ import { check, day, newId, nextCode, nowISO } from './util'
 export const STAGES = ['جديد', 'تصميم', 'موافقة العميل', 'إنتاج', 'تركيب', 'تم التسليم']
 export const DONE = 'تم التسليم'
 export const PRIORITIES = ['عادية', 'عالية', 'عاجلة']
-export const APPROVAL = { none: 'لم يُطلب', pending: 'بانتظار المدير', approved: 'معتمد', rejected: 'مطلوب تعديل' }
+// القسم المسؤول عن كل مرحلة: أي حد فيه يقدر يسلّم شغلها
+export const STAGE_DEPTS = {
+  'جديد': ['السكرتارية', 'المبيعات', 'الحسابات'], 'تصميم': ['التصميم'], 'موافقة العميل': ['التصميم', 'السكرتارية', 'المبيعات', 'الحسابات'],
+  'إنتاج': ['المطبعة'], 'تركيب': ['التركيبات'],
+}
+// الإنجاز بيتحسب لوحده من المراحل اللي اتسلّمت
+export const progressOf = (j) => Math.round((100 * STAGES.indexOf(j.stage)) / (STAGES.length - 1))
 export const LEDGER_TYPES = ['تحصيل', 'مصروف', 'مكافأة', 'جزاء']
 
 export const overdue = (j) => j.due < day() && j.stage !== DONE
 
-export function log(record, by, text) {
+export function log(record, by, text, more) {
   record.history ??= []
-  record.history.push({ at: nowISO(), by, text })
+  record.history.push({ at: nowISO(), by, text, ...more })
 }
 
 export function stageTone(stage) {
@@ -20,27 +26,6 @@ export function stageTone(stage) {
   if (stage === 'موافقة العميل') return 'warn'
   return ''
 }
-
-// نقل المرحلة — confirmed = المستخدم أكّد وصول موافقة العميل
-export function moveStage(j, to, by, confirmed = false) {
-  const from = j.stage
-  if (to === from) return false
-  if (to === DONE) check(j.items.every((i) => Number(i.delivered) === Number(i.qty)), 'راجع الكميات المسلّمة لكل بند')
-  const needsClient = from === 'موافقة العميل' && ['إنتاج', 'تركيب', DONE].includes(to)
-  if (needsClient) check(confirmed, 'لازم تأكيد موافقة العميل على التصميم')
-  j.stage = to
-  if (to === DONE) {
-    j.progress = 100
-    j.closedOn = day()
-  }
-  if (from === DONE) {
-    j.approval = 'none'
-    j.progress = 95
-  }
-  log(j, by, 'نقل من ' + from + ' إلى ' + to + (needsClient ? ' — بتأكيد موافقة العميل' : ''))
-  return true
-}
-export const needsClientConfirm = (j, to) => j.stage === 'موافقة العميل' && ['إنتاج', 'تركيب', DONE].includes(to)
 
 // الحسابات على مستوى الأوردر
 export const extras = (j) => j.charges || []
@@ -59,14 +44,16 @@ export function costs(data, j) {
     (j.operatingCosts || []).reduce((s, c) => s + Number(c.total || 0), 0)
 }
 
-// تحديث صنف واحد (المرحلة والمسلّم والعائق)
-export function updateLine(j, index, { stage, delivered, block }, by) {
+// تحديث صنف واحد (المسلّم والعائق)
+export function updateLine(j, index, { delivered, block }, by) {
   const i = j.items[index]
   check(Number.isFinite(delivered) && delivered >= 0 && delivered <= i.qty, 'راجع الكمية المسلّمة')
-  if (stage === DONE) check(delivered === Number(i.qty), 'راجع الكمية المسلّمة')
-  Object.assign(i, { delivered, stage, block })
-  log(j, by, 'تحديث ' + i.name + ' · ' + stage + ' · تم تسليم ' + delivered)
+  Object.assign(i, { delivered, block, stage: lineStage(j, i, delivered) })
+  log(j, by, 'تحديث ' + i.name + ' · تم تسليم ' + delivered + ' من ' + i.qty + (block ? ' · ' + block : ''))
 }
+
+// الصنف اللي اتسلّم كله خلص، وغير كده بيمشي مع مرحلة الأمر
+export const lineStage = (j, i, delivered) => (delivered === Number(i.qty) ? DONE : j.stage)
 
 // تحويل صنف لموظف تاني (لازم يأكّد الاستلام)
 export function offerLine(j, index, to, by) {
@@ -89,7 +76,7 @@ export function receiveLine(j, index, by) {
 export function cloneJob(data, j, by) {
   const n = structuredClone(j)
   Object.assign(n, {
-    id: newId(), code: nextCode(data.jobs, 'MC-'), stage: 'جديد', progress: 0, approval: 'none', history: [], due: day(3),
+    id: newId(), code: nextCode(data.jobs, 'MC-'), stage: 'جديد', history: [], due: day(3),
     ops: { work: [], visits: [], docs: [], designStatus: 'قيد التصميم' }, closedOn: undefined, releasedOn: undefined,
   })
   n.items = n.items.map((i) => ({ ...i, delivered: 0, stage: 'جديد', block: '', pending: undefined, lineId: newId(), due: n.due }))
@@ -122,7 +109,7 @@ export function createJob(d, by, f, stage) {
   const size = f.w + ' × ' + f.h + ' سم'
   const spec = [size, f.material, f.notes].filter(Boolean).join(' · ')
   const j = {
-    id: newId(), code: nextCode(d.jobs, 'MC-'), title: f.title, client: f.client, contactId: '', owner: f.owner, stage, approval: 'none', progress: 0,
+    id: newId(), code: nextCode(d.jobs, 'MC-'), title: f.title, client: f.client, contactId: '', owner: f.owner, stage,
     due: f.due, quantity: f.quantity, size, material: f.material, type: svc?.name || '', priority: f.priority, notes: f.notes, address: f.address,
     releasedOn: day(), history: [], charges: [], ops: { work: [], visits: [], docs: [], designStatus: 'قيد التصميم' },
     items: [{
@@ -138,8 +125,8 @@ export function createJob(d, by, f, stage) {
 export function editJob(d, id, by, f) {
   checkJob(d, f)
   const j = d.jobs.find((x) => x.id === id)
-  Object.assign(j, { title: f.title, client: f.client, owner: f.owner, due: f.due, size: f.w + ' × ' + f.h + ' سم', material: f.material, priority: f.priority, notes: f.notes, address: f.address, approval: 'none' })
-  log(j, by, 'تعديل بيانات أمر الشغل وإعادة ضبط الاعتماد')
+  Object.assign(j, { title: f.title, client: f.client, owner: f.owner, due: f.due, size: f.w + ' × ' + f.h + ' سم', material: f.material, priority: f.priority, notes: f.notes, address: f.address })
+  log(j, by, 'تعديل بيانات أمر الشغل')
 }
 
 function checkJob(d, f) {

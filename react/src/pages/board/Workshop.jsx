@@ -1,17 +1,19 @@
-// تاب «الورشة والتسليم» جوّه أمر الشغل في لوحة المتابعة
+// حركات الورشة جوّه أمر الشغل في لوحة المتابعة، كل قسم وحركاته
 import { useState } from 'react'
 import { AlertTriangle, CalendarClock, Camera, PackageCheck, RefreshCw, Repeat, Briefcase } from 'lucide-react'
 import { useApp } from '../../data/AppContext'
 import { Check, Field, FormModal, Img, NumberField, Select, Table, usePrint } from '../../components/ui'
 import { showError } from '../../components/ErrorAlert'
 import { staffLabel } from '../../logic/access'
-import { SHORTAGE, WORK_ACTIONS, addWork, finishWork, floorOf } from '../../logic/workshop'
+import { SHORTAGE, WORK_ACTIONS, addWork, finishWork, floorOf, openWork } from '../../logic/workshop'
 import { shrinkImage } from '../../logic/util'
 
 const LOOK = {
   block: [AlertTriangle, 'bad'], shift: [Repeat, 'info'], redo: [RefreshCw, 'warn'], pack: [Briefcase, 'info'],
   time: [CalendarClock, 'warn'], photo: [Camera, 'info'], deliver: [PackageCheck, 'ok'],
 }
+// الحركات اللي تخص كل قسم
+const PARTS = { design: ['block', 'photo'], print: ['block', 'shift', 'redo', 'time'], install: ['block', 'shift', 'pack', 'photo', 'deliver'] }
 const toneOf = (type) => LOOK[type === SHORTAGE ? 'block' : Object.keys(WORK_ACTIONS).find((k) => WORK_ACTIONS[k] === type)]?.[1]
 const NOTE_LABEL = { pack: 'المستلزم والكمية', photo: 'المقاس أو رقم اللوحة', deliver: 'اسم المستلم' }
 
@@ -29,7 +31,7 @@ function WorkForm({ j, kind, onClose }) {
         <Select label="البند" name="line" options={j.items.map((i) => ({ value: i.lineId, label: i.name + (kind === 'deliver' ? ' · متبقي ' + left(i) : '') }))} />
       )}
       {['redo', 'deliver'].includes(kind) && <NumberField label="عدد القطع" name="qty" step="1" min="1" required defaultValue={1} />}
-      {['block', 'shift'].includes(kind) && <Select label="الموظف المطلوب منه المتابعة" name="person" options={data.staff.map((p) => ({ value: p.name, label: staffLabel(p) }))} />}
+      {['block', 'shift'].includes(kind) && <Select label={kind === 'shift' ? 'مين هيكمّل الشغل' : 'الموظف المطلوب منه المتابعة'} name="person" options={data.staff.map((p) => ({ value: p.name, label: staffLabel(p) }))} />}
       {kind === 'time' && <Field label="جاهز من المطبعة قبل" name="ready" type="datetime-local" required defaultValue={floorOf(j).ready} />}
       {kind === 'photo' && <Field label="صورة المعاينة" type="file" accept="image/png,image/jpeg,image/webp" onChange={pick} />}
       <Field label={NOTE_LABEL[kind] || 'التفاصيل'} name="note" required={kind !== 'time'} />
@@ -49,16 +51,36 @@ function WorkForm({ j, kind, onClose }) {
   )
 }
 
-export default function Workshop({ j }) {
+// النواقص اللي موقفة الشغل: بتظهر فوق في كل الأقسام
+export function Shortages({ j }) {
+  const { a, save } = useApp()
+  const lines = a.accounting() ? j.items : a.myLines(j)
+  const missing = openWork([j]).map(({ e }) => ({ e, item: lines.find((i) => i.lineId === e.line) })).filter((x) => x.item)
+  if (!missing.length) return null
+  return (
+    <fieldset className="alert bad">
+      <legend>ناقص عشان الشغل يكمل</legend>
+      {missing.map(({ e, item }) => (
+        <div className="list-item" key={e.id}>
+          <span className="grow"><b>{item.name}</b> · {e.note}</span>
+          {(a.canHandOver(j) || e.person === a.user) && <button className="sm add-service" onClick={() => save((d) => finishWork(d.jobs.find((x) => x.id === j.id), a.user, e.id), 'تم الاستكمال')}>تم استكمال المطلوب</button>}
+        </div>
+      ))}
+    </fieldset>
+  )
+}
+
+export default function Workshop({ j, part }) {
   const { a, save } = useApp()
   const [form, setForm] = useState('')
   const [print, sheet] = usePrint()
   const floor = floorOf(j)
   const lines = a.accounting() ? j.items : a.myLines(j)
-  const events = floor.events.filter((e) => !e.line || lines.some((i) => i.lineId === e.line)).slice().reverse()
-  const missing = events.filter((e) => e.type === SHORTAGE && !e.done)
+  const kinds = PARTS[part]
+  const types = kinds.map((k) => (k === 'block' ? SHORTAGE : WORK_ACTIONS[k]))
+  const events = floor.events.filter((e) => types.includes(e.type)).filter((e) => !e.line || lines.some((i) => i.lineId === e.line)).slice().reverse()
   const last = events.find((e) => e.type === WORK_ACTIONS.deliver)
-  const canWork = a.isManager || a.can('progress') || a.can('handoff') || a.can('trackLabor')
+  const canWork = a.canHandOver(j) || a.can('progress') || a.can('handoff') || a.can('trackLabor')
   const nameOf = (e) => j.items.find((i) => i.lineId === e.line)?.name
   const act = (change, ok) => save((d) => change(d.jobs.find((x) => x.id === j.id)), ok)
   const packed = floor.bag.filter((b) => b.checked).length
@@ -67,29 +89,18 @@ export default function Workshop({ j }) {
     <>
       {canWork && (
         <div className="work-actions">
-          {Object.entries(WORK_ACTIONS).map(([k, label]) => {
+          {kinds.map((k) => {
             const [Icon, tone] = LOOK[k]
-            return <button key={k} className={tone} onClick={() => setForm(k)}><Icon size={22} />{label}</button>
+            return <button key={k} className={tone} onClick={() => setForm(k)}><Icon size={22} />{WORK_ACTIONS[k]}</button>
           })}
         </div>
       )}
 
-      {missing.length > 0 && (
-        <fieldset className="alert bad">
-          <legend>ناقص عشان الشغل يكمل</legend>
-          {missing.map((e) => (
-            <div className="list-item" key={e.id}>
-              <span className="grow"><b>{nameOf(e)}</b> · {e.note}</span>
-              {canWork && <button className="sm add-service" onClick={() => act((x) => finishWork(x, a.user, e.id), 'تم الاستكمال')}>تم استكمال المطلوب</button>}
-            </div>
-          ))}
-        </fieldset>
-      )}
+      {part !== 'design' && <div className="notice">جاهز من المطبعة قبل: <b><bdi>{floor.ready ? floor.ready.replace('T', ' · ') : 'لسه متحددش'}</bdi></b></div>}
 
-      <div className="grid2 work-grid">
+      {part === 'install' && <div className="grid2 work-grid">
         <section className="card">
-          <h3>الجاهزية والتسليم</h3>
-          <div className="list-item"><span className="grow">جاهز من المطبعة قبل</span><b><bdi>{floor.ready ? floor.ready.replace('T', ' · ') : 'لسه متحددش'}</bdi></b></div>
+          <h3>اللي اتسلّم للعميل</h3>
           {lines.map((i) => (
             <div className="spend" key={i.lineId}>
               <span>{i.name}</span><b>{i.delivered || 0} من {i.qty}</b>
@@ -112,9 +123,9 @@ export default function Workshop({ j }) {
           ))}
           {!floor.bag.length && <p className="muted">لسه مفيش مستلزمات. ضيفها من زرار «شنطة التركيب».</p>}
         </section>
-      </div>
+      </div>}
 
-      {floor.marks.length > 0 && (
+      {part !== 'print' && floor.marks.length > 0 && (
         <>
           <h3>صور الموقع والمقاسات</h3>
           <div className="mark-list">
@@ -125,15 +136,17 @@ export default function Workshop({ j }) {
         </>
       )}
 
-      <h3>سجل الورشة</h3>
+      <details className="card">
+      <summary>حركات القسم ({events.length})</summary>
       <Table
         head={['اليوم', 'النوع', 'البند', 'التفاصيل', 'سجّلها', 'الحالة']}
         empty="لسه مفيش حركات في الورشة."
         rows={events.map((e) => [
           e.when, <span className={'badge ' + toneOf(e.type)}>{e.type}</span>, nameOf(e) || 'الأمر كله', e.note, e.by,
-          ![SHORTAGE, WORK_ACTIONS.shift].includes(e.type) || e.done ? <span className="badge ok">تم</span> : <span className="badge warn">مستني</span>,
+          e.type !== SHORTAGE || e.done ? <span className="badge ok">تم</span> : <span className="badge warn">مستني</span>,
         ])}
       />
+      </details>
       {form && <WorkForm j={j} kind={form} onClose={() => setForm('')} />}
       {sheet}
     </>

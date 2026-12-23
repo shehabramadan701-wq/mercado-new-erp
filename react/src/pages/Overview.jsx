@@ -61,7 +61,6 @@ export default function Overview() {
               <p className="hint">{progress >= 100 ? 'فوق الهدف' : 'المتبقي'} · {money(Math.abs(target - r.revenue))} ج.م</p>
             </>
           )}
-          <div className="list-item"><span className="grow">طلبات بانتظار الاعتماد</span><Link className="btn sm" to="/approvals">{jobs.filter((j) => j.approval === 'pending').length}</Link></div>
           <div className="list-item"><span className="grow">طلبات لم تتحول لأوامر</span><Link className="btn sm" to="/requests">{data.requests.filter((x) => !x.jobId).length}</Link></div>
           <div className="list-item"><span className="grow">أوامر سُلّمت خلال الشهر</span><b>{r.jobs.length}</b></div>
         </Card>

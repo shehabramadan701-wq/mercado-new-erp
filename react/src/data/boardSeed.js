@@ -76,7 +76,6 @@ const JOBS = {
     [4, 'لوحات غرف الكشف', 'laser', 'ac', 12, 35, 15, 260, 115, FIELD, 'عادية', -4, 'أرقام بارزة للمكفوفين', 'تركيب بالموقع'],
   ],
 }
-const PROGRESS = [5, 25, 40, 65, 85, 100]
 
 export function sampleBoard() {
   const d = sampleMain() // الموظفين والخامات والمنتجات بس؛ الأوامر كلها أمثلة خاصة باللوحة
@@ -119,7 +118,6 @@ export function sampleBoard() {
 
     d.jobs.push({
       id, code, title, client: client.name, contactId: 'c' + ci, owner, stage, priority, due, quantity: qty,
-      approval: done ? 'approved' : ['none', 'pending', 'none', 'rejected', 'pending'][(s + r) % 5], progress: PROGRESS[s] - (done ? 0 : r * 5 > PROGRESS[s] - 5 ? 0 : r * 5),
       size: w + ' × ' + h + ' سم', material: m.name + ' · ' + m.inv.brand, type: main.kind, notes, address: client.address, siteInfo: client.person + ' · ' + client.phone + ' · من 9 ص إلى 5 م',
       releasedOn: day(opened), ...(done && { closedOn: day(dueIn - 1) }), items: [main, second], charges: [],
       history: [
@@ -155,7 +153,7 @@ export function sampleBoard() {
         events: [
           event('-e1', SHORTAGE, 'كريم', 'مراجعة رصيد ' + m.name + ' · إلى كريم', opened + 2, true),
           event('-e2', WORK_ACTIONS.redo, '', '1 قطعة · فرق درجة لون', opened + 3, false, { qty: 1 }),
-          event('-e3', WORK_ACTIONS.shift, FIELD, 'تسليم الشغل للوردية المسائية · إلى محمود', opened + 4, done || r !== 1),
+          event('-e3', WORK_ACTIONS.shift, FIELD, 'تسليم الشغل للوردية المسائية · إلى محمود', opened + 4, true),
           event('-e4', WORK_ACTIONS.time, '', due + ' 14:00', opened + 4, false),
           ...(r === 0 && !done ? [event('-e5', SHORTAGE, owner, ['ملف اللوجو بجودة عالية', 'مقاس نهائي للواجهة', 'توقيع العميل على العينة', 'حبر أحمر للطابعة', 'سلم 6 متر'][s] + ' · إلى ' + (worker.displayName || owner), -1, false)] : []),
           ...(delivered ? [event('-e6', WORK_ACTIONS.deliver, '', delivered + ' قطعة · ' + client.person, done ? dueIn - 1 : -1, false, { qty: delivered, receiver: client.person })] : []),

@@ -568,8 +568,37 @@ button.tile[aria-pressed='true'] { outline: 2px solid var(--brand); outline-offs
 .job-top, .job-meta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 10px; font-size: .88rem; }
 .job-meta > span { display: inline-flex; align-items: center; gap: 5px; }
 .job-progress { display: flex; align-items: center; gap: 10px; font-size: .85rem; color: var(--muted); }
-.job-progress .bar { flex: 1; }
-.job-progress .bar i { background: var(--stage); }
+.job-progress .bar { flex: 1; min-width: 50px; }
+.job-progress .bar i { background: var(--stage, var(--ok)); }
+tbody .job-progress { min-width: 120px; }
+.flow { padding: 16px; }
+.steps { list-style: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0 0 14px; padding: 0; }
+.steps li { position: relative; display: grid; justify-items: center; align-content: start; gap: 4px; text-align: center; color: var(--muted); }
+.steps li + li::before { content: ''; position: absolute; top: 16px; inset-inline: calc(-50% + 20px) calc(50% + 20px); height: 3px; border-radius: 99px; background: var(--line); }
+.steps i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--line); font-style: normal; font-weight: 700; }
+.steps b { font-weight: 500; font-size: .92rem; }
+.steps small { display: grid; line-height: 1.5; }
+.steps .done b, .steps .now b { color: var(--ink); }
+.steps .done i, .steps li.done + li::before { background: var(--ok); color: #fff; }
+.steps .now i { background: var(--brand); color: #fff; }
+.steps .now b { font-weight: 700; }
+.flow-foot { display: flex; align-items: center; gap: 16px; }
+.flow-foot .job-progress { flex: 1; font-size: 1rem; font-weight: 700; color: var(--ink); }
+.flow-foot .job-progress .bar { height: 10px; }
+.flow-foot .bar i { background: var(--ok); transition: width .4s; }
+.flow + .alert { margin-bottom: 18px; }
+.modal-body details.card > .actions button { max-width: 100%; white-space: normal; text-align: start; }
+.note-line { display: flex; gap: 10px; margin-bottom: 10px; }
+.note-line input { flex: 1; min-width: 0; }
+@media (max-width: 640px) {
+  .steps { grid-template-columns: 1fr; gap: 8px; }
+  .steps li { grid-template-columns: 34px 1fr auto; justify-items: start; align-items: center; gap: 10px; text-align: start; }
+  .steps li + li::before { display: none; }
+  .steps small { display: flex; gap: 8px; }
+  .flow-foot { flex-wrap: wrap; }
+  .flow-foot .job-progress { flex-basis: 100%; }
+  .flow-foot button { width: 100%; }
+}
 .work-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 16px; }
 .work-actions button { flex-direction: column; gap: 6px; min-height: 84px; padding: 10px; border: 0; font-weight: 500; font-size: .92rem; white-space: normal; background: var(--info-soft); color: var(--info); }
 .work-actions .bad { background: var(--bad-soft); color: var(--bad); }

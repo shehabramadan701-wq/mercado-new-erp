@@ -11,7 +11,6 @@ import Overview from './pages/Overview'
 import Today from './pages/Today'
 import Requests from './pages/requests/Requests'
 import Jobs from './pages/jobs/Jobs'
-import Approvals from './pages/Approvals'
 import Warehouse from './pages/warehouse/Warehouse'
 import QuickCount from './pages/warehouse/QuickCount'
 import Team from './pages/Team'
@@ -81,7 +80,6 @@ export default function App() {
           <Route path="today" element={<Today />} />
           <Route path="requests" element={<Requests />} />
           <Route path="jobs" element={<Jobs mode="jobs" />} />
-          <Route path="approvals" element={<Approvals />} />
           <Route path="board" element={<Guard allow={(a) => a.canBoard()}><Board /></Guard>} />
           <Route path="design" element={<Guard allow={(a) => a.canDesign()}><Jobs mode="design" /></Guard>} />
           <Route path="warehouse" element={<Guard allow={(a) => a.canSeeWarehouse()}><Warehouse /></Guard>} />

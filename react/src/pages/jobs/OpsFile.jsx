@@ -1,4 +1,4 @@
-// ملف التنفيذ: التصميم وموافقة العميل، مواعيد التركيب، ومستندات الحسابات
+// ملف التنفيذ حسب القسم — part: design (التصميم وموافقة العميل) | install (المواعيد) | accounts (المستندات)
 import { useState } from 'react'
 import { useApp } from '../../data/AppContext'
 import { Field, FormModal, NumberField, Select, Table, Thumb } from '../../components/ui'
@@ -8,11 +8,10 @@ import { askConfirm, showError } from '../../components/ErrorAlert'
 
 const DOC_TYPES = ['أمر شراء PO', 'عربون محصّل', 'تحصيل', 'إذن استلام']
 
-export default function OpsFile({ j }) {
+export default function OpsFile({ j, part }) {
   const { data, a, commit, save, notify } = useApp()
   const [form, setForm] = useState(null) // 'work' | 'visit' | 'doc'
   const ops = j.ops || { work: [], visits: [], docs: [], designStatus: 'قيد التصميم' }
-  const worker = a.isManager || j.owner === a.user || j.items.some(a.ownLine)
   const edit = (change, ok) => commit((d) => {
     const job = d.jobs.find((x) => x.id === j.id)
     job.ops ??= { work: [], visits: [], docs: [], designStatus: 'قيد التصميم' }
@@ -37,7 +36,7 @@ export default function OpsFile({ j }) {
 
   return (
     <>
-      {worker && (
+      {part === 'design' && (
         <section className="card">
           <div className="card-head"><h2>التصميم والتنفيذ</h2><span className="pill">{ops.designStatus}</span></div>
           <Table head={['الموظف', 'ساعات التصميم', 'تفاصيل العمل']} rows={ops.work.map((w) => [w.by, w.hours, w.note])} empty="لسه مفيش وقت تصميم مسجّل." />
@@ -45,32 +44,16 @@ export default function OpsFile({ j }) {
             <button onClick={() => setForm('work')}>تسجيل وقت أو تعديل</button>
             <label className="btn">رفع موافقة التصميم<input type="file" hidden accept="image/png,image/jpeg,image/webp" onChange={uploadProof} /></label>
           </div>
-          {ops.proof && (
-            <div className="row">
-              <Thumb src={ops.proof} />
-              <button
-                className="primary"
-                onClick={() => save((d) => {
-                  const job = d.jobs.find((x) => x.id === j.id)
-                  job.stage = 'إنتاج'
-                  job.ops.designStatus = 'استلمت المطبعة'
-                  job.items.forEach((i) => (i.stage = 'إنتاج'))
-                  log(job, a.user, 'تأكيد استلام المطبعة')
-                }, 'تم تأكيد استلام المطبعة')}
-              >
-                تأكيد استلام المطبعة
-              </button>
-            </div>
-          )}
+          <Thumb src={ops.proof} />
         </section>
       )}
 
-      <section className="card">
-        <div className="card-head"><h2>التركيب والصيانة</h2><button onClick={() => setForm('visit')}>حجز موعد</button></div>
+      {part === 'install' && <section className="card">
+        <div className="card-head"><h2>مواعيد التركيب والصيانة</h2><button onClick={() => setForm('visit')}>حجز موعد</button></div>
         <Table head={['الفريق', 'التاريخ', 'من', 'إلى', 'المهمة']} rows={ops.visits.map((v) => [v.crew, v.date, v.from, v.to, v.task])} empty="لا توجد مواعيد." />
-      </section>
+      </section>}
 
-      {a.accounting() && (
+      {part === 'accounts' && (
         <section className="card">
           <div className="card-head"><h2>مستندات الحسابات والتحصيل</h2><button onClick={() => setForm('doc')}>إضافة مستند</button></div>
           <Table head={['النوع', 'رقم المستند', 'التاريخ', 'القيمة', 'ميعاد التحصيل']} rows={ops.docs.map((x) => [x.type, x.ref, x.date, money(x.value), x.due || '—'])} empty="لا توجد مستندات." />

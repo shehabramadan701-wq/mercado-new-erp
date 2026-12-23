@@ -1,5 +1,5 @@
 // متابعة الورشة على أمر الشغل: النواقص، تسليم الوردية، إعادة التنفيذ، شنطة التركيب، الصور، ودفعات التسليم
-import { log } from './jobs'
+import { DONE, STAGES, lineStage, log } from './jobs'
 import { check, day, newId } from './util'
 
 export const WORK_ACTIONS = {
@@ -22,6 +22,7 @@ export function addWork(j, by, kind, f) {
   if (kind === 'deliver') {
     check((item.delivered || 0) + f.qty <= item.qty, 'الكمية أكبر من المتبقي (' + (item.qty - (item.delivered || 0)) + ')')
     item.delivered = (item.delivered || 0) + f.qty
+    item.stage = lineStage(j, item, item.delivered)
   }
   const type = kind === 'block' ? SHORTAGE : WORK_ACTIONS[kind]
   const note = [f.qty && f.qty + ' قطعة', kind === 'time' && f.ready.replace('T', ' '), f.note, f.person && 'إلى ' + f.person].filter(Boolean).join(' · ')
@@ -36,5 +37,43 @@ export function finishWork(j, by, id) {
   log(j, by, 'استكمال · ' + e.note)
 }
 
-// المتابعات اللي محتاجة حد يعملها: نواقص ما خلصتش، وورديات محدش استلمها
-export const openWork = (jobs) => jobs.flatMap((j) => floorOf(j).events.filter((e) => !e.done && [SHORTAGE, WORK_ACTIONS.shift].includes(e.type)).map((e) => ({ j, e })))
+// تسليم الشغل من قسم لقسم: بينقل المرحلة والمسؤول ويتسجل على طول من غير موافقة حد
+const at = (stage) => STAGES.indexOf(stage)
+export const goesBack = (j, to) => at(to) < at(j.stage)
+export const needsClientOk = (j, to) => j.stage === 'موافقة العميل' && !goesBack(j, to) && j.ops?.designStatus !== 'اعتمد العميل التصميم'
+const DESIGN_STATUS = { 'تصميم': 'قيد التصميم', 'موافقة العميل': 'بانتظار موافقة العميل', 'إنتاج': 'استلمت المطبعة' }
+
+export function handOver(j, by, { to, person, note, clientOk, receiver }) {
+  const from = j.stage
+  check(STAGES.includes(to) && to !== from, 'اختار الشغل رايح فين')
+  if (needsClientOk(j, to)) check(clientOk, 'لازم تأكيد موافقة العميل على التصميم')
+  if (goesBack(j, to)) check(note, 'اكتب سبب الرجوع')
+  if (to === DONE) {
+    check(receiver, 'اكتب اسم المستلم')
+    for (const i of j.items) {
+      const left = i.qty - (i.delivered || 0)
+      if (left > 0) addWork(j, by, 'deliver', { line: i.lineId, qty: left, note: receiver })
+    }
+    j.closedOn = day()
+  } else {
+    check(person, 'اختار مين هيستلم الشغل')
+    j.owner = person
+  }
+  for (const i of j.items) {
+    if (i.stage === DONE && from !== DONE) continue // اتسلّم للعميل خلاص
+    i.stage = to
+    if (to !== DONE) i.owner = person
+    delete i.pending
+  }
+  j.stage = to
+  j.ops ??= { work: [], visits: [], docs: [] }
+  if (DESIGN_STATUS[to]) j.ops.designStatus = DESIGN_STATUS[to]
+  const target = to === DONE ? 'سلّم الشغل للعميل · استلمه ' + receiver : goesBack({ stage: from }, to) ? 'رجّع الشغل من ' + from + ' إلى ' + to + ' · ' + person : 'سلّم شغل ' + from + ' إلى ' + to + ' · ' + person
+  log(j, by, [target, clientOk && 'العميل وافق على التصميم', note].filter(Boolean).join(' · '), { from, to })
+}
+
+// آخر مرة قسم سلّم شغل المرحلة دي (مين وإمتى)
+export const handedBy = (j, stage) => j.history.findLast((h) => (h.from === stage && at(h.to) > at(stage)) || h.text.startsWith('نقل من ' + stage + ' إلى '))
+
+// المتابعات اللي محتاجة حد يعملها: النواقص اللي ما خلصتش
+export const openWork = (jobs) => jobs.flatMap((j) => floorOf(j).events.filter((e) => !e.done && e.type === SHORTAGE).map((e) => ({ j, e })))

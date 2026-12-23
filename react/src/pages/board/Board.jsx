@@ -4,8 +4,8 @@ import { useCallback, useState } from 'react'
 import { CalendarDays, Columns3, Rows3, UserRound } from 'lucide-react'
 import { AppProvider, useApp } from '../../data/AppContext'
 import { boardStore } from '../../data/stores'
-import { Card, Pill, Table } from '../../components/ui'
-import { DONE, PRIORITIES, STAGES, overdue } from '../../logic/jobs'
+import { Card, Pill, Progress, Table } from '../../components/ui'
+import { DONE, PRIORITIES, STAGES, overdue, progressOf } from '../../logic/jobs'
 import { makeAccess } from '../../logic/access'
 import { SHORTAGE, finishWork, floorOf, openWork } from '../../logic/workshop'
 import { matches } from '../../logic/util'
@@ -27,13 +27,8 @@ function JobCard({ j, ownerName, onOpen }) {
       <b>{j.title}</b>
       <span className="muted">{j.client} · {j.quantity} قطعة</span>
       <span className="job-meta"><span><UserRound size={15} /> {ownerName}</span><span><CalendarDays size={15} /> <Due j={j} /></span></span>
-      {(j.approval === 'pending' || missing > 0) && (
-        <span className="job-meta">
-          {j.approval === 'pending' && <span className="badge warn">بانتظار اعتماد المدير</span>}
-          {missing > 0 && <span className="badge bad">{missing} ناقص</span>}
-        </span>
-      )}
-      <span className="job-progress"><span className="bar"><i style={{ width: j.progress + '%' }} /></span>{j.progress}%</span>
+      {missing > 0 && <span className="job-meta"><span className="badge bad">{missing} ناقص</span></span>}
+      <Progress value={progressOf(j)} />
     </button>
   )
 }
@@ -70,10 +65,10 @@ function BoardView() {
 
       {waiting.length > 0 && (
         <details className="card follow-ups">
-          <summary><b>متابعات مستنية حد يخلصها</b> <span className="badge bad">{waiting.length}</span></summary>
-          <Table head={['الأمر', 'النوع', 'المطلوب', 'على مين', 'من يوم', '']}
+          <summary><b>نواقص موقفة الشغل</b> <span className="badge bad">{waiting.length}</span></summary>
+          <Table head={['الأمر', 'الناقص', 'على مين', 'من يوم', '']}
             rows={waiting.map(({ j, e }) => [
-              j.code, <span className={'badge ' + (e.type === SHORTAGE ? 'bad' : '')}>{e.type}</span>, <b>{e.note}</b>, nameOf(e.person), e.when,
+              j.code, <b>{e.note}</b>, nameOf(e.person), e.when,
               <div className="row tight">
                 <button className="sm add-service" onClick={() => save((d) => finishWork(d.jobs.find((x) => x.id === j.id), a.user, e.id), 'تم')}>تم</button>
                 <button className="sm" onClick={() => setOpen(j.id)}>فتح الأمر</button>
@@ -95,7 +90,7 @@ function BoardView() {
             empty="مفيش أوامر مطابقة."
             rows={jobs.map((j) => [
               j.code, <b className="item-name">{j.title}</b>, j.client, nameOf(j.owner), <span className={'stage-pill ' + stageClass(j.stage)}>{j.stage}</span>,
-              <Pill tone={URGENT[j.priority]}>{j.priority}</Pill>, <Due j={j} />, j.progress + '%', <button className="sm" onClick={() => setOpen(j.id)}>فتح</button>,
+              <Pill tone={URGENT[j.priority]}>{j.priority}</Pill>, <Due j={j} />, <Progress value={progressOf(j)} />, <button className="sm" onClick={() => setOpen(j.id)}>فتح</button>,
             ])}
           />
         ) : (

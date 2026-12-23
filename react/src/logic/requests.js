@@ -132,7 +132,7 @@ export function releaseRequest(d, r, by, { person, designer, image }) {
   delete j.quotes
   Object.assign(j, {
     id: newId(), code: nextCode(d.jobs, 'MC-'), owner: designer, releasedOn: day(), stage: 'تصميم', history: [],
-    priority: r.priority || 'عادية', progress: 0, approval: 'none', quantity: r.items.reduce((s, i) => s + Number(i.qty), 0),
+    priority: r.priority || 'عادية', quantity: r.items.reduce((s, i) => s + Number(i.qty), 0),
     ops: { work: [], visits: [], docs: [], designStatus: 'قيد التصميم' },
     charges: (q.fees || []).map((f) => ({ ...f, qty: 1 })),
   })

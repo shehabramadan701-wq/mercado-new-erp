@@ -208,7 +208,7 @@ export default function OrderEditor({ kind = 'request', recordId, preset, onClos
             log(target, a.user, 'تحديث اختيارات الخامات والمقاسات')
           }
         } else {
-          newRequest(d, a, { ...header, items: ready, quantity, title: header.title || ready[0].name, priority: 'عادية', stage: 'جديد', progress: 0, approval: 'none' })
+          newRequest(d, a, { ...header, items: ready, quantity, title: header.title || ready[0].name, priority: 'عادية', stage: 'جديد' })
         }
       }, record ? 'تم حفظ البنود' : 'تم استلام الطلب')
       onClose()

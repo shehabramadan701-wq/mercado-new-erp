@@ -194,6 +194,10 @@ export function Pill({ tone = '', children }) {
   return <span className={'pill ' + tone}>{children}</span>
 }
 
+export function Progress({ value }) {
+  return <span className="job-progress"><span className="bar"><i style={{ width: value + '%' }} /></span>{value}%</span>
+}
+
 export function Empty({ children }) {
   return <div className="empty">{children}</div>
 }

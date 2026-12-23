@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { useApp } from '../../data/AppContext'
 import { FormModal, Field, Modal, NumberField, Pill, Select, Table, Tabs, Thumb, usePrint } from '../../components/ui'
-import { APPROVAL, DONE, STAGES, cloneJob, log, moveStage, needsClientConfirm, offerLine, receiveLine, stageTone, updateLine } from '../../logic/jobs'
+import { cloneJob, log, offerLine, receiveLine, stageTone, updateLine } from '../../logic/jobs'
 import { matName, getMat, unitName } from '../../logic/inventory'
 import { staffLabel } from '../../logic/access'
 import { day, dateTime, money, newId } from '../../logic/util'
@@ -11,37 +11,11 @@ import OpsFile from './OpsFile'
 import JobMaterials from '../warehouse/JobMaterials'
 import IncidentsPanel from '../accounts/Incidents'
 import JobCost from '../accounts/JobCost'
-import Workshop from '../board/Workshop'
+import Workshop, { Shortages } from '../board/Workshop'
 import JobForm from './JobForm'
-import { askConfirm } from '../../components/ErrorAlert'
+import HandOver from './HandOver'
 
-function FollowUp({ j }) {
-  const { a, save } = useApp()
-  const [progress, setProgress] = useState(j.progress)
-  const [stage, setStage] = useState(j.stage)
-  const [comment, setComment] = useState('')
-  const canWork = a.can('progress') || a.isManager
-  const delivered = j.stage === DONE
-  const act = (change, ok = 'تم الحفظ') => save((d) => change(d.jobs.find((x) => x.id === j.id)), ok)
-
-  async function saveStage() {
-    let confirmed = false
-    if (needsClientConfirm(j, stage)) {
-      if (!(await askConfirm('سيتم تسجيل تأكيدك إن العميل وافق على التصميم.', { title: 'وصلت موافقة العميل؟', ok: 'أيوه وصلت', danger: false }))) return
-      confirmed = true
-    }
-    act((x) => moveStage(x, stage, a.user, confirmed))
-  }
-
-  function reject() {
-    const reason = window.prompt('سبب إعادة الشغل للتعديل:')
-    if (!reason?.trim()) return
-    act((x) => {
-      x.approval = 'rejected'
-      log(x, a.user, 'إعادة للتعديل: ' + reason.trim().slice(0, 2000))
-    })
-  }
-
+function Brief({ j }) {
   return (
     <>
       <div className="details-grid">
@@ -50,58 +24,32 @@ function FollowUp({ j }) {
         ))}
       </div>
       {j.notes && <p>{j.notes}</p>}
-
-      <section className="card">
-        <label className="field">
-          نسبة الإنجاز · {progress}%
-          <input type="range" min="0" max="100" step="5" value={progress} disabled={delivered || !canWork} onChange={(e) => setProgress(+e.target.value)} />
-        </label>
-        <div className="actions">
-          <button
-            disabled={delivered || !canWork}
-            onClick={() => act((x) => {
-              x.progress = progress
-              if (x.approval === 'approved') x.approval = 'none'
-              log(x, a.user, 'تحديث الإنجاز إلى ' + progress + '%')
-            })}
-          >
-            حفظ الإنجاز
-          </button>
-          {!delivered && !['pending', 'approved'].includes(j.approval) && canWork && (
-            <button className="primary" onClick={() => act((x) => { x.approval = 'pending'; log(x, a.user, 'طلب اعتماد الإنجاز من المدير') })}>طلب اعتماد المدير</button>
-          )}
-          {a.isManager && j.approval === 'pending' && (
-            <>
-              <button className="primary" onClick={() => act((x) => { x.approval = 'approved'; log(x, a.user, 'اعتماد الإنجاز') })}>اعتماد الإنجاز</button>
-              <button onClick={reject}>إعادة للتعديل</button>
-            </>
-          )}
-        </div>
-        <p className="muted">حالة الاعتماد: {APPROVAL[j.approval]}</p>
-        {a.isManager && (
-          <div className="row">
-            <Select label="نقل المرحلة" options={STAGES} value={stage} onChange={(e) => setStage(e.target.value)} />
-            <button style={{ alignSelf: 'end' }} onClick={saveStage}>حفظ المرحلة</button>
-          </div>
-        )}
-      </section>
-
-      <section className="card">
-        <label className="field">
-          إضافة ملاحظة
-          <textarea maxLength={2000} rows={2} placeholder="اكتب تحديث التنفيذ أو ملاحظات العميل" value={comment} disabled={!canWork} onChange={(e) => setComment(e.target.value)} />
-        </label>
-        <div className="actions">
-          <button disabled={!comment.trim() || !canWork} onClick={() => { if (act((x) => log(x, a.user, comment.trim()))) setComment('') }}>إضافة الملاحظة</button>
-        </div>
-        <h3>سجل المتابعة</h3>
-        <ul className="history">
-          {[...j.history].reverse().map((h, k) => (
-            <li key={k}><b>{h.by}</b> · {h.text}<small>{dateTime(h.at)}</small></li>
-          ))}
-        </ul>
-      </section>
     </>
+  )
+}
+
+function History({ j }) {
+  const { a, save } = useApp()
+  const [comment, setComment] = useState('')
+  const canWrite = a.can('progress') || a.canHandOver(j)
+  return (
+    <section className="card">
+      <h3>سجل المتابعة</h3>
+      {canWrite && (
+        <form className="note-line" onSubmit={(e) => {
+          e.preventDefault()
+          if (save((d) => log(d.jobs.find((x) => x.id === j.id), a.user, comment.trim()), 'تم الحفظ')) setComment('')
+        }}>
+          <input maxLength={2000} placeholder="اكتب ملاحظة أو تحديث" aria-label="ملاحظة جديدة" value={comment} onChange={(e) => setComment(e.target.value)} />
+          <button disabled={!comment.trim()}>إضافة</button>
+        </form>
+      )}
+      <ul className="history">
+        {[...j.history].reverse().map((h, k) => (
+          <li key={k}><b>{h.by}</b> · {h.text}<small>{dateTime(h.at)}</small></li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
@@ -192,13 +140,12 @@ function Items({ j, onEdit, onClose }) {
             onSubmit={(e) => {
               e.preventDefault()
               const f = e.currentTarget
-              save((d) => updateLine(d.jobs.find((x) => x.id === j.id), realIndex(line), { stage: f.stage.value, delivered: Number(f.delivered.value), block: f.block.value.trim() }, a.user), 'تم حفظ تحديث الصنف')
+              save((d) => updateLine(d.jobs.find((x) => x.id === j.id), realIndex(line), { delivered: Number(f.delivered.value), block: f.block.value.trim() }, a.user), 'تم حفظ تحديث الصنف')
             }}
           >
             <Select label="الصنف" options={items.map((i, k) => ({ value: k, label: i.name }))} value={lineIndex} onChange={(e) => setLineIndex(+e.target.value)} />
-            <Select label="المرحلة" name="stage" options={STAGES} defaultValue={line.stage} />
             <NumberField label="إجمالي الكمية المسلّمة" name="delivered" step="1" max={line.qty} required defaultValue={line.delivered} />
-            <Field label="العائق أو الخطوة الجاية" name="block" defaultValue={line.block} />
+            <Field full label="العائق أو الخطوة الجاية" name="block" defaultValue={line.block} />
             <div className="full"><button>حفظ تحديث الصنف</button></div>
           </form>
         </details>
@@ -226,12 +173,6 @@ function Items({ j, onEdit, onClose }) {
         )}
       </details>
 
-      {a.can('pricing') && j.revisions?.length > 0 && (
-        <details className="card">
-          <summary>تعديلات الكمية والسعر</summary>
-          <Table head={['التاريخ', 'الموظف', 'الصنف', 'الكمية قبل', 'بعد', 'سعر الوحدة قبل', 'بعد']} rows={j.revisions.map((r) => [dateTime(r.at), r.by, r.item, r.oldQty, r.qty, money(r.oldPrice), money(r.price)])} />
-        </details>
-      )}
       {sheet}
     </>
   )
@@ -275,7 +216,46 @@ function Hours({ j }) {
   )
 }
 
-// board: الأمر مفتوح من لوحة متابعة الشغل، فبيزيد تاب الورشة وتعديل البيانات
+// شاشة كل قسم: اللي يخصه بس. board = الأمر مفتوح من لوحة متابعة الشغل، فبيزيد حركات الورشة
+function Panel({ j, part, board }) {
+  const { a } = useApp()
+  const canStock = a.canSeeWarehouse() && a.jobAccessible(j.id)
+  if (part === 'accounts') {
+    return (
+      <>
+        <OpsFile j={j} part="accounts" />
+        <section className="card">
+          <h2>تكلفة الشغلانة والفاتورة</h2>
+          <JobCost j={j} />
+        </section>
+        {j.revisions?.length > 0 && (
+          <details className="card">
+            <summary>تعديلات الكمية والسعر</summary>
+            <Table head={['التاريخ', 'الموظف', 'الصنف', 'الكمية قبل', 'بعد', 'سعر الوحدة قبل', 'بعد']} rows={j.revisions.map((r) => [dateTime(r.at), r.by, r.item, r.oldQty, r.qty, money(r.oldPrice), money(r.price)])} />
+          </details>
+        )}
+      </>
+    )
+  }
+  const materials = canStock && part !== 'design' && (
+    <details className="card" open={part === 'print'}>
+      <summary>خامات الأمر</summary>
+      <JobMaterials j={j} />
+    </details>
+  )
+  return (
+    <>
+      {board && <Workshop key={part} j={j} part={part} />}
+      <OpsFile j={j} part={part} />
+      {materials}
+    </>
+  )
+}
+
+const PARTS = { design: 'التصميم', print: 'المطبعة', install: 'التركيبات', accounts: 'الحسابات' }
+const STAGE_PART = { 'تصميم': 'design', 'موافقة العميل': 'design', 'إنتاج': 'print', 'تركيب': 'install' }
+
+// المدير بيشوف تاب لكل قسم؛ والموظف بيشوف شغل قسمه على طول من غير تابات
 export default function JobDetails({ jobId, board, onClose }) {
   const { data, a } = useApp()
   const [tab, setTab] = useState('follow')
@@ -284,16 +264,19 @@ export default function JobDetails({ jobId, board, onClose }) {
   const j = data.jobs.find((x) => x.id === jobId)
   if (!j || !(a.isVisible(j) || a.accounting())) return null
 
-  const tabs = [
-    ['follow', 'المتابعة'],
-    ...(board ? [['workshop', 'الورشة والتسليم']] : []),
-    ['items', 'الأصناف والتسليم'],
-    ['ops', 'ملف التصميم والتركيب'],
-    ...(a.canSeeWarehouse() && a.jobAccessible(j.id) ? [['materials', 'خامات الأمر']] : []),
-    ...(a.isManager || a.can('trackLabor') ? [['hours', 'ساعات التنفيذ']] : []),
-    ...(a.canPerformance() || (a.can('trackLabor') && a.isVisible(j)) ? [['rework', 'إعادة التنفيذ / الخسائر']] : []),
-    ...(a.accounting() ? [['cost', 'تكلفة الشغلانة والفاتورة']] : []),
-  ]
+  const mine = { design: a.canDesign(), print: a.isManager || a.inDept('المطبعة'), install: a.isManager || a.inDept('التركيبات'), accounts: a.accounting() }
+  let parts = Object.keys(PARTS).filter((k) => mine[k])
+  if (!parts.length && a.canHandOver(j) && STAGE_PART[j.stage]) parts = [STAGE_PART[j.stage]] // قسم جديد مالوش شاشة: بياخد شاشة المرحلة اللي هو فيها
+  const tabbed = parts.length > 1
+
+  const items = <Items j={j} onEdit={() => setEditing(true)} onClose={onClose} />
+  const more = (
+    <>
+      {(a.isManager || a.can('trackLabor')) && <details className="card"><summary>ساعات التنفيذ</summary><Hours j={j} /></details>}
+      {(a.canPerformance() || (a.can('trackLabor') && a.isVisible(j))) && <details className="card"><summary>إعادة التنفيذ / الخسائر</summary><IncidentsPanel j={j} /></details>}
+      <History j={j} />
+    </>
+  )
 
   return (
     <Modal title={j.title} onClose={onClose}>
@@ -301,19 +284,14 @@ export default function JobDetails({ jobId, board, onClose }) {
         <Pill tone={stageTone(j.stage)}>{j.code} · {j.stage}</Pill>
         <span className="muted">{j.client}</span>
         <span className="grow" />
-        <div style={{ width: 160 }}><div className="bar"><i style={{ width: j.progress + '%' }} /></div></div>
-        <span>{j.progress}%</span>
         {board && a.isManager && <button className="sm" onClick={() => setChanging(true)}>تعديل بيانات الأمر</button>}
       </div>
-      <Tabs tabs={tabs} value={tab} onChange={setTab} />
-      {tab === 'follow' && <FollowUp key={j.history.length} j={j} />}
-      {tab === 'workshop' && <Workshop j={j} />}
-      {tab === 'items' && <Items j={j} onEdit={() => setEditing(true)} onClose={onClose} />}
-      {tab === 'ops' && <OpsFile j={j} />}
-      {tab === 'materials' && <JobMaterials j={j} />}
-      {tab === 'hours' && <Hours j={j} />}
-      {tab === 'rework' && <IncidentsPanel j={j} />}
-      {tab === 'cost' && <JobCost j={j} />}
+      <HandOver j={j} />
+      {board && <Shortages j={j} />}
+      {tabbed && <Tabs tabs={[['follow', 'ملخص الأمر'], ...parts.map((k) => [k, PARTS[k]])]} value={tab} onChange={setTab} />}
+      {tabbed && tab !== 'follow'
+        ? <Panel j={j} part={tab} board={board} />
+        : <><Brief j={j} />{items}{!tabbed && parts[0] && <Panel j={j} part={parts[0]} board={board} />}{more}</>}
       {changing && <JobForm job={j} onClose={() => setChanging(false)} />}
       {editing && <OrderEditor kind="job" recordId={j.id} onClose={() => setEditing(false)} />}
     </Modal>

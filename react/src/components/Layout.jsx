@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
-  LayoutDashboard, Clock, Inbox, ClipboardList, CheckCircle2, Wallet, PenTool, Package, Columns3,
+  LayoutDashboard, Clock, Inbox, ClipboardList, Wallet, PenTool, Package, Columns3,
   Users, TrendingUp, Download, Store, Plus, Menu, Moon, Sun, LogOut, ChevronDown, ChevronLeft,
 } from 'lucide-react'
 import { useApp } from '../data/AppContext'
@@ -14,7 +14,6 @@ const TITLES = {
   '/today': 'شغل اليوم',
   '/requests': 'الطلبات والمعاينات',
   '/jobs': 'أوامر الشغل',
-  '/approvals': 'طلبات الاعتماد',
   '/design': 'قسم التصميم',
   '/warehouse': 'المخزن · الإدارة والحركات',
   '/warehouse/details': 'المخزن التفصيلي',
@@ -94,7 +93,6 @@ export default function Layout({ onSignOut }) {
 
   useEffect(() => setMenuOpen(false), [pathname])
 
-  const jobs = a.visibleJobs()
   const item = (to, label, Icon) => (
     <NavLink to={to}>
       <Icon size={20} /> {label}
@@ -110,7 +108,6 @@ export default function Layout({ onSignOut }) {
         {(a.frontDesk() || a.accounting() || a.can('createOrder') || data.requests.some(a.intakeAccess)) && item('/requests', 'الطلبات والمعاينات', Inbox)}
         {item('/jobs', 'أوامر الشغل', ClipboardList)}
         {a.canBoard() && item('/board', 'متابعة الشغل', Columns3)}
-        {(a.isManager || jobs.some((j) => j.approval === 'pending')) && item('/approvals', 'طلبات الاعتماد', CheckCircle2)}
 
         {(a.isManager || accounts.length || warehouse.length) && <small>الأقسام</small>}
         <NavGroup label="الحسابات" Icon={Wallet} base="/accounts" links={accounts} />

@@ -74,6 +74,7 @@ export function upgradeMain(d) {
   if (!d.staff.some((p) => p.name === MANAGER)) d.staff.unshift(base.staff[0])
   addTabRights(d)
   for (const j of d.jobs) {
+    for (const k of ['approval', 'approvalNote', 'progress']) delete j[k] // كانت لاعتماد المدير وشريط الإنجاز اليدوي
     j.items ??= []
     j.history ??= []
     j.ops ??= { work: [], visits: [], docs: [], designStatus: 'قيد التصميم' }
@@ -181,7 +182,7 @@ export function sampleMain() {
     const owner = c === 2 ? 'محمود [تركيبات]' : 'كريم'
     const item = { name: title, qty: quantity, spec: 'حسب أمر التشغيل', owner, stage, due: closed, price: value / quantity, unitCost: direct / quantity, delivered: stage === 'تم التسليم' ? quantity : 0, design: '', block: '', lineId: 'line-' + i, groupId: 'group-' + i }
     const j = {
-      id, code: 'MC-' + i, title, client, contactId: person, owner, stage, approval: 'approved', progress: stage === 'تم التسليم' ? 100 : 65,
+      id, code: 'MC-' + i, title, client, contactId: person, owner, stage,
       due: closed, quantity, size: 'حسب البند', material: 'خامات من المخزن', type: 'طباعة وتجهيز', priority: 'عادية', notes: 'مثال للعرض',
       history: [{ at: opened + 'T09:00:00Z', by: 'نورا', text: 'استلام واعتماد الطلب' }], items: [item], releasedOn: opened,
       ops: { work: [], visits: [], docs: [{ type: 'أمر شراء PO', ref: 'PO-' + i, date: opened, value, contactId: person }], designStatus: 'اعتمد العميل التصميم' },
@@ -262,9 +263,6 @@ export function sampleMain() {
 
   // ---------- بيانات إضافية: اتنين على الأقل في كل صفحة ----------
   const job = (id) => d.jobs.find((j) => j.id === id)
-  // طلب اعتماد معلّق (صفحة طلبات الاعتماد)
-  Object.assign(job('job-106'), { approval: 'pending', approvalNote: 'خلصت التصميمات الأولية ومحتاجة اعتماد المدير' })
-  Object.assign(job('job-105'), { approval: 'pending', approvalNote: 'الطباعة خلصت ومحتاجة مراجعة قبل التسليم' })
   // طلبات جديدة لسه ما اتحولتش لأوامر شغل
   const newReq = (code, c, person, title, on, phase, qty, price) => {
     const item = { name: title, qty, spec: 'حسب المعاينة', price, lineId: 'line-' + code, groupId: 'group-' + code }
