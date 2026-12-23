@@ -11,6 +11,8 @@ import OpsFile from './OpsFile'
 import JobMaterials from '../warehouse/JobMaterials'
 import IncidentsPanel from '../accounts/Incidents'
 import JobCost from '../accounts/JobCost'
+import Workshop from '../board/Workshop'
+import JobForm from './JobForm'
 import { askConfirm } from '../../components/ErrorAlert'
 
 function FollowUp({ j }) {
@@ -273,15 +275,18 @@ function Hours({ j }) {
   )
 }
 
-export default function JobDetails({ jobId, onClose }) {
+// board: الأمر مفتوح من لوحة متابعة الشغل، فبيزيد تاب الورشة وتعديل البيانات
+export default function JobDetails({ jobId, board, onClose }) {
   const { data, a } = useApp()
   const [tab, setTab] = useState('follow')
   const [editing, setEditing] = useState(false)
+  const [changing, setChanging] = useState(false)
   const j = data.jobs.find((x) => x.id === jobId)
   if (!j || !(a.isVisible(j) || a.accounting())) return null
 
   const tabs = [
     ['follow', 'المتابعة'],
+    ...(board ? [['workshop', 'الورشة والتسليم']] : []),
     ['items', 'الأصناف والتسليم'],
     ['ops', 'ملف التصميم والتركيب'],
     ...(a.canSeeWarehouse() && a.jobAccessible(j.id) ? [['materials', 'خامات الأمر']] : []),
@@ -298,15 +303,18 @@ export default function JobDetails({ jobId, onClose }) {
         <span className="grow" />
         <div style={{ width: 160 }}><div className="bar"><i style={{ width: j.progress + '%' }} /></div></div>
         <span>{j.progress}%</span>
+        {board && a.isManager && <button className="sm" onClick={() => setChanging(true)}>تعديل بيانات الأمر</button>}
       </div>
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
       {tab === 'follow' && <FollowUp key={j.history.length} j={j} />}
+      {tab === 'workshop' && <Workshop j={j} />}
       {tab === 'items' && <Items j={j} onEdit={() => setEditing(true)} onClose={onClose} />}
       {tab === 'ops' && <OpsFile j={j} />}
       {tab === 'materials' && <JobMaterials j={j} />}
       {tab === 'hours' && <Hours j={j} />}
       {tab === 'rework' && <IncidentsPanel j={j} />}
       {tab === 'cost' && <JobCost j={j} />}
+      {changing && <JobForm job={j} onClose={() => setChanging(false)} />}
       {editing && <OrderEditor kind="job" recordId={j.id} onClose={() => setEditing(false)} />}
     </Modal>
   )

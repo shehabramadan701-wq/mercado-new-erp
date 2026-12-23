@@ -161,7 +161,7 @@ legend + * { clear: both; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; box-shadow: var(--shadow); margin-bottom: 18px; }
 .card-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .card-head h2 { margin: 0; flex: 1; }
-.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 18px; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 18px; }
 .tile { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; text-align: right; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-height: 96px; box-shadow: var(--shadow); }
 .tile span { color: var(--muted); font-size: .9rem; }
@@ -212,6 +212,7 @@ details > summary { cursor: pointer; padding: 8px 0; font-weight: 500; }
 
 /* ---------- النوافذ ---------- */
 dialog.modal {
+  overflow: hidden;
   border: 0;
   border-radius: 16px;
   padding: 0;
@@ -472,7 +473,7 @@ dialog.swal.info .primary { background: var(--brand); border-color: var(--brand)
 .gift-count { display: flex; justify-content: space-between; align-items: center; padding: 7px 12px; border-radius: 8px; background: var(--bg); color: var(--muted); font-size: .9rem; }
 .gift-count b { color: var(--ink); }
 @media (max-width: 760px) { .gift h3 { font-size: .95rem; } .gift-color { font-size: .82rem; padding: 2px 10px; } }
-@media (max-width: 760px) { .top h1 { font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; } .top .who { display: none; } }
+@media (max-width: 760px) { .top { gap: 8px; } .top h1 { font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; } .top .who { display: none; } }
 
 /* ---------- الخامات: الشجرة على اليمين والمواصفة على الشمال ---------- */
 .mat-tree { display: grid; gap: 8px; max-height: 74vh; overflow-y: auto; padding: 10px; border-radius: var(--radius); background: var(--bg); }
@@ -519,3 +520,67 @@ dialog.swal.info .primary { background: var(--brand); border-color: var(--brand)
   .spec-facts { grid-template-columns: 1fr 1fr; }
   .company-row { grid-template-columns: 1fr 1fr; }
 }
+
+/* ---------- الموارد البشرية: الصلاحيات حسب التابات ---------- */
+.row.tight { gap: 6px; }
+.rights-grid { columns: 2; column-gap: 14px; }
+.rights { break-inside: avoid; margin-bottom: 14px; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.rights header { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--info-soft); }
+.rights header .grow { flex: 1; display: grid; }
+.rights header small { color: var(--muted); font-size: .8rem; }
+.rights header .badge { background: var(--card); white-space: nowrap; }
+.rights label { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 6px 14px; border-top: 1px solid var(--line); cursor: pointer; }
+.rights label > span { flex: 1; }
+.rights label.on { background: var(--brand-soft); font-weight: 500; }
+.rights label small { color: var(--muted); }
+.rights input { flex: none; }
+
+/* ---------- الجرد السريع والتقارير ---------- */
+.count-input { width: 130px; text-align: center; font-weight: 700; }
+.reason-input { min-width: 170px; }
+.report-bar { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-bottom: 14px; }
+.report-bar .field { margin-inline-end: auto; }
+.spend { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; padding: 9px 0; }
+.spend .bar { grid-column: 1 / -1; }
+.bar i.ok { background: var(--ok); }
+
+/* ---------- لوحة متابعة الشغل ---------- */
+.tile.info { border-top: 3px solid var(--info); }
+.tile.info strong { color: var(--info); }
+button.tile { white-space: normal; font-weight: 400; }
+button.tile[aria-pressed='true'] { outline: 2px solid var(--brand); outline-offset: 1px; }
+.follow-ups { padding-block: 12px; border-inline-start: 4px solid var(--bad); }
+.follow-ups[open] summary { margin-bottom: 10px; }
+.stage-0 { --stage: #64748b; } .stage-1 { --stage: #6b4bb8; } .stage-2 { --stage: #b26a00; }
+.stage-3 { --stage: #2f5fb3; } .stage-4 { --stage: #0f7f8c; } .stage-5 { --stage: #18845a; }
+.stage-pill { padding: 3px 12px; border-radius: 99px; font-size: .85rem; white-space: nowrap; background: color-mix(in srgb, var(--stage) 14%, var(--card)); color: color-mix(in srgb, var(--stage) 80%, var(--ink)); }
+.board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.board.single { grid-template-columns: 1fr; }
+.board.single .board-col > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); max-height: none; }
+.board-col { border-radius: var(--radius); overflow: hidden; background: color-mix(in srgb, var(--stage) 8%, var(--card)); border: 1px solid color-mix(in srgb, var(--stage) 22%, var(--line)); }
+.board-col h3 { display: flex; justify-content: space-between; align-items: center; margin: 0; padding: 10px 14px; background: var(--stage); color: #fff; font-size: 1rem; }
+.board-col h3 span { min-width: 28px; padding: 0 8px; border-radius: 99px; background: rgb(255 255 255 / .22); text-align: center; }
+.board-col > div { display: grid; align-content: start; gap: 10px; padding: 12px; max-height: 690px; overflow-y: auto; scrollbar-width: thin; }
+.job-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: 100%; padding: 12px 14px; text-align: right; white-space: normal; box-shadow: var(--shadow); }
+.job-card:hover { border-color: var(--stage); }
+.job-card > b { line-height: 1.5; }
+.job-card .muted { font-size: .88rem; }
+.job-top, .job-meta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 10px; font-size: .88rem; }
+.job-meta > span { display: inline-flex; align-items: center; gap: 5px; }
+.job-progress { display: flex; align-items: center; gap: 10px; font-size: .85rem; color: var(--muted); }
+.job-progress .bar { flex: 1; }
+.job-progress .bar i { background: var(--stage); }
+.work-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.work-actions button { flex-direction: column; gap: 6px; min-height: 84px; padding: 10px; border: 0; font-weight: 500; font-size: .92rem; white-space: normal; background: var(--info-soft); color: var(--info); }
+.work-actions .bad { background: var(--bad-soft); color: var(--bad); }
+.work-actions .warn { background: var(--warn-soft); color: var(--warn); }
+.work-actions .ok { background: var(--ok-soft); color: var(--ok); }
+.work-actions button:hover { filter: brightness(.96); }
+.work-grid { margin-top: 16px; }
+.mark-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-bottom: 18px; }
+.mark-frame { position: relative; margin: 0; border-radius: 10px; overflow: hidden; }
+.mark-frame img, .mark-frame .img { width: 100%; display: block; }
+.mark-frame b { position: absolute; transform: translate(-50%, -50%); padding: 3px 10px; border-radius: 99px; background: var(--brand); color: #fff; font-size: .8rem; white-space: nowrap; }
+@media (min-width: 1800px) { .board { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@media (max-width: 1050px) { .board { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rights-grid { columns: 1; } }
+@media (max-width: 640px) { .board { grid-template-columns: 1fr; } .rights header { flex-wrap: wrap; } .rights header .grow { flex-basis: 100%; } .board-col > div { max-height: 420px; } }

@@ -114,3 +114,37 @@ export function recordDiff(record, items, by) {
     }
   }
 }
+
+// أمر شغل مباشر (من لوحة المتابعة أو قسم التصميم) من غير ما يعدّي على طلب وعرض سعر
+export function createJob(d, by, f, stage) {
+  checkJob(d, f)
+  const svc = d.services.find((s) => s.id === f.svc)
+  const size = f.w + ' × ' + f.h + ' سم'
+  const spec = [size, f.material, f.notes].filter(Boolean).join(' · ')
+  const j = {
+    id: newId(), code: nextCode(d.jobs, 'MC-'), title: f.title, client: f.client, contactId: '', owner: f.owner, stage, approval: 'none', progress: 0,
+    due: f.due, quantity: f.quantity, size, material: f.material, type: svc?.name || '', priority: f.priority, notes: f.notes, address: f.address,
+    releasedOn: day(), history: [], charges: [], ops: { work: [], visits: [], docs: [], designStatus: 'قيد التصميم' },
+    items: [{
+      lineId: newId(), groupId: newId(), name: f.title, qty: f.quantity, spec, svc: f.svc, kind: svc?.name || '', shape: 'flat', dimensions: { w: f.w, h: f.h, d: 10 },
+      parts: [], deferredMaterial: true, note: f.notes, owner: f.owner, stage, due: f.due, price: 0, unitCost: 0, budget: 0, delivered: 0, design: '', block: '', pic: '',
+    }],
+  }
+  log(j, by, 'إنشاء أمر الشغل')
+  d.jobs.unshift(j)
+  return j
+}
+
+export function editJob(d, id, by, f) {
+  checkJob(d, f)
+  const j = d.jobs.find((x) => x.id === id)
+  Object.assign(j, { title: f.title, client: f.client, owner: f.owner, due: f.due, size: f.w + ' × ' + f.h + ' سم', material: f.material, priority: f.priority, notes: f.notes, address: f.address, approval: 'none' })
+  log(j, by, 'تعديل بيانات أمر الشغل وإعادة ضبط الاعتماد')
+}
+
+function checkJob(d, f) {
+  check(f.title && f.client, 'اكتب اسم الشغلانة والعميل')
+  check(f.w > 0 && f.h > 0, 'راجع المقاس')
+  check(f.quantity === undefined || (Number.isInteger(f.quantity) && f.quantity > 0), 'راجع الكمية')
+  check(f.due && d.staff.some((p) => p.name === f.owner), 'راجع المسؤول وميعاد التسليم')
+}

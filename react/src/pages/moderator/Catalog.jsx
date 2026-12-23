@@ -133,7 +133,7 @@ function Specs({ variants, startId, mode, onSaved }) {
         {mode === 'opening'
           ? <button className="primary" onClick={() => setDialog('opening')}>تسجيل رصيد افتتاحي</button>
           : <button className="primary" onClick={() => setDialog('prices')}>تعديل الأسعار</button>}
-        {mode !== 'opening' && a.invManage() && <button className="add-item" onClick={() => setDialog('receive')}>+ وارد</button>}
+        {mode !== 'opening' && a.invEdit() && <button className="add-item" onClick={() => setDialog('receive')}>+ وارد</button>}
         <button onClick={() => setDialog('units')}>عرض الوحدات</button>
         <button onClick={() => setDialog('edit')}>تعديل المواصفة</button>
       </div>

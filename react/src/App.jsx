@@ -25,6 +25,7 @@ import Assets from './pages/accounts/Assets'
 import Salaries from './pages/accounts/Salaries'
 import Finance from './pages/accounts/Finance'
 import Moderator from './pages/moderator/Moderator'
+import Board from './pages/board/Board'
 import Showroom from './showroom/Showroom'
 
 // يمنع فتح صفحة من غير صلاحية
@@ -81,10 +82,11 @@ export default function App() {
           <Route path="requests" element={<Requests />} />
           <Route path="jobs" element={<Jobs mode="jobs" />} />
           <Route path="approvals" element={<Approvals />} />
-          <Route path="design" element={<Guard allow={(a) => a.isManager || a.inDept('التصميم')}><Jobs mode="design" /></Guard>} />
+          <Route path="board" element={<Guard allow={(a) => a.canBoard()}><Board /></Guard>} />
+          <Route path="design" element={<Guard allow={(a) => a.canDesign()}><Jobs mode="design" /></Guard>} />
           <Route path="warehouse" element={<Guard allow={(a) => a.canSeeWarehouse()}><Warehouse /></Guard>} />
-          <Route path="count" element={<Guard allow={(a) => a.canCount()}><QuickCount /></Guard>} />
-          <Route path="moderator" element={<Guard allow={(a) => a.accounting()}><Moderator /></Guard>} />
+          <Route path="warehouse/count" element={<Guard allow={(a) => a.canCount()}><QuickCount /></Guard>} />
+          <Route path="warehouse/details" element={<Guard allow={(a) => a.canStockDetail()}><Moderator /></Guard>} />
           <Route path="team" element={<Guard allow={(a) => a.isManager}><Team /></Guard>} />
           <Route path="backup" element={<Guard allow={(a) => a.isManager}><Backup /></Guard>} />
           <Route path="accounts/rates" element={<Guard allow={(a) => a.accounting()}><Rates /></Guard>} />

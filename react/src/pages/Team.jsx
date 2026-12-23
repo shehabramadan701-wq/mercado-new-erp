@@ -1,27 +1,57 @@
-// الموارد البشرية: الموظفين وأقسامهم وصلاحياتهم ومرتباتهم
+// الموارد البشرية: جدول الموظفين، وشاشة الأقسام والصلاحيات لكل موظف
 import { useState } from 'react'
 import { useApp } from '../data/AppContext'
-import { Card, Field, FormModal, NumberField, Select } from '../components/ui'
-import { GRANTS, SHOWROOM_DEPT } from '../logic/access'
+import { Card, Field, FormModal, NumberField, Pill, Select, Table } from '../components/ui'
+import { DEPT_RIGHTS, GRANTS, GRANT_GROUPS, MODERATOR_DEPT, cleanRights, deptRights } from '../logic/access'
 import { DONE } from '../logic/jobs'
-import { check, norm } from '../logic/util'
+import { check, matches, money, norm, unique } from '../logic/util'
 
 const registry = (d) => (d.staffDepartments ??= [...new Set(d.staff.flatMap((p) => p.depts))])
+const ALL = Object.keys(GRANTS)
+
+// صلاحيات تاب واحد: كل صلاحية سطر، وزرار يختار الكل
+function RightsGroup({ group, rights, locked, onChange }) {
+  const keys = Object.keys(group.rights)
+  const on = (k) => locked.includes(k) || rights.includes(k)
+  const count = keys.filter(on).length
+  const full = count === keys.length
+  const toggleAll = () => onChange(full ? rights.filter((k) => !keys.includes(k)) : unique([...rights, ...keys]))
+  return (
+    <section className={'rights' + (count ? ' on' : '')}>
+      <header>
+        <div className="grow"><b>{group.title}</b><small>{group.hint}</small></div>
+        <span className={'badge' + (full ? ' ok' : '')}>{count} من {keys.length}</span>
+        <button type="button" className="sm" onClick={toggleAll}>{full ? 'إلغاء الكل' : 'اختيار الكل'}</button>
+      </header>
+      {keys.map((k) => (
+        <label key={k} className={on(k) ? 'on' : ''}>
+          <input type="checkbox" checked={on(k)} disabled={locked.includes(k)}
+            onChange={(e) => onChange(e.target.checked ? [...rights, k] : rights.filter((x) => x !== k))} />
+          <span>{group.rights[k]}</span>
+          {locked.includes(k) && <small>من القسم</small>}
+        </label>
+      ))}
+    </section>
+  )
+}
 
 function StaffForm({ person, onClose }) {
   const { data, commit } = useApp()
   const pay = person?.payroll || {}
-  const depts = data.staffDepartments || [...new Set(data.staff.flatMap((p) => p.depts))]
+  const [depts, setDepts] = useState(person?.depts || [])
+  const [rights, setRights] = useState(cleanRights(person?.rights))
+  const locked = deptRights(depts)
+  const total = ALL.filter((k) => locked.includes(k) || rights.includes(k)).length
   return (
     <FormModal
-      title="بيانات الموظف والصلاحيات"
+      title={person ? 'الأقسام والصلاحيات · ' + (person.displayName || person.name) : 'موظف جديد'}
       narrow={false}
       submitLabel="حفظ الموظف"
       onClose={onClose}
       onSubmit={(f) => {
-        f.depts ??= []
-        f.rights ??= []
-        check(f.displayName && f.depts.length && f.days >= 1 && f.days <= 31 && f.hours > 0 && f.hours <= 24 && f.salary >= 0, 'راجع الاسم والأقسام وأيام وساعات العمل')
+        check(f.displayName, 'اكتب اسم الموظف')
+        check(depts.length, 'اختار قسم واحد على الأقل')
+        check(f.days >= 1 && f.days <= 31 && f.hours > 0 && f.hours <= 24 && f.salary >= 0, 'راجع المرتب وأيام وساعات العمل')
         commit((d) => {
           let record = person && d.staff.find((p) => p.name === person.name)
           if (!record) {
@@ -31,7 +61,7 @@ function StaffForm({ person, onClose }) {
             record = { name, code }
             d.staff.push(record)
           }
-          Object.assign(record, { displayName: f.displayName, depts: f.depts, rights: f.rights, payroll: { salary: f.salary, days: f.days, hours: f.hours } })
+          Object.assign(record, { displayName: f.displayName, depts, rights, payroll: { salary: f.salary, days: f.days, hours: f.hours } })
         }, 'تم حفظ الموظف')
       }}
     >
@@ -39,23 +69,27 @@ function StaffForm({ person, onClose }) {
       <NumberField label="المرتب الشهري" name="salary" defaultValue={pay.salary ?? 0} />
       <NumberField label="أيام العمل في الشهر" name="days" step="1" min="1" defaultValue={pay.days || 26} />
       <NumberField label="ساعات العمل يوميًا" name="hours" step=".01" defaultValue={pay.hours || 8} />
-      <fieldset className="full">
-        <legend>الأقسام</legend>
-        <div className="form">
-          {depts.map((d) => (
-            <label className="check" key={d}><input type="checkbox" name="depts[]" value={d} defaultChecked={person?.depts.includes(d)} /> {d}</label>
+
+      <div className="full">
+        <h3>القسم / نوع المستخدم</h3>
+        <div className="chips">
+          {(data.staffDepartments || []).map((d) => (
+            <button type="button" key={d} aria-pressed={depts.includes(d)} onClick={() => setDepts(depts.includes(d) ? depts.filter((x) => x !== d) : [...depts, d])}>{d}</button>
           ))}
         </div>
-        <p className="hint">قسم «{SHOWROOM_DEPT}» = موديريتور: يدخل على صفحة المعرض ومخزنه.</p>
-      </fieldset>
-      <fieldset className="full">
-        <legend>الصلاحيات</legend>
-        <div className="form">
-          {Object.entries(GRANTS).map(([k, label]) => (
-            <label className="check" key={k}><input type="checkbox" name="rights[]" value={k} defaultChecked={person?.rights.includes(k)} /> {label}</label>
-          ))}
+        <p className="hint">ممكن تختار أكتر من قسم. قسم «{MODERATOR_DEPT}» بياخد صلاحية المخزن التفصيلي لوحده.</p>
+      </div>
+
+      <div className="full">
+        <div className="card-head">
+          <h2>الصلاحيات <span className="badge">{total} من {ALL.length}</span></h2>
+          <button type="button" className="sm add-service" onClick={() => setRights(ALL)}>اختيار كل الصلاحيات</button>
+          <button type="button" className="sm" onClick={() => setRights([])}>مسح الاختيار</button>
         </div>
-      </fieldset>
+        <div className="rights-grid">
+          {GRANT_GROUPS.map((g) => <RightsGroup key={g.title} group={g} rights={rights} locked={locked} onChange={setRights} />)}
+        </div>
+      </div>
     </FormModal>
   )
 }
@@ -73,8 +107,7 @@ function DepartmentsForm({ onClose }) {
         check(f.name && !list.some((x) => norm(x) === norm(f.name) && x !== previous), 'اكتب اسم قسم مختلف')
         if (!previous) return list.push(f.name)
         // تغيير اسم قسم: الموظفين والخامات بيتنقلوا للاسم الجديد
-        if (previous === 'الحسابات') d.staff.filter((p) => p.depts.includes(previous) && !p.rights.includes('accountsAccess')).forEach((p) => p.rights.push('accountsAccess'))
-        if (['المبيعات', 'السكرتارية'].includes(previous)) d.staff.filter((p) => p.depts.includes(previous) && !p.rights.includes('intake')).forEach((p) => p.rights.push('intake'))
+        for (const r of DEPT_RIGHTS[previous] || []) d.staff.filter((p) => p.depts.includes(previous) && !p.rights.includes(r)).forEach((p) => p.rights.push(r))
         list[list.indexOf(previous)] = f.name
         const rename = (l) => [...new Set(l.map((x) => (x === previous ? f.name : x)))]
         d.staff.forEach((p) => (p.depts = rename(p.depts)))
@@ -91,27 +124,56 @@ function DepartmentsForm({ onClose }) {
 export default function Team() {
   const { data } = useApp()
   const [editing, setEditing] = useState(null) // person | 'new'
-  const [depts, setDepts] = useState(false)
+  const [managing, setManaging] = useState(false)
+  const [query, setQuery] = useState('')
+  const [dept, setDept] = useState('')
+  const staff = data.staff.filter((p) => !p.system)
+  const depts = data.staffDepartments || []
   const openJobs = (name) => data.jobs.filter((j) => j.owner === name && j.stage !== DONE).length
+  const rightsOf = (p) => unique([...cleanRights(p.rights), ...deptRights(p.depts)])
+  const rows = staff.filter((p) => (!dept || p.depts.includes(dept)) && matches([p.displayName, p.name, ...p.depts].join(' '), query))
 
   return (
     <>
-      <Card title="الأقسام" actions={<button onClick={() => setDepts(true)}>إدارة أقسام الموظفين</button>}>
-        <p>{(data.staffDepartments || []).join(' · ') || 'لا توجد أقسام بعد.'}</p>
-      </Card>
-      <Card title="فريق العمل" actions={<button className="primary" onClick={() => setEditing('new')}>+ إضافة موظف</button>}>
-        {data.staff.filter((p) => !p.system).map((p) => (
-          <div className="list-item" key={p.name}>
-            <div className="grow">
-              <b>{p.displayName || p.name}</b>
-              <div className="muted small">{p.depts.join(' / ')} · {openJobs(p.name)} شغلانة مفتوحة · {p.rights.length} صلاحية</div>
-            </div>
-            <button onClick={() => setEditing(p)}>الأقسام والصلاحيات</button>
-          </div>
-        ))}
+      <div className="tiles">
+        <div className="tile brand"><span>الموظفين</span><strong>{staff.length}</strong></div>
+        <div className="tile"><span>الأقسام</span><strong>{depts.length}</strong></div>
+        <div className="tile warn"><span>شغل مفتوح على الفريق</span><strong>{staff.reduce((n, p) => n + openJobs(p.name), 0)}</strong></div>
+        <div className="tile ok"><span>إجمالي المرتبات</span><strong>{money(staff.reduce((n, p) => n + (p.payroll?.salary || 0), 0))} <small>ج.م</small></strong></div>
+      </div>
+      <Card title="فريق العمل" actions={
+        <div className="row">
+          <button onClick={() => setManaging(true)}>إدارة الأقسام</button>
+          <button className="primary" onClick={() => setEditing('new')}>+ إضافة موظف</button>
+        </div>
+      }>
+        <div className="toolbar">
+          <input type="search" placeholder="ابحث باسم الموظف أو القسم" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <select value={dept} onChange={(e) => setDept(e.target.value)} aria-label="القسم">
+            <option value="">كل الأقسام</option>
+            {depts.map((d) => <option key={d}>{d}</option>)}
+          </select>
+        </div>
+        <Table
+          head={['الموظف', 'القسم', 'شغل مفتوح', 'المرتب الشهري', 'مواعيد العمل', 'الصلاحيات', '']}
+          rows={rows.map((p) => {
+            const count = rightsOf(p).length
+            const open = openJobs(p.name)
+            return [
+              <b className="item-name">{p.displayName || p.name}</b>,
+              <div className="row tight">{p.depts.map((d) => <Pill key={d}>{d}</Pill>)}</div>,
+              open ? <Pill tone="warn">{open} شغلانة</Pill> : <span className="muted">مفيش</span>,
+              money(p.payroll?.salary || 0) + ' ج.م',
+              <span className="nowrap">{p.payroll?.days || 26} يوم · {p.payroll?.hours || 8} ساعات</span>,
+              <span className="badge ok" title={rightsOf(p).map((r) => GRANTS[r]).join('، ')}>{count} من {ALL.length}</span>,
+              <button className="sm add-item" onClick={() => setEditing(p)}>الأقسام والصلاحيات</button>,
+            ]
+          })}
+          empty="مفيش موظفين مطابقين."
+        />
       </Card>
       {editing && <StaffForm person={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
-      {depts && <DepartmentsForm onClose={() => setDepts(false)} />}
+      {managing && <DepartmentsForm onClose={() => setManaging(false)} />}
     </>
   )
 }

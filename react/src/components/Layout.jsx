@@ -2,8 +2,8 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
-  LayoutDashboard, Clock, Inbox, ClipboardList, CheckCircle2, Wallet, PenTool, Package, ListChecks,
-  Users, TrendingUp, Settings, Download, Store, Plus, Menu, Moon, Sun, LogOut, ChevronDown, ChevronLeft,
+  LayoutDashboard, Clock, Inbox, ClipboardList, CheckCircle2, Wallet, PenTool, Package, Columns3,
+  Users, TrendingUp, Download, Store, Plus, Menu, Moon, Sun, LogOut, ChevronDown, ChevronLeft,
 } from 'lucide-react'
 import { useApp } from '../data/AppContext'
 import { staffLabel } from '../logic/access'
@@ -16,9 +16,10 @@ const TITLES = {
   '/jobs': 'أوامر الشغل',
   '/approvals': 'طلبات الاعتماد',
   '/design': 'قسم التصميم',
-  '/moderator': 'موديريتور · إدارة المنتجات والخامات',
-  '/warehouse': 'المخزن',
-  '/count': 'الجرد السريع',
+  '/warehouse': 'المخزن · الإدارة والحركات',
+  '/warehouse/details': 'المخزن التفصيلي',
+  '/board': 'متابعة الشغل',
+  '/warehouse/count': 'الجرد السريع',
   '/team': 'الموارد البشرية · فريق العمل',
   '/backup': 'النسخ الاحتياطي',
   '/reports': 'التقارير والربحية',
@@ -44,6 +45,33 @@ export function accountLinks(a) {
   ].filter((x) => x[2])
 }
 
+export function warehouseLinks(a) {
+  return [
+    ['/warehouse', 'إدارة المخزن والحركات', a.canSeeWarehouse()],
+    ['/warehouse/details', 'المخزن التفصيلي', a.canStockDetail()],
+    ['/warehouse/count', 'الجرد السريع', a.canCount()],
+  ].filter((x) => x[2])
+}
+
+// تاب بيفتح تحته تابات فرعية (الحسابات، المخزن)
+function NavGroup({ label, Icon, base, links }) {
+  const { pathname } = useLocation()
+  const inside = pathname.startsWith(base)
+  const [open, setOpen] = useState(inside)
+  useEffect(() => { if (inside) setOpen(true) }, [inside])
+  if (!links.length) return null
+  return (
+    <>
+      <button className={'navitem' + (inside ? ' active' : '')} onClick={() => setOpen(!open)} aria-expanded={open}>
+        <Icon size={20} /> {label}
+        <span className="grow" />
+        {open ? <ChevronDown size={18} /> : <ChevronLeft size={18} />}
+      </button>
+      {open && links.map(([to, name]) => <NavLink key={to} to={to} end className="sub">{name}</NavLink>)}
+    </>
+  )
+}
+
 export function useTheme(user) {
   const key = 'mercado-theme-' + user
   const [theme, setTheme] = useState(() => localStorage.getItem(key) || 'light')
@@ -61,9 +89,8 @@ export default function Layout({ onSignOut }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [newOrder, setNewOrder] = useState(false)
   const [theme, toggleTheme] = useTheme(a.user)
-  const links = accountLinks(a)
-  const inAccounts = pathname.startsWith('/accounts')
-  const [accountsOpen, setAccountsOpen] = useState(inAccounts)
+  const accounts = accountLinks(a)
+  const warehouse = warehouseLinks(a)
 
   useEffect(() => setMenuOpen(false), [pathname])
 
@@ -82,23 +109,13 @@ export default function Layout({ onSignOut }) {
         {item('/today', 'شغل اليوم', Clock)}
         {(a.frontDesk() || a.accounting() || a.can('createOrder') || data.requests.some(a.intakeAccess)) && item('/requests', 'الطلبات والمعاينات', Inbox)}
         {item('/jobs', 'أوامر الشغل', ClipboardList)}
+        {a.canBoard() && item('/board', 'متابعة الشغل', Columns3)}
         {(a.isManager || jobs.some((j) => j.approval === 'pending')) && item('/approvals', 'طلبات الاعتماد', CheckCircle2)}
 
-        {(a.isManager || links.length || a.canSeeWarehouse() || a.canCount()) && <small>الأقسام</small>}
-        {links.length > 0 && (
-          <>
-            <button className={'navitem' + (inAccounts ? ' active' : '')} onClick={() => setAccountsOpen(!accountsOpen)} aria-expanded={accountsOpen}>
-              <Wallet size={20} /> الحسابات
-              <span className="grow" />
-              {accountsOpen ? <ChevronDown size={18} /> : <ChevronLeft size={18} />}
-            </button>
-            {accountsOpen && links.map(([to, label]) => <NavLink key={to} to={to} className="sub">{label}</NavLink>)}
-          </>
-        )}
-        {a.accounting() && item('/moderator', 'موديريتور', Settings)}
-        {(a.isManager || a.inDept('التصميم')) && item('/design', 'التصميم', PenTool)}
-        {a.canSeeWarehouse() && item('/warehouse', 'المخزن', Package)}
-        {a.canCount() && item('/count', 'الجرد السريع', ListChecks)}
+        {(a.isManager || accounts.length || warehouse.length) && <small>الأقسام</small>}
+        <NavGroup label="الحسابات" Icon={Wallet} base="/accounts" links={accounts} />
+        <NavGroup label="المخزن" Icon={Package} base="/warehouse" links={warehouse} />
+        {a.canDesign() && item('/design', 'التصميم', PenTool)}
         {a.isManager && item('/team', 'الموارد البشرية', Users)}
         {(a.isManager || a.operationalPanel()) && item('/reports', a.isManager ? 'التقارير والربحية' : 'المهام المفوّضة', TrendingUp)}
         {a.isManager && item('/backup', 'النسخ الاحتياطي', Download)}

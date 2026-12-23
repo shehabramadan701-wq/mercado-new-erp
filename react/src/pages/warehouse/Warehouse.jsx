@@ -1,5 +1,4 @@
-// صفحة المخزن (بتشتغل للمخزن الرئيسي ولمخزن المعرض)
-// العرض البسيط: رصيد كل خامة.  "إدارة المخزن والحركات": كل التفاصيل.
+// المخزن · إدارة المخزن والحركات: الأرصدة والاحتياجات والحركات وتكلفة الأوردرات
 import { useState } from 'react'
 import { useApp } from '../../data/AppContext'
 import { Card, Check, Modal, Pill, Table, Tabs, Thumb } from '../../components/ui'
@@ -153,14 +152,9 @@ function JobCosts() {
 
 export default function Warehouse({ title = 'المخزن · خامات ورولات وألواح' }) {
   const { data, a } = useApp()
-  const [detailed, setDetailed] = useState(false)
   const [tab, setTab] = useState('balance')
   const [dialog, setDialog] = useState(null) // {type, id/material}
-  const [q, setQ] = useState('')
-  const [family, setFamily] = useState('')
   const hasJobs = data.jobs.length > 0
-  const mats = a.stockMaterials().filter((m) => m.inv)
-  const bal = balances(data)
   const close = () => setDialog(null)
 
   const dialogs = (
@@ -174,29 +168,6 @@ export default function Warehouse({ title = 'المخزن · خامات ورول
     </>
   )
 
-  if (!detailed) {
-    const rows = mats.filter((m) => (!family || m.family === family) && matches([matName(m), sizeOf(m), m.family].join(' '), q))
-    return (
-      <Card title="رصيد الخامات">
-        <div className="toolbar">
-          <input type="search" placeholder="الخامة، الماركة أو المقاس" value={q} onChange={(e) => setQ(e.target.value)} aria-label="بحث في المخزن" />
-          <select value={family} onChange={(e) => setFamily(e.target.value)} aria-label="الفئة">
-            <option value="">كل الفئات</option>
-            {unique(mats.map((m) => m.family)).map((f) => <option key={f}>{f}</option>)}
-          </select>
-          {a.invManage() && <button className="primary" onClick={() => setDialog({ type: 'receive' })}>+ وارد</button>}
-          <button onClick={() => setDetailed(true)}>إدارة المخزن والحركات</button>
-        </div>
-        <Table
-          head={['الخامة', 'الماركة', 'المقاس', 'التشطيب', 'الرصيد', '']}
-          rows={rows.map((m) => [m.name, m.inv.brand || '—', sizeOf(m), finishOf(m), money(matTotal(data, m.id, bal)) + ' ' + unitName(m), <button className="sm" onClick={() => setDialog({ type: 'units', id: m.id })}>الوحدات</button>])}
-          empty="لا توجد خامات. اضغط «إدارة المخزن والحركات» لإضافة أول خامة."
-        />
-        {dialogs}
-      </Card>
-    )
-  }
-
   const tabs = [
     ['balance', 'الرصيد والخامات'],
     ...(hasJobs ? [['needs', 'احتياجات وشراء']] : []),
@@ -204,7 +175,7 @@ export default function Warehouse({ title = 'المخزن · خامات ورول
     ...(hasJobs ? [['costs', 'تكلفة الأوردرات']] : []),
   ]
   return (
-    <Card title={title} actions={<button onClick={() => setDetailed(false)}>العودة إلى الأرصدة</button>}>
+    <Card title={title}>
       <p className="hint">إضافة الخامة ← تسجيل الوارد ← تحديد احتياج الأوردر ← نقل للمطبعة ← تسجيل المستخدم فعليًا. المقاسات المختلفة لا تختلط.</p>
       <div className="actions">
         {a.invManage() && (

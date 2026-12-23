@@ -73,7 +73,7 @@ export function moveOut(d, a, lotId, kind, qty, jobId, note) {
 
 // إضافة خامة جديدة أو تعديل مواصفاتها
 export function saveMaterial(d, a, id, f) {
-  check(a.invManage(), 'إضافة الخامات تحتاج صلاحية المدير')
+  check(a.invEdit(), 'إضافة الخامات تحتاج صلاحية المخزن')
   const existing = id ? getMat(d, id) : null
   const locked = existing && d.inventory.lots.some((l) => l.material === existing.id)
   check(f.name && f.family, 'اكتب اسم الخامة والفئة')
@@ -111,7 +111,7 @@ export function rememberChoices(d) {
 
 // وارد شراء أو رصيد افتتاحي
 export function receive(d, a, f) {
-  check(a.invManage(), 'تسجيل الوارد يحتاج صلاحية إدارة المخزن')
+  check(a.invEdit(), 'تسجيل الوارد يحتاج صلاحية إدارة المخزن')
   const m = getMat(d, f.material)
   check(m?.inv, 'اختار الخامة')
   check(f.code, 'اكتب كود الرول / الدفعة')

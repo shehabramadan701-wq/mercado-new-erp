@@ -2,9 +2,9 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../data/AppContext'
-import { Card, Check, Field, FormModal, Modal, NumberField, Select, Table } from '../components/ui'
+import { Card, Check, Field, FormModal, Modal, NumberField, Select, Table, Tabs } from '../components/ui'
 import { INCIDENT_HEADERS, KPI_HEADERS, REWORK_KINDS, approvedIncidents, bookMoney, incidentCells, incidents, jobExpenses, jobOf, kpiRows, orderRework, savePlan } from '../logic/books'
-import { books, fullCost, jobRevenue, monthResult, reportRows, timeCost } from '../logic/reports'
+import { books, fullCost, jobRevenue, latestPeriod, monthResult, reportRows, timeCost } from '../logic/reports'
 import { REPORT_GROUPS, reportSheets } from '../logic/reportSheets'
 import { day, monthOf } from '../logic/util'
 import { downloadWorkbook } from '../logic/xlsx'
@@ -49,47 +49,102 @@ export function ExportReports({ period: current, onClose }) {
   )
 }
 
+// تكاليف الشهر: كل بند بشريط يوضح حجمه من الإيراد
+function MonthTab({ r, plan }) {
+  const rows = Object.fromEntries(reportRows(r, plan))
+  const spent = [
+    ['تكلفة الشغل المباشرة', r.direct], ['مرتبات الشهر', r.payroll], ['المصاريف الشهرية', r.recurring], ['الإهلاك', r.depreciation],
+    ['النثريات', r.petty], ['تكاليف المدير', r.privateCost], ['خسائر إعادة التنفيذ', r.rework],
+  ]
+  const total = spent.reduce((s, [, v]) => s + v, 0)
+  const base = Math.max(r.revenue, total, 1)
+  const target = rows['هدف المبيعات للربح المطلوب']
+  const line = (label, value) => <div className="list-item" key={label}><span className="grow">{label}</span><b>{typeof value === 'number' ? bookMoney(value) : value}</b></div>
+  return (
+    <>
+      <div className="tiles">
+        <div className="tile"><span>إيراد الأوامر المسلّمة</span><strong>{bookMoney(r.revenue)}</strong><small className="muted">{r.jobs.length} أمر</small></div>
+        <div className="tile warn"><span>إجمالي التكاليف</span><strong>{bookMoney(total)}</strong></div>
+        <div className={'tile ' + (r.profit < 0 ? 'bad' : 'ok')}><span>{r.profit < 0 ? 'خسارة تقديرية' : 'ربح تقديري'}</span><strong><bdi dir="ltr">{bookMoney(r.profit)}</bdi></strong></div>
+        <div className="tile brand"><span>هدف المبيعات</span><strong>{typeof target === 'number' ? bookMoney(target) : 'لسه متحددش'}</strong>
+          {target > 0 && <small className="muted">وصلت {Math.round((r.revenue / target) * 100)}%</small>}</div>
+      </div>
+      <div className="grid2">
+        <Card title="الفلوس راحت فين">
+          {spent.map(([label, value]) => (
+            <div className="spend" key={label}>
+              <span>{label}</span><b>{bookMoney(value)}</b>
+              <div className="bar"><i style={{ width: (100 * value) / base + '%' }} /></div>
+            </div>
+          ))}
+        </Card>
+        <Card title="الأصول والسيولة">
+          {line('دفعات الأصول', r.paid)}
+          {line('أقساط مستحقة لسه متدفعتش', r.due)}
+          {line('مقابل بيع أو استبدال أصول', r.disposal)}
+          {line('هدف المبيعات لتغطية السيولة', rows['هدف المبيعات لتغطية السيولة'])}
+          <p className="hint">الأمر بيتحسب في شهر تسليمه. لو المرتبات متسجلة في الموظفين وفي بند ثابت، أوقف البند الثابت.</p>
+        </Card>
+      </div>
+      <Card title="تكاليف المدير">
+        <Table head={['التاريخ', 'البند', 'القيمة', 'البيان']} rows={r.expenses.filter((e) => e.private).map((e) => [e.date, <b className="item-name">{e.kind}</b>, bookMoney(e.value), e.note])} empty="مفيش تكاليف مسجلة في الشهر ده." />
+      </Card>
+    </>
+  )
+}
+
+function OrdersTab({ r }) {
+  const { data } = useApp()
+  return (
+    <Card title="ربحية كل أمر اتسلّم في الشهر">
+      <Table
+        head={['الأمر', 'العميل', 'الإيراد', 'العمالة', 'تكاليف مرتبطة', 'إعادة تنفيذ', 'الربح', 'النسبة']}
+        empty="مفيش أوامر اتسلّمت في الشهر ده."
+        rows={r.jobs.map((j) => {
+          const revenue = jobRevenue(j)
+          const profit = revenue - fullCost(data, j) - jobExpenses(data, j) - orderRework(data, j)
+          return [
+            j.code, <b className="item-name">{j.client}</b>, bookMoney(revenue), bookMoney(timeCost(j)), bookMoney(jobExpenses(data, j)), bookMoney(orderRework(data, j)),
+            <b className={profit < 0 ? 'text-bad' : 'text-ok'}><bdi dir="ltr">{bookMoney(profit)}</bdi></b>,
+            revenue ? <span className={'badge ' + (profit < 0 ? 'bad' : 'ok')}><bdi dir="ltr">{Math.round((100 * profit) / revenue)}%</bdi></span> : null,
+          ]
+        })}
+      />
+    </Card>
+  )
+}
+
+const REPORT_TABS = [['month', 'ملخص الشهر'], ['orders', 'ربحية الأوامر'], ['collect', 'التحصيل'], ['team', 'الموظفين وإعادة التنفيذ']]
+
 function ManagerDashboard() {
   const { data, a, commit } = useApp()
-  const navigate = useNavigate()
-  const [period, setPeriod] = usePeriod()
+  const [period, setPeriod] = useState(() => latestPeriod(data, monthOf(day()))) // آخر شهر فيه تسليمات
+  const [tab, setTab] = useState('month')
   const [dialog, setDialog] = useState('')
   const r = monthResult(data, period)
   const plan = books(data).plans?.[period] || {}
-  const kpi = kpiRows(data, period)
   return (
     <>
-      <Card title="لوحة المدير · الربحية والتارجت">
-        <div className="row">
-          <MonthControl period={period} onChange={setPeriod} />
-          <div className="actions">
-            <button className="primary" onClick={() => setDialog('plan')}>ضبط التارجت</button>
-            <button onClick={() => setDialog('expense')}>تسجيل تكلفة المدير</button>
-            <button onClick={() => setDialog('export')}>تصدير تقارير Excel</button>
-            <button onClick={() => setDialog('collections')}>مراجعة التحصيل</button>
-            <button onClick={() => navigate('/accounts/salaries')}>سلف وخصومات المرتبات</button>
-          </div>
-        </div>
-        <Table head={['المؤشر', 'القيمة']} rows={reportRows(r, plan).map(([name, value]) => [name, typeof value === 'number' ? bookMoney(value) : value])} />
-        <p className="muted" style={{ marginTop: 10 }}>الأوامر المسلّمة تُنسب لشهر التسليم المسجل أو ميعاد التسليم للأوامر القديمة. النتيجة تعتمد على التكاليف المدخلة. لو المرتبات متسجلة في الموظفين وفي بند ثابت، أوقف البند الثابت من التقرير.</p>
-      </Card>
-      <Card title="ربحية كل أمر">
-        <Table
-          head={['الأمر', 'العميل', 'الإيراد', 'العمالة المسجلة', 'تكاليف مرتبطة', 'إعادة التنفيذ', 'النتيجة التقديرية']}
-          rows={r.jobs.map((j) => [j.code, j.client, bookMoney(jobRevenue(j)), bookMoney(timeCost(j)), bookMoney(jobExpenses(data, j)), bookMoney(orderRework(data, j)), bookMoney(jobRevenue(j) - fullCost(data, j) - jobExpenses(data, j) - orderRework(data, j))])}
-        />
-      </Card>
-      <Card><CollectionSummary /></Card>
-      <Card title="إعادة التنفيذ والتوفير">
-        <Table head={INCIDENT_HEADERS} rows={approvedIncidents(data, period).map((i) => incidentCells(data, i, bookMoney))} />
-      </Card>
-      <Card title="تكاليف المدير">
-        <Table head={['التاريخ', 'البند', 'القيمة', 'البيان']} rows={r.expenses.filter((e) => e.private).map((e) => [e.date, e.kind, bookMoney(e.value), e.note])} />
-      </Card>
-      <Card title="أداء الموظفين">
-        <p className="muted">المهام والساعات حسب شهر التنفيذ. الخسائر والنقاط حسب الحالات المعتمدة.</p>
-        <Table head={KPI_HEADERS} rows={kpi.map(([name, dept, n, h, time, count, loss, saving, points]) => [name, dept, n, h, bookMoney(time), count, bookMoney(loss), bookMoney(saving), points])} />
-      </Card>
+      <div className="report-bar">
+        <MonthControl period={period} onChange={(m) => m && setPeriod(m)} />
+        <button className="add-item" onClick={() => setDialog('plan')}>ضبط التارجت</button>
+        <button onClick={() => setDialog('expense')}>+ تكلفة المدير</button>
+        <button onClick={() => setDialog('export')}>تصدير Excel</button>
+      </div>
+      <Tabs tabs={REPORT_TABS} value={tab} onChange={setTab} />
+      {tab === 'month' && <MonthTab r={r} plan={plan} />}
+      {tab === 'orders' && <OrdersTab r={r} />}
+      {tab === 'collect' && <Card actions={<button className="primary" onClick={() => setDialog('collections')}>مراجعة الفواتير</button>} title="التحصيل من العملاء"><CollectionSummary /></Card>}
+      {tab === 'team' && (
+        <>
+          <Card title="أداء الموظفين">
+            <Table head={KPI_HEADERS} rows={kpiRows(data, period).map(([name, dept, n, h, time, count, loss, saving, points]) => [<b className="item-name">{name}</b>, dept, n, h, bookMoney(time), count, bookMoney(loss), bookMoney(saving), points])} />
+          </Card>
+          <Card title="إعادة التنفيذ والتوفير">
+            <Table head={INCIDENT_HEADERS} rows={approvedIncidents(data, period).map((i) => incidentCells(data, i, bookMoney))} empty="مفيش حالات في الشهر ده." />
+          </Card>
+        </>
+      )}
       {dialog === 'plan' && (
         <FormModal title={'تارجت ' + period} onClose={() => setDialog('')} onSubmit={(f) => commit((d) => savePlan(d, a, period, f), 'تم حفظ التارجت')}>
           <NumberField label="الربح المطلوب" name="target" required defaultValue={plan.target ?? 0} />

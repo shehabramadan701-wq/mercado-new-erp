@@ -6,6 +6,7 @@ import { Card, Pill, Table, Tabs } from '../../components/ui'
 import { DONE, overdue, stageTone } from '../../logic/jobs'
 import { matches } from '../../logic/util'
 import JobDetails from './JobDetails'
+import JobForm from './JobForm'
 
 const SECTIONS = [['all', 'الكل'], ['open', 'قيد التنفيذ'], ['late', 'متأخر'], ['done', 'تم التسليم']]
 
@@ -31,6 +32,7 @@ export default function Jobs({ mode }) {
   const [section, setSection] = useState(params.get('show') || 'all')
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(null)
+  const [adding, setAdding] = useState(false)
 
   const design = mode === 'design'
   const jobs = a.visibleJobs()
@@ -40,13 +42,14 @@ export default function Jobs({ mode }) {
     .sort((x, y) => x.due.localeCompare(y.due))
 
   return (
-    <Card title={design ? 'أوامر التصميم' : 'قائمة أوامر الشغل'}>
+    <Card title={design ? 'أوامر التصميم' : 'قائمة أوامر الشغل'} actions={design && <button className="primary" onClick={() => setAdding(true)}>+ أمر جديد</button>}>
       <div className="toolbar">
         <input type="search" placeholder="ابحث بالعميل أو رقم الأمر" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="بحث في الأوامر" />
       </div>
       {!design && <Tabs tabs={SECTIONS} value={section} onChange={setSection} />}
       <JobsTable jobs={jobs} onOpen={setOpen} />
       {open && <JobDetails jobId={open} onClose={() => setOpen(null)} />}
+      {adding && <JobForm stage="تصميم" onClose={() => setAdding(false)} />}
     </Card>
   )
 }
