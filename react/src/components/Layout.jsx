@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
-  LayoutDashboard, Clock, Inbox, ClipboardList, Wallet, PenTool, Package, Columns3,
+  LayoutDashboard, Clock, Inbox, Wallet, PenTool, Package, Columns3,
   Users, TrendingUp, Download, Store, Plus, Menu, Moon, Sun, LogOut, ChevronDown, ChevronLeft,
 } from 'lucide-react'
 import { useApp } from '../data/AppContext'
@@ -13,11 +13,9 @@ const TITLES = {
   '/overview': 'لوحة المدير',
   '/today': 'شغل اليوم',
   '/requests': 'الطلبات والمعاينات',
-  '/jobs': 'أوامر الشغل',
   '/design': 'قسم التصميم',
   '/warehouse': 'المخزن · الإدارة والحركات',
   '/warehouse/details': 'المخزن التفصيلي',
-  '/board': 'متابعة الشغل',
   '/warehouse/count': 'الجرد السريع',
   '/team': 'الموارد البشرية · فريق العمل',
   '/backup': 'النسخ الاحتياطي',
@@ -30,6 +28,9 @@ const TITLES = {
   '/accounts/salaries': 'السلف والخصومات',
   '/accounts/finance': 'الحركات المالية',
 }
+
+// نفس التاب: اسمه «متابعة الشغل» عند المدير و«أوامر الشغل» عند الباقي
+export const jobsLabel = (a) => (a.isManager ? 'متابعة الشغل' : 'أوامر الشغل')
 
 export const canExpenses = (a) => a.can('dailyExpense') || a.canPrivateExpenses() || a.can('cashReview')
 
@@ -106,8 +107,7 @@ export default function Layout({ onSignOut }) {
         {a.isManager && item('/overview', 'لوحة المدير', LayoutDashboard)}
         {item('/today', 'شغل اليوم', Clock)}
         {(a.frontDesk() || a.accounting() || a.can('createOrder') || data.requests.some(a.intakeAccess)) && item('/requests', 'الطلبات والمعاينات', Inbox)}
-        {item('/jobs', 'أوامر الشغل', ClipboardList)}
-        {a.canBoard() && item('/board', 'متابعة الشغل', Columns3)}
+        {item('/jobs', jobsLabel(a), Columns3)}
 
         {(a.isManager || accounts.length || warehouse.length) && <small>الأقسام</small>}
         <NavGroup label="الحسابات" Icon={Wallet} base="/accounts" links={accounts} />
@@ -128,7 +128,7 @@ export default function Layout({ onSignOut }) {
       <div className="main">
         <header className="top">
           <button className="menu-btn" onClick={() => setMenuOpen(!menuOpen)} aria-label="القائمة"><Menu /></button>
-          <h1>{TITLES[pathname] || 'ميركادو'}</h1>
+          <h1>{pathname === '/jobs' ? jobsLabel(a) : TITLES[pathname] || 'ميركادو'}</h1>
           {a.canReceive() && (
             <button className="primary" onClick={() => setNewOrder(true)}>
               <Plus size={20} /> طلب جديد

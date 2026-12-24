@@ -63,7 +63,7 @@ export function Shortages({ j }) {
       {missing.map(({ e, item }) => (
         <div className="list-item" key={e.id}>
           <span className="grow"><b>{item.name}</b> · {e.note}</span>
-          {(a.canHandOver(j) || e.person === a.user) && <button className="sm add-service" onClick={() => save((d) => finishWork(d.jobs.find((x) => x.id === j.id), a.user, e.id), 'تم الاستكمال')}>تم استكمال المطلوب</button>}
+          {(a.inStage(j) || e.person === a.user) && <button className="sm add-service" onClick={() => save((d) => finishWork(d.jobs.find((x) => x.id === j.id), a.user, e.id), 'تم الاستكمال')}>تم استكمال المطلوب</button>}
         </div>
       ))}
     </fieldset>
@@ -80,7 +80,7 @@ export default function Workshop({ j, part }) {
   const types = kinds.map((k) => (k === 'block' ? SHORTAGE : WORK_ACTIONS[k]))
   const events = floor.events.filter((e) => types.includes(e.type)).filter((e) => !e.line || lines.some((i) => i.lineId === e.line)).slice().reverse()
   const last = events.find((e) => e.type === WORK_ACTIONS.deliver)
-  const canWork = a.canHandOver(j) || a.can('progress') || a.can('handoff') || a.can('trackLabor')
+  const canWork = a.inStage(j) || a.can('progress') || a.can('trackLabor')
   const nameOf = (e) => j.items.find((i) => i.lineId === e.line)?.name
   const act = (change, ok) => save((d) => change(d.jobs.find((x) => x.id === j.id)), ok)
   const packed = floor.bag.filter((b) => b.checked).length

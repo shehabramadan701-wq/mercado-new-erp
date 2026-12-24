@@ -1,5 +1,6 @@
 // متابعة الورشة على أمر الشغل: النواقص، تسليم الوردية، إعادة التنفيذ، شنطة التركيب، الصور، ودفعات التسليم
-import { DONE, STAGES, lineStage, log } from './jobs'
+import { DONE, STAGES, STAGE_DEPTS, lineStage, log, stepsOf } from './jobs'
+import { MANAGER } from './access'
 import { check, day, newId } from './util'
 
 export const WORK_ACTIONS = {
@@ -37,17 +38,63 @@ export function finishWork(j, by, id) {
   log(j, by, 'استكمال · ' + e.note)
 }
 
-// تسليم الشغل من قسم لقسم: بينقل المرحلة والمسؤول ويتسجل على طول من غير موافقة حد
+// ---------- الشغل واقف عند مين ----------
+// الموظف بيسلّم شغله بس، والسيستم بيوديه للمرحلة اللي بعدها. التحويل من حد لحد للمدير بس.
 const at = (stage) => STAGES.indexOf(stage)
 export const goesBack = (j, to) => at(to) < at(j.stage)
 export const needsClientOk = (j, to) => j.stage === 'موافقة العميل' && !goesBack(j, to) && j.ops?.designStatus !== 'اعتمد العميل التصميم'
-const DESIGN_STATUS = { 'تصميم': 'قيد التصميم', 'موافقة العميل': 'بانتظار موافقة العميل', 'إنتاج': 'استلمت المطبعة' }
+const DESIGN_STATUS = { 'تصميم': 'قيد التصميم', 'موافقة العميل': 'بانتظار موافقة العميل', 'إنتاج': 'استلمت المطبعة', 'تركيب': 'استلمت المطبعة' }
 
-export function handOver(j, by, { to, person, note, clientOk, receiver }) {
-  const from = j.stage
-  check(STAGES.includes(to) && to !== from, 'اختار الشغل رايح فين')
+// أول مرحلة بعد الحالية لسه ما خلصتش (اللي خلصت قبل كده بتتعدّى)
+export function nextStage(j) {
+  const steps = stepsOf(j)
+  return STAGES.slice(at(j.stage) + 1).find((s) => s === DONE || !steps[s]) || DONE
+}
+
+// مين هيستلم المرحلة: اللي كان ماسكها قبل كده، أو المسؤول الحالي لو من نفس القسم، أو أقل واحد في القسم عليه شغل، ولو القسم فاضي المدير يوزّعها
+export function receiverFor(d, j, stage) {
+  const team = d.staff.filter((p) => !p.system && p.depts?.some((x) => STAGE_DEPTS[stage]?.includes(x)))
+  const before = j.holders?.[stage]
+  if (before && d.staff.some((p) => p.name === before)) return before
+  if (team.some((p) => p.name === j.owner)) return j.owner
+  const load = (p) => d.jobs.filter((x) => x.owner === p.name && x.stage !== DONE).length
+  return team.sort((x, y) => load(x) - load(y))[0]?.name || MANAGER
+}
+
+// الموظف خلّص شغله: خطوته بتبقى خضرا والشغل بيروح للي بعده
+export function deliverWork(d, j, by, { note, clientOk, receiver }) {
+  check(j.owner === by && j.stage !== DONE, 'الشغل مش واقف عندك دلوقتي')
+  const to = nextStage(j)
+  const person = to === DONE ? '' : receiverFor(d, j, to)
   if (needsClientOk(j, to)) check(clientOk, 'لازم تأكيد موافقة العميل على التصميم')
-  if (goesBack(j, to)) check(note, 'اكتب سبب الرجوع')
+  j.steps = { ...stepsOf(j), [j.stage]: { by, at: day() } }
+  const text = to === DONE ? 'سلّم الشغل للعميل · استلمه ' + receiver : 'خلّص ' + j.stage + ' وراح الشغل إلى ' + to + ' · ' + person
+  place(j, by, { to, person, receiver, text, note, clientOk })
+  return { to, person }
+}
+
+// المدير بيحوّل الشغل لأي حد وأي مرحلة. لو رجع لمرحلة كانت خلصت بتطفي هي بس، واللي بعدها يفضل منوّر
+export function transferWork(j, a, { to, person, note, clientOk, receiver }) {
+  check(a.isManager, 'تحويل الشغل للمدير بس')
+  check(STAGES.includes(to), 'اختار الشغل رايح فين')
+  const from = j.stage
+  const back = goesBack(j, to)
+  if (to === from) check(to !== DONE && person !== j.owner, 'الشغل عند نفس الموظف. اختار حد تاني أو مرحلة تانية')
+  if (needsClientOk(j, to) && to !== from) check(clientOk, 'لازم تأكيد موافقة العميل على التصميم')
+  if (back) check(note, 'اكتب سبب الرجوع')
+  const steps = { ...stepsOf(j) }
+  if (from === DONE && to !== DONE) { delete steps[DONE]; delete j.closedOn }
+  for (const s of STAGES.slice(at(from), at(to))) steps[s] ??= { by: a.user, at: day() } // اتعدّت لقدام
+  delete steps[to]
+  j.steps = steps
+  const text = to === DONE ? 'سلّم الشغل للعميل · استلمه ' + receiver
+    : to === from ? 'حوّل شغل ' + from + ' من ' + j.owner + ' إلى ' + person
+      : back ? 'رجّع الشغل من ' + from + ' إلى ' + to + ' · ' + person : 'حوّل الشغل من ' + from + ' إلى ' + to + ' · ' + person
+  place(j, a.user, { to, person, receiver, text, note, clientOk })
+}
+
+function place(j, by, { to, person, receiver, text, note, clientOk }) {
+  const from = j.stage
   if (to === DONE) {
     check(receiver, 'اكتب اسم المستلم')
     for (const i of j.items) {
@@ -55,10 +102,13 @@ export function handOver(j, by, { to, person, note, clientOk, receiver }) {
       if (left > 0) addWork(j, by, 'deliver', { line: i.lineId, qty: left, note: receiver })
     }
     j.closedOn = day()
+    j.steps[DONE] = { by, at: day() }
   } else {
     check(person, 'اختار مين هيستلم الشغل')
+    j.holders = { ...j.holders, [from]: j.holders?.[from] || j.owner, [to]: person }
     j.owner = person
   }
+  j.since = day()
   for (const i of j.items) {
     if (i.stage === DONE && from !== DONE) continue // اتسلّم للعميل خلاص
     i.stage = to
@@ -68,12 +118,11 @@ export function handOver(j, by, { to, person, note, clientOk, receiver }) {
   j.stage = to
   j.ops ??= { work: [], visits: [], docs: [] }
   if (DESIGN_STATUS[to]) j.ops.designStatus = DESIGN_STATUS[to]
-  const target = to === DONE ? 'سلّم الشغل للعميل · استلمه ' + receiver : goesBack({ stage: from }, to) ? 'رجّع الشغل من ' + from + ' إلى ' + to + ' · ' + person : 'سلّم شغل ' + from + ' إلى ' + to + ' · ' + person
-  log(j, by, [target, clientOk && 'العميل وافق على التصميم', note].filter(Boolean).join(' · '), { from, to })
+  log(j, by, [text, clientOk && 'العميل وافق على التصميم', note].filter(Boolean).join(' · '), { from, to })
 }
 
-// آخر مرة قسم سلّم شغل المرحلة دي (مين وإمتى)
-export const handedBy = (j, stage) => j.history.findLast((h) => (h.from === stage && at(h.to) > at(stage)) || h.text.startsWith('نقل من ' + stage + ' إلى '))
+// الشغل واصل عند صاحبه من يوم إيه
+export const sinceOf = (j) => j.since || j.history?.findLast((h) => h.to === j.stage || h.text.endsWith(' إلى ' + j.stage))?.at.slice(0, 10) || j.releasedOn || ''
 
 // المتابعات اللي محتاجة حد يعملها: النواقص اللي ما خلصتش
 export const openWork = (jobs) => jobs.flatMap((j) => floorOf(j).events.filter((e) => !e.done && e.type === SHORTAGE).map((e) => ({ j, e })))

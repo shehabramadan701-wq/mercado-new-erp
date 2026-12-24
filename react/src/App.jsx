@@ -10,7 +10,7 @@ import Layout, { canExpenses } from './components/Layout'
 import Overview from './pages/Overview'
 import Today from './pages/Today'
 import Requests from './pages/requests/Requests'
-import Jobs from './pages/jobs/Jobs'
+import Design from './pages/jobs/Jobs'
 import Warehouse from './pages/warehouse/Warehouse'
 import QuickCount from './pages/warehouse/QuickCount'
 import Team from './pages/Team'
@@ -79,9 +79,9 @@ export default function App() {
           <Route path="overview" element={<Guard allow={(a) => a.isManager}><Overview /></Guard>} />
           <Route path="today" element={<Today />} />
           <Route path="requests" element={<Requests />} />
-          <Route path="jobs" element={<Jobs mode="jobs" />} />
-          <Route path="board" element={<Guard allow={(a) => a.canBoard()}><Board /></Guard>} />
-          <Route path="design" element={<Guard allow={(a) => a.canDesign()}><Jobs mode="design" /></Guard>} />
+          <Route path="jobs" element={<Board />} />
+          <Route path="board" element={<Navigate to="/jobs" replace />} />
+          <Route path="design" element={<Guard allow={(a) => a.canDesign()}><Design /></Guard>} />
           <Route path="warehouse" element={<Guard allow={(a) => a.canSeeWarehouse()}><Warehouse /></Guard>} />
           <Route path="warehouse/count" element={<Guard allow={(a) => a.canCount()}><QuickCount /></Guard>} />
           <Route path="warehouse/details" element={<Guard allow={(a) => a.canStockDetail()}><Moderator /></Guard>} />

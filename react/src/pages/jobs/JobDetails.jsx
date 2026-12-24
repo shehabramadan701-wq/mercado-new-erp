@@ -1,5 +1,5 @@
 // تفاصيل أمر الشغل — نفس المعلومات القديمة، متقسمة على تبويبات بدل زراير كتير فوق بعض
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useApp } from '../../data/AppContext'
 import { FormModal, Field, Modal, NumberField, Pill, Select, Table, Tabs, Thumb, usePrint } from '../../components/ui'
 import { cloneJob, log, offerLine, receiveLine, stageTone, updateLine } from '../../logic/jobs'
@@ -31,7 +31,7 @@ function Brief({ j }) {
 function History({ j }) {
   const { a, save } = useApp()
   const [comment, setComment] = useState('')
-  const canWrite = a.can('progress') || a.canHandOver(j)
+  const canWrite = a.can('progress') || a.inStage(j)
   return (
     <section className="card">
       <h3>سجل المتابعة</h3>
@@ -154,7 +154,7 @@ function Items({ j, onEdit, onClose }) {
       <details className="card">
         <summary>التسليم والتحويل بين الموظفين</summary>
         <Table head={['الصنف', 'عنوان التسليم', 'المستلم', 'التحويل']} rows={items.map((i) => [i.name, i.address || j.address || '—', i.receiver || '—', i.pending ? 'بانتظار ' + i.pending : '—'])} />
-        {a.can('handoff') && items.length > 0 && (
+        {a.isManager && items.length > 0 && (
           <div className="form" style={{ marginTop: 12 }}>
             <Select label="الصنف" options={items.map((i, k) => ({ value: k, label: i.name }))} value={handoff.index} onChange={(e) => setHandoff({ ...handoff, index: +e.target.value })} />
             <Select label="الموظف المستلِم" placeholder="اختار…" options={data.staff.map((p) => ({ value: p.name, label: staffLabel(p) }))} value={handoff.to} onChange={(e) => setHandoff({ ...handoff, to: e.target.value })} />
@@ -216,8 +216,8 @@ function Hours({ j }) {
   )
 }
 
-// شاشة كل قسم: اللي يخصه بس. board = الأمر مفتوح من لوحة متابعة الشغل، فبيزيد حركات الورشة
-function Panel({ j, part, board }) {
+// شاشة كل قسم: اللي يخصه بس
+function Panel({ j, part }) {
   const { a } = useApp()
   const canStock = a.canSeeWarehouse() && a.jobAccessible(j.id)
   if (part === 'accounts') {
@@ -245,7 +245,7 @@ function Panel({ j, part, board }) {
   )
   return (
     <>
-      {board && <Workshop key={part} j={j} part={part} />}
+      <Workshop key={part} j={j} part={part} />
       <OpsFile j={j} part={part} />
       {materials}
     </>
@@ -256,17 +256,19 @@ const PARTS = { design: 'التصميم', print: 'المطبعة', install: 'ا�
 const STAGE_PART = { 'تصميم': 'design', 'موافقة العميل': 'design', 'إنتاج': 'print', 'تركيب': 'install' }
 
 // المدير بيشوف تاب لكل قسم؛ والموظف بيشوف شغل قسمه على طول من غير تابات
-export default function JobDetails({ jobId, board, onClose }) {
+export default function JobDetails({ jobId, onClose }) {
   const { data, a } = useApp()
   const [tab, setTab] = useState('follow')
   const [editing, setEditing] = useState(false)
   const [changing, setChanging] = useState(false)
   const j = data.jobs.find((x) => x.id === jobId)
-  if (!j || !(a.isVisible(j) || a.accounting())) return null
+  const visible = !!j && (a.isVisible(j) || a.accounting())
+  useEffect(() => { if (!visible) onClose() }) // سلّم الشغل وبقى عند حد تاني: الشاشة بتقفل
+  if (!visible) return null
 
   const mine = { design: a.canDesign(), print: a.isManager || a.inDept('المطبعة'), install: a.isManager || a.inDept('التركيبات'), accounts: a.accounting() }
   let parts = Object.keys(PARTS).filter((k) => mine[k])
-  if (!parts.length && a.canHandOver(j) && STAGE_PART[j.stage]) parts = [STAGE_PART[j.stage]] // قسم جديد مالوش شاشة: بياخد شاشة المرحلة اللي هو فيها
+  if (!parts.length && a.inStage(j) && STAGE_PART[j.stage]) parts = [STAGE_PART[j.stage]] // قسم جديد مالوش شاشة: بياخد شاشة المرحلة اللي هو فيها
   const tabbed = parts.length > 1
 
   const items = <Items j={j} onEdit={() => setEditing(true)} onClose={onClose} />
@@ -284,14 +286,14 @@ export default function JobDetails({ jobId, board, onClose }) {
         <Pill tone={stageTone(j.stage)}>{j.code} · {j.stage}</Pill>
         <span className="muted">{j.client}</span>
         <span className="grow" />
-        {board && a.isManager && <button className="sm" onClick={() => setChanging(true)}>تعديل بيانات الأمر</button>}
+        {a.isManager && <button className="sm" onClick={() => setChanging(true)}>تعديل بيانات الأمر</button>}
       </div>
       <HandOver j={j} />
-      {board && <Shortages j={j} />}
+      <Shortages j={j} />
       {tabbed && <Tabs tabs={[['follow', 'ملخص الأمر'], ...parts.map((k) => [k, PARTS[k]])]} value={tab} onChange={setTab} />}
       {tabbed && tab !== 'follow'
-        ? <Panel j={j} part={tab} board={board} />
-        : <><Brief j={j} />{items}{!tabbed && parts[0] && <Panel j={j} part={parts[0]} board={board} />}{more}</>}
+        ? <Panel j={j} part={tab} />
+        : <><Brief j={j} />{items}{!tabbed && parts[0] && <Panel j={j} part={parts[0]} />}{more}</>}
       {changing && <JobForm job={j} onClose={() => setChanging(false)} />}
       {editing && <OrderEditor kind="job" recordId={j.id} onClose={() => setEditing(false)} />}
     </Modal>

@@ -1,14 +1,11 @@
-// قائمة أوامر الشغل (وكمان قسم التصميم)
+// قسم التصميم + جدول الأوامر المشترك
 import { useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
 import { useApp } from '../../data/AppContext'
-import { Card, Pill, Progress, Table, Tabs } from '../../components/ui'
-import { DONE, overdue, progressOf, stageTone } from '../../logic/jobs'
+import { Card, Pill, Progress, Table } from '../../components/ui'
+import { overdue, progressOf, stageTone } from '../../logic/jobs'
 import { matches } from '../../logic/util'
-import JobDetails from './JobDetails'
+import { JobWindow, useAllJobs } from '../board/allJobs'
 import JobForm from './JobForm'
-
-const SECTIONS = [['all', 'الكل'], ['open', 'قيد التنفيذ'], ['late', 'متأخر'], ['done', 'تم التسليم']]
 
 export function JobsTable({ jobs, onOpen }) {
   return (
@@ -27,29 +24,26 @@ export function JobsTable({ jobs, onOpen }) {
   )
 }
 
-export default function Jobs({ mode }) {
+export default function Design() {
   const { a } = useApp()
-  const [params] = useSearchParams()
-  const [section, setSection] = useState(params.get('show') || 'all')
+  const entries = useAllJobs()
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(null)
   const [adding, setAdding] = useState(false)
 
-  const design = mode === 'design'
-  const jobs = a.visibleJobs()
-    .filter((j) => !design || j.stage === 'تصميم' || a.myLines(j).some((i) => /تصميم/.test(i.stage)))
-    .filter((j) => section === 'all' || (section === 'late' ? overdue(j) : section === 'done' ? j.stage === DONE : j.stage !== DONE))
+  const jobs = entries
+    .filter((e) => e.a.isVisible(e.j) && (e.j.stage === 'تصميم' || e.a.myLines(e.j).some((i) => /تصميم/.test(i.stage))))
+    .map((e) => e.j)
     .filter((j) => matches([j.code, j.client, j.title, j.owner, ...j.items.map((i) => i.name)].join(' '), query))
     .sort((x, y) => x.due.localeCompare(y.due))
 
   return (
-    <Card title={design ? 'أوامر التصميم' : 'قائمة أوامر الشغل'} actions={design && <button className="primary" onClick={() => setAdding(true)}>+ أمر جديد</button>}>
+    <Card title="أوامر التصميم" actions={(a.isManager || a.can('createOrder')) && <button className="primary" onClick={() => setAdding(true)}>+ أمر جديد</button>}>
       <div className="toolbar">
         <input type="search" placeholder="ابحث بالعميل أو رقم الأمر" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="بحث في الأوامر" />
       </div>
-      {!design && <Tabs tabs={SECTIONS} value={section} onChange={setSection} />}
       <JobsTable jobs={jobs} onOpen={setOpen} />
-      {open && <JobDetails jobId={open} onClose={() => setOpen(null)} />}
+      {open && <JobWindow entry={entries.find((e) => e.j.id === open)} onClose={() => setOpen(null)} />}
       {adding && <JobForm stage="تصميم" onClose={() => setAdding(false)} />}
     </Card>
   )

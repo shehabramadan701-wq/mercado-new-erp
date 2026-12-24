@@ -9,8 +9,27 @@ export const STAGE_DEPTS = {
   'جديد': ['السكرتارية', 'المبيعات', 'الحسابات'], 'تصميم': ['التصميم'], 'موافقة العميل': ['التصميم', 'السكرتارية', 'المبيعات', 'الحسابات'],
   'إنتاج': ['المطبعة'], 'تركيب': ['التركيبات'],
 }
-// الإنجاز بيتحسب لوحده من المراحل اللي اتسلّمت
-export const progressOf = (j) => Math.round((100 * STAGES.indexOf(j.stage)) / (STAGES.length - 1))
+// الخطوات اللي خلصت، كل مرحلة لوحدها: {المرحلة: {by, at}}
+// الأوامر القديمة مفيهاش j.steps، فبنستنتجها من المرحلة الحالية والسجل
+export function stepsOf(j) {
+  if (j.steps) return j.steps
+  const now = STAGES.indexOf(j.stage)
+  const passed = (stage) => (j.history || []).findLast((h) => (h.from === stage && STAGES.indexOf(h.to) > STAGES.indexOf(stage)) || h.text.startsWith('نقل من ' + stage + ' إلى '))
+  return Object.fromEntries(STAGES.filter((s, k) => k < now || j.stage === DONE).map((s) => {
+    const h = passed(s)
+    return [s, { by: h?.by || '', at: h?.at.slice(0, 10) || (s === DONE && j.closedOn) || '' }]
+  }))
+}
+// الإنجاز بيتحسب لوحده من عدد الخطوات اللي خلصت
+export function progressOf(j) {
+  if (j.stage === DONE) return 100
+  const steps = stepsOf(j)
+  return Math.round((100 * STAGES.filter((s) => s !== DONE && s !== j.stage && steps[s]).length) / (STAGES.length - 1))
+}
+// رقم أمر جديد مش مستخدم في النظام ولا في اللوحة (stores.js بيوصّل القائمتين)
+let allJobs = () => []
+export const linkJobs = (fn) => { allJobs = fn }
+export const newJobCode = (d) => nextCode([...d.jobs, ...allJobs()], 'MC-')
 export const LEDGER_TYPES = ['تحصيل', 'مصروف', 'مكافأة', 'جزاء']
 
 export const overdue = (j) => j.due < day() && j.stage !== DONE
@@ -76,7 +95,7 @@ export function receiveLine(j, index, by) {
 export function cloneJob(data, j, by) {
   const n = structuredClone(j)
   Object.assign(n, {
-    id: newId(), code: nextCode(data.jobs, 'MC-'), stage: 'جديد', history: [], due: day(3),
+    id: newId(), code: newJobCode(data), stage: 'جديد', history: [], due: day(3), steps: undefined, holders: undefined, since: undefined,
     ops: { work: [], visits: [], docs: [], designStatus: 'قيد التصميم' }, closedOn: undefined, releasedOn: undefined,
   })
   n.items = n.items.map((i) => ({ ...i, delivered: 0, stage: 'جديد', block: '', pending: undefined, lineId: newId(), due: n.due }))
@@ -109,7 +128,7 @@ export function createJob(d, by, f, stage) {
   const size = f.w + ' × ' + f.h + ' سم'
   const spec = [size, f.material, f.notes].filter(Boolean).join(' · ')
   const j = {
-    id: newId(), code: nextCode(d.jobs, 'MC-'), title: f.title, client: f.client, contactId: '', owner: f.owner, stage,
+    id: newId(), code: newJobCode(d), title: f.title, client: f.client, contactId: '', owner: f.owner, stage,
     due: f.due, quantity: f.quantity, size, material: f.material, type: svc?.name || '', priority: f.priority, notes: f.notes, address: f.address,
     releasedOn: day(), history: [], charges: [], ops: { work: [], visits: [], docs: [], designStatus: 'قيد التصميم' },
     items: [{
@@ -123,8 +142,9 @@ export function createJob(d, by, f, stage) {
 }
 
 export function editJob(d, id, by, f) {
-  checkJob(d, f)
   const j = d.jobs.find((x) => x.id === id)
+  f = { ...f, owner: f.owner || j.owner } // المسؤول بيتغير من المدير بس
+  checkJob(d, f)
   Object.assign(j, { title: f.title, client: f.client, owner: f.owner, due: f.due, size: f.w + ' × ' + f.h + ' سم', material: f.material, priority: f.priority, notes: f.notes, address: f.address })
   log(j, by, 'تعديل بيانات أمر الشغل')
 }

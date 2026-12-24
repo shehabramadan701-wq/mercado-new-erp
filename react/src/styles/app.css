@@ -620,7 +620,7 @@ tbody .job-progress { min-width: 120px; }
 .mark-frame { position: relative; margin: 0; border-radius: 10px; overflow: hidden; }
 .mark-frame img, .mark-frame .img { width: 100%; display: block; }
 .mark-frame b { position: absolute; transform: translate(-50%, -50%); padding: 3px 10px; border-radius: 99px; background: var(--brand); color: #fff; font-size: .8rem; white-space: nowrap; }
-@media (min-width: 1800px) { .board { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; } .board-col > div { padding: 10px; } }
+@media (min-width: 1500px) { .board { grid-template-columns: repeat(4, minmax(0, 1fr)); } } /* 4 بس حتى في أكبر شاشة */
 @media (max-width: 1050px) { .board { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rights-grid { columns: 1; } }
 @media (max-width: 640px) { .board { grid-template-columns: 1fr; } .rights header { flex-wrap: wrap; } .rights header .grow { flex-basis: 100%; } .board-col > div { max-height: 420px; } }
 @media (max-width: 480px) {

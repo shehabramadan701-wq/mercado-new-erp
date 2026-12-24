@@ -21,7 +21,7 @@ export default function JobForm({ job, stage = 'جديد', onClose }) {
       <NumberField label="العرض (سم)" name="w" required defaultValue={w || ''} />
       <NumberField label="الطول (سم)" name="h" required defaultValue={h || ''} />
       <Field label="الخامة" name="material" list="jf-materials" defaultValue={job?.material} />
-      <Select label="المسؤول" name="owner" options={data.staff.map((p) => ({ value: p.name, label: staffLabel(p) }))} defaultValue={owner} />
+      {(!job || a.isManager) && <Select label="المسؤول" name="owner" options={data.staff.map((p) => ({ value: p.name, label: staffLabel(p) }))} defaultValue={owner} />}
       <Field label="ميعاد التسليم" name="due" type="date" required defaultValue={job?.due || day(3)} />
       <Select label="الأولوية" name="priority" options={PRIORITIES} defaultValue={job?.priority} />
       <Field label="عنوان التسليم" name="address" defaultValue={job?.address} />

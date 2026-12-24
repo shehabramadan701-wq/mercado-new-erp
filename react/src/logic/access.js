@@ -101,8 +101,10 @@ export function makeAccess(data, userName) {
   const visibleJobs = () => data.jobs.filter((j) => isManager || j.owner === userName || j.items?.some(ownLine))
   const isVisible = (j) => isManager || j.owner === userName || !!j.items?.some(ownLine)
   const myLines = (j) => (j.items || []).filter(ownLine)
-  // تسليم الشغل للقسم اللي بعده: المسؤول عن الأمر أو أي حد في قسم المرحلة، من غير موافقة حد
-  const canHandOver = (j) => isManager || (j.stage !== DONE && (j.owner === userName || !!STAGE_DEPTS[j.stage]?.some(inDept)))
+  // تسليم الشغل: للي الشغل واقف عنده بس. المدير بيحوّل، مش بيسلّم
+  const canDeliver = (j) => !isManager && j.stage !== DONE && j.owner === userName
+  // له علاقة بالمرحلة الحالية: المسؤول أو أي حد في قسمها
+  const inStage = (j) => isManager || (j.stage !== DONE && (j.owner === userName || !!STAGE_DEPTS[j.stage]?.some(inDept)))
   const editableOrder = (j) => isManager || (can('editOrder') && isVisible(j) && (j.items || []).every(ownLine))
   const intakeAccess = (r) =>
     (can('createOrder') && r.owner === userName) || frontDesk() || accounting() || r.survey?.owner === userName
@@ -164,7 +166,7 @@ export function makeAccess(data, userName) {
 
   return {
     user: userName, me, isManager, inDept, can, accounting, accountingReceiver, accountingQuoter, frontDesk,
-    ownLine, visibleJobs, isVisible, myLines, canHandOver, editableOrder, intakeAccess, canReceive,
+    ownLine, visibleJobs, isVisible, myLines, canDeliver, inStage, editableOrder, intakeAccess, canReceive,
     invManage, invUse, stockAdmin, canCount, stockAccess, stockMaterials, canSeeWarehouse, invJobs, jobAccessible,
     canPayroll, canAssets, canReviewCollections, canPrivateExpenses, canPerformance, operationalPanel,
     permittedReports, canManagementExport, canShowroom, canStockDetail, invEdit, canBoard, canDesign, home,

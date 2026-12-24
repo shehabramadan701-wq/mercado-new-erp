@@ -1,16 +1,17 @@
-// متابعة الشغل: لوحة بمراحل الشغل من أول ما يدخل لحد التسليم
-// ليها بيانات منفصلة (boardStore) ومش مربوطة بأوامر النظام؛ الربط لما نتفق على تفاصيله
-import { useCallback, useState } from 'react'
+// متابعة الشغل (عند المدير) = أوامر الشغل (عند الباقي): كل الأوامر على لوحة بمراحل الشغل
+// بتجمع أوامر النظام وأوامر اللوحة، وكل أمر بيتحفظ في بياناته (allJobs.jsx)
+import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { CalendarDays, Columns3, Rows3, UserRound } from 'lucide-react'
-import { AppProvider, useApp } from '../../data/AppContext'
+import { useApp } from '../../data/AppContext'
 import { boardStore } from '../../data/stores'
 import { Card, Pill, Progress, Table } from '../../components/ui'
 import { DONE, PRIORITIES, STAGES, overdue, progressOf } from '../../logic/jobs'
-import { makeAccess } from '../../logic/access'
 import { SHORTAGE, finishWork, floorOf, openWork } from '../../logic/workshop'
 import { matches } from '../../logic/util'
-import JobDetails from '../jobs/JobDetails'
+import { showError } from '../../components/ErrorAlert'
 import JobForm from '../jobs/JobForm'
+import { InStore, JobWindow, useAllJobs } from './allJobs'
 
 const URGENT = { 'عادية': 'plain', 'عالية': 'warn', 'عاجلة': 'bad' }
 const stageClass = (stage) => 'stage-' + STAGES.indexOf(stage)
@@ -33,23 +34,31 @@ function JobCard({ j, ownerName, onOpen }) {
   )
 }
 
-function BoardView() {
-  const { data, a, save } = useApp()
+export default function Board() {
+  const { data, a, notify } = useApp()
+  const [params] = useSearchParams()
+  const entries = useAllJobs()
   const [query, setQuery] = useState('')
   const [stage, setStage] = useState('')
   const [priority, setPriority] = useState('')
-  const [show, setShow] = useState('all') // all | open | late | done
+  const [show, setShow] = useState(['open', 'late', 'done'].find((x) => x === params.get('show')) || 'all') // all | open | late | done
   const [view, setView] = useState('board')
   const [open, setOpen] = useState(null)
   const [adding, setAdding] = useState(false)
 
-  const all = a.isManager || a.accounting() ? data.jobs : a.visibleJobs()
+  const all = entries.map((e) => e.j)
   const groups = { all, open: all.filter((j) => j.stage !== DONE), late: all.filter(overdue), done: all.filter((j) => j.stage === DONE) }
   const jobs = groups[show]
     .filter((j) => (!stage || j.stage === stage) && (!priority || j.priority === priority) && matches([j.title, j.client, j.code, j.owner, ...j.items.map((i) => i.name)].join(' '), query))
     .sort((x, y) => x.due.localeCompare(y.due))
   const nameOf = (name) => data.staff.find((p) => p.name === name)?.displayName || name
   const waiting = openWork(all).filter(({ e }) => a.isManager || e.person === a.user)
+  function finish(job, id) {
+    try {
+      entries.find((e) => e.j.id === job.id).store.update((d) => finishWork(d.jobs.find((x) => x.id === job.id), a.user, id))
+      notify('تم')
+    } catch (err) { showError(err.message) }
+  }
   const tile = (key, label, tone) => (
     <button className={'tile ' + tone} aria-pressed={show === key} onClick={() => setShow(key)}><span>{label}</span><strong>{groups[key].length}</strong></button>
   )
@@ -70,7 +79,7 @@ function BoardView() {
             rows={waiting.map(({ j, e }) => [
               j.code, <b>{e.note}</b>, nameOf(e.person), e.when,
               <div className="row tight">
-                <button className="sm add-service" onClick={() => save((d) => finishWork(d.jobs.find((x) => x.id === j.id), a.user, e.id), 'تم')}>تم</button>
+                <button className="sm add-service" onClick={() => finish(j, e.id)}>تم</button>
                 <button className="sm" onClick={() => setOpen(j.id)}>فتح الأمر</button>
               </div>,
             ])} />
@@ -110,19 +119,8 @@ function BoardView() {
           </div>
         )}
       </Card>
-      {open && <JobDetails jobId={open} board onClose={() => setOpen(null)} />}
-      {adding && <JobForm onClose={() => setAdding(false)} />}
+      {open && <JobWindow entry={entries.find((e) => e.j.id === open)} onClose={() => setOpen(null)} />}
+      {adding && <InStore store={boardStore}><JobForm onClose={() => setAdding(false)} /></InStore>}
     </>
-  )
-}
-
-export default function Board() {
-  const { data, a: main, notify } = useApp()
-  // نفس موظفين النظام وصلاحياتهم، بس على بيانات اللوحة
-  const accessFor = useCallback((d) => makeAccess({ ...d, staff: data.staff }, main.user), [data.staff, main.user])
-  return (
-    <AppProvider store={boardStore} accessFor={accessFor} notify={notify}>
-      <BoardView />
-    </AppProvider>
   )
 }

@@ -9,6 +9,16 @@ const BOARD_DEMO = 1 // زوّده لما تغيّر الأمثلة
 
 export function upgradeBoard(d) {
   if (d.board && d.board < BOARD_DEMO) return sampleBoard()
+  // مرة واحدة: أرقام أمثلة اللوحة كانت متكررة مع أمثلة النظام (MC-101...) فبقت MC-201...
+  if (!d.ownCodes) {
+    d.ownCodes = true
+    for (const j of d.jobs || []) {
+      const n = Number(j.id?.match(/^board-(\d+)$/)?.[1])
+      if (!n || j.code !== 'MC-' + n) continue
+      j.code = 'MC-' + (n + 100)
+      for (const m of d.inventory?.moves || []) if (m.job === j.id && m.note === 'صرف على MC-' + n) m.note = 'صرف على ' + j.code
+    }
+  }
   return upgradeMain(d)
 }
 
@@ -80,6 +90,7 @@ const JOBS = {
 export function sampleBoard() {
   const d = sampleMain() // الموظفين والخامات والمنتجات بس؛ الأوامر كلها أمثلة خاصة باللوحة
   d.board = BOARD_DEMO
+  d.ownCodes = true
   d.jobs = []
   d.requests = []
   d.ledger = []
@@ -96,7 +107,7 @@ export function sampleBoard() {
     const client = CLIENTS[ci]
     const m = d.materials.find((x) => x.id === matId)
     const id = 'board-' + ++n
-    const code = 'MC-' + n
+    const code = 'MC-' + (n + 100)
     const done = stage === DONE
     const opened = Math.min(dueIn, 0) - 12 + s
     const due = day(dueIn)

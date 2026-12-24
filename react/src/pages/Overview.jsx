@@ -7,15 +7,16 @@ import { DONE, overdue } from '../logic/jobs'
 import { books, latestPeriod, monthResult, reportRows } from '../logic/reports'
 import { day, money, monthOf } from '../logic/util'
 import { JobsTable } from './jobs/Jobs'
-import JobDetails from './jobs/JobDetails'
+import { JobWindow, useAllJobs } from './board/allJobs'
 
 export default function Overview() {
-  const { data, a } = useApp()
+  const { data } = useApp()
   const [period, setPeriod] = useState(() => latestPeriod(data, monthOf(day())))
   const [open, setOpen] = useState(null)
   const r = monthResult(data, period)
   const plan = books(data).plans?.[period] || {}
-  const jobs = a.visibleJobs()
+  const entries = useAllJobs() // نفس قائمة تاب متابعة الشغل
+  const jobs = entries.map((e) => e.j)
   const opened = jobs.filter((j) => j.stage !== DONE)
   const late = opened.filter(overdue)
   const target = reportRows(r, plan).find(([label]) => label === 'هدف المبيعات للربح المطلوب')?.[1]
@@ -68,7 +69,7 @@ export default function Overview() {
       <Card title="أقرب التسليمات" actions={<Link className="btn" to="/jobs">كل الأوامر ←</Link>}>
         <JobsTable jobs={opened.sort((x, y) => x.due.localeCompare(y.due)).slice(0, 6)} onOpen={setOpen} />
       </Card>
-      {open && <JobDetails jobId={open} onClose={() => setOpen(null)} />}
+      {open && <JobWindow entry={entries.find((e) => e.j.id === open)} onClose={() => setOpen(null)} />}
     </>
   )
 }
