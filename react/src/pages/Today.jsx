@@ -4,24 +4,17 @@ import { useApp } from '../data/AppContext'
 import { Card, Pill, Table } from '../components/ui'
 import { DONE, receiveLine, stageTone } from '../logic/jobs'
 import { day } from '../logic/util'
-import { showError } from '../components/ErrorAlert'
-import { JobWindow, useAllJobs } from './board/allJobs'
+import JobDetails from './jobs/JobDetails'
 import TeamVisits from './TeamVisits'
 
 export default function Today() {
-  const { a, notify } = useApp()
+  const { data, a, save } = useApp()
   const [open, setOpen] = useState(null)
-  const entries = useAllJobs(true)
-  const rows = entries
-    .flatMap(({ j, a: access }) => access.myLines(j).filter((i) => i.stage !== DONE).map((i) => ({ j, i })))
+  const rows = data.jobs
+    .flatMap((j) => a.myLines(j).filter((i) => i.stage !== DONE).map((i) => ({ j, i })))
     .sort((x, y) => String(x.i.due).localeCompare(String(y.i.due)))
-  const incoming = entries.flatMap(({ j, store }) => j.items.map((i, k) => ({ j, i, k, store })).filter(({ i }) => i.pending === a.user))
-  function receive(store, j, k) {
-    try {
-      store.update((d) => receiveLine(d.jobs.find((x) => x.id === j.id), k, a.user))
-      notify('تم استلام الصنف')
-    } catch (err) { showError(err.message) }
-  }
+  const incoming = data.jobs.flatMap((j) => j.items.map((i, k) => ({ j, i, k })).filter(({ i }) => i.pending === a.user))
+  const receive = (j, k) => save((d) => receiveLine(d.jobs.find((x) => x.id === j.id), k, a.user), 'تم استلام الصنف')
 
   const today = day()
   const late = rows.filter(({ i }) => i.due && i.due < today).length
@@ -44,12 +37,12 @@ export default function Today() {
       {incoming.length > 0 && (
         <Card title="بانتظار استلامك">
           <Table className="pretty" head={['الأوردر', 'الصنف', 'العميل', 'محوّل من', '']}
-            rows={incoming.map(({ j, i, k, store }) => [
+            rows={incoming.map(({ j, i, k }) => [
               <span key="c" className="code-chip">{j.code}</span>,
               <b key="n">{i.name}</b>,
               j.client,
               i.owner,
-              <button key="b" className="primary sm" onClick={() => receive(store, j, k)}>تأكيد الاستلام</button>,
+              <button key="b" className="primary sm" onClick={() => receive(j, k)}>تأكيد الاستلام</button>,
             ])} />
         </Card>
       )}
@@ -66,7 +59,7 @@ export default function Today() {
             <button key="o" className="sm" onClick={() => setOpen(j.id)}>فتح الأوردر</button>,
           ])} />
       </Card>
-      {open && <JobWindow entry={entries.find((e) => e.j.id === open)} onClose={() => setOpen(null)} />}
+      {open && <JobDetails jobId={open} onClose={() => setOpen(null)} />}
     </>
   )
 }

@@ -1,6 +1,8 @@
 // البيانات الأولية
 // emptyMain: نظام فاضي فيه المدير بس.  sampleMain: بيانات تجريبية للتجربة (نفس أمثلة النسخة القديمة).
 import { MANAGER, MODERATOR_DEPT, SHOWROOM_DEPT, fullRights } from '../logic/access'
+import { mergeBoard } from '../logic/mergeBoard'
+import { sampleBoard } from './boardSeed'
 
 export const MAIN_KEY = 'mercado-workshop-preview-nov-v1' // نفس مفتاح النسخة القديمة عشان النسخ الاحتياطية تشتغل
 export const SHOWROOM_KEY = 'mercado-showroom-v1'
@@ -18,6 +20,7 @@ export function emptyMain() {
     staffDepartments: [SHOWROOM_DEPT, MODERATOR_DEPT],
     tabRights: true,
     fineRights: true,
+    boardMerged: true,
     ledger: [],
     materials: [],
     services: [],
@@ -70,9 +73,9 @@ function addFineRights(d) {
 // يكمّل أي خانات ناقصة في نسخة قديمة
 export function upgradeMain(d) {
   // البيانات التجريبية القديمة (أوامرها ليها أرقام ثابتة زي job-101) بتتحدث لوحدها لآخر نسخة
-  if ((d.demo || 0) < MAIN_DEMO && d.jobs?.some((j) => j.id === 'job-101')) return sampleMain()
+  if ((d.demo || 0) < MAIN_DEMO && d.jobs?.some((j) => j.id === 'job-101')) return sampleBase()
   const base = emptyMain()
-  for (const k of Object.keys(base)) if (!['tabRights', 'fineRights'].includes(k)) d[k] ??= base[k]
+  for (const k of Object.keys(base)) if (!['tabRights', 'fineRights', 'boardMerged'].includes(k)) d[k] ??= base[k]
   d.inventory.lots ??= []
   d.inventory.moves ??= []
   d.inventory.needs ??= []
@@ -98,6 +101,13 @@ export function upgradeShowroom(d) {
 }
 
 export function sampleMain() {
+  const d = sampleBase()
+  mergeBoard(d, sampleBoard(sampleBase()))
+  return d
+}
+
+// من غير أمثلة اللوحة: stores.js بيضم عليها أوامر اللوحة المتسجلة على الجهاز، أو الأمثلة لو مفيش
+export function sampleBase() {
   const d = emptyMain()
   d.demo = MAIN_DEMO
   // الشهور بتمشي مع النهارده: M1 قبل شهرين، M2 الشهر اللي فات، M3 الشهر الحالي
@@ -317,7 +327,7 @@ export function sampleMain() {
   )
   books.incidents.push({ id: 'i2', job: 'job-105', kind: 'employee', employee: 'كريم', date: dec + '02', cost: 220, note: 'إعادة طباعة بسبب خطأ في المقاس', points: -2, approved: true, by: MANAGER })
   books.salaryItems.push({ id: 's3', employee: 'سارة', kind: 'advance', date: dec + '07', start: M3, amount: 1000, note: 'سلفة على المرتب', deductions: [] })
-  d.tabRights = d.fineRights = false
+  d.tabRights = d.fineRights = d.boardMerged = false
   addTabRights(d)
   addFineRights(d)
   return d

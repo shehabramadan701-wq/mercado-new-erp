@@ -26,10 +26,7 @@ export function progressOf(j) {
   const steps = stepsOf(j)
   return Math.round((100 * STAGES.filter((s) => s !== DONE && s !== j.stage && steps[s]).length) / (STAGES.length - 1))
 }
-// رقم أمر جديد مش مستخدم في النظام ولا في اللوحة (stores.js بيوصّل القائمتين)
-let allJobs = () => []
-export const linkJobs = (fn) => { allJobs = fn }
-export const newJobCode = (d) => nextCode([...d.jobs, ...allJobs()], 'MC-')
+export const newJobCode = (d) => nextCode(d.jobs, 'MC-')
 export const LEDGER_TYPES = ['تحصيل', 'مصروف', 'مكافأة', 'جزاء']
 
 export const overdue = (j) => j.due < day() && j.stage !== DONE

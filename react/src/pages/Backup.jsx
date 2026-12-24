@@ -1,8 +1,9 @@
 // النسخ الاحتياطي: تصدير واستيراد كل البيانات (النظام الرئيسي والمعرض)
 import { useApp } from '../data/AppContext'
 import { Card } from '../components/ui'
-import { boardStore, showroomStore } from '../data/stores'
-import { sampleBoard } from '../data/boardSeed'
+import { forgetOldBoard, showroomStore } from '../data/stores'
+import { upgradeBoard } from '../data/boardSeed'
+import { mergeBoard } from '../logic/mergeBoard'
 import { emptyMain, emptyShowroom, sampleMain, sampleShowroom } from '../data/seed'
 import { day, download } from '../logic/util'
 import { askConfirm } from '../components/ErrorAlert'
@@ -23,6 +24,13 @@ export default function Backup() {
     try {
       const next = await readJson(file)
       check(next)
+      // نسخة قديمة من لوحة المتابعة أيام ما كانت منفصلة: أوامرها بتتضاف ومفيش حاجة بتتمسح
+      if (next.board) {
+        if (!(await askConfirm('دي نسخة لوحة المتابعة القديمة. أوامرها هتتضاف على أوامر النظام، ومفيش حاجة هتتمسح.', { title: 'إضافة أوامر اللوحة؟', ok: 'ضيف الأوامر', danger: false }))) return
+        let count = 0
+        target.update((d) => { count = mergeBoard(d, upgradeBoard(next)) })
+        return notify(count ? 'تمت إضافة ' + count + ' أمر شغل' : 'كل أوامر النسخة دي موجودة بالفعل')
+      }
       if (!(await askConfirm('استيراد النسخة هيستبدل البيانات الحالية بالكامل.', { title: 'استيراد النسخة؟', ok: 'استبدل البيانات' }))) return
       target.replace(next)
       notify('تم استيراد النسخة')
@@ -34,6 +42,7 @@ export default function Backup() {
   async function reset(target, empty, label) {
     if (!(await askConfirm('هيتم مسح كل بيانات ' + label + ' والبدء من جديد. صدّرت نسخة احتياطية الأول؟', { title: 'مسح كل البيانات؟', ok: 'امسح' }))) return
     if (window.prompt('اكتب كلمة: مسح') !== 'مسح') return
+    if (target === store) forgetOldBoard()
     target.replace(empty())
     notify('تم مسح البيانات')
   }
@@ -53,15 +62,6 @@ export default function Backup() {
         <div className="actions">
           <button onClick={() => download('Mercado-showroom-' + day() + '.json', JSON.stringify(showroomStore.get()))}>تصدير نسخة المعرض</button>
           <label className="btn">استيراد نسخة المعرض<input type="file" hidden accept=".json,application/json" onChange={(e) => restore(e, showroomStore, (d) => { if (!d.items) throw new Error('الملف ده مش نسخة المعرض') })} /></label>
-        </div>
-      </Card>
-      <Card title="بيانات لوحة متابعة الشغل">
-        <p>اللوحة لسه منفصلة عن أوامر النظام، فليها نسخة لوحدها.</p>
-        <div className="actions">
-          <button onClick={() => download('Mercado-board-' + day() + '.json', JSON.stringify(boardStore.get()))}>تصدير نسخة اللوحة</button>
-          <label className="btn">استيراد نسخة اللوحة<input type="file" hidden accept=".json,application/json" onChange={(e) => restore(e, boardStore, (d) => { if (!Array.isArray(d.jobs)) throw new Error('الملف ده مش نسخة اللوحة') })} /></label>
-          <button className="danger" onClick={() => reset(boardStore, () => ({ ...sampleBoard(), jobs: [], ledger: [] }), 'لوحة متابعة الشغل')}>مسح أوامر اللوحة</button>
-          <button onClick={() => reset(boardStore, sampleBoard, 'لوحة متابعة الشغل')}>تحميل بيانات تجريبية للوحة</button>
         </div>
       </Card>
       <Card title="البدء من جديد">

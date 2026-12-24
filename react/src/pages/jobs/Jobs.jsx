@@ -4,7 +4,7 @@ import { useApp } from '../../data/AppContext'
 import { Card, Pill, Progress, Table } from '../../components/ui'
 import { overdue, progressOf, stageTone } from '../../logic/jobs'
 import { matches } from '../../logic/util'
-import { JobWindow, useAllJobs } from '../board/allJobs'
+import JobDetails from './JobDetails'
 import JobForm from './JobForm'
 
 export function JobsTable({ jobs, onOpen }) {
@@ -26,14 +26,12 @@ export function JobsTable({ jobs, onOpen }) {
 
 export default function Design() {
   const { a } = useApp()
-  const entries = useAllJobs()
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(null)
   const [adding, setAdding] = useState(false)
 
-  const jobs = entries
-    .filter((e) => e.a.isVisible(e.j) && (e.j.stage === 'تصميم' || e.a.myLines(e.j).some((i) => /تصميم/.test(i.stage))))
-    .map((e) => e.j)
+  const jobs = a.visibleJobs()
+    .filter((j) => j.stage === 'تصميم' || a.myLines(j).some((i) => /تصميم/.test(i.stage)))
     .filter((j) => matches([j.code, j.client, j.title, j.owner, ...j.items.map((i) => i.name)].join(' '), query))
     .sort((x, y) => x.due.localeCompare(y.due))
 
@@ -43,7 +41,7 @@ export default function Design() {
         <input type="search" placeholder="ابحث بالعميل أو رقم الأمر" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="بحث في الأوامر" />
       </div>
       <JobsTable jobs={jobs} onOpen={setOpen} />
-      {open && <JobWindow entry={entries.find((e) => e.j.id === open)} onClose={() => setOpen(null)} />}
+      {open && <JobDetails jobId={open} onClose={() => setOpen(null)} />}
       {adding && <JobForm stage="تصميم" onClose={() => setAdding(false)} />}
     </Card>
   )

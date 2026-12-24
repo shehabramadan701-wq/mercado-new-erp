@@ -1,17 +1,14 @@
 // متابعة الشغل (عند المدير) = أوامر الشغل (عند الباقي): كل الأوامر على لوحة بمراحل الشغل
-// بتجمع أوامر النظام وأوامر اللوحة، وكل أمر بيتحفظ في بياناته (allJobs.jsx)
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { CalendarDays, Columns3, Rows3, UserRound } from 'lucide-react'
 import { Can, useApp } from '../../data/AppContext'
-import { boardStore } from '../../data/stores'
 import { Card, Pill, Progress, Table } from '../../components/ui'
 import { DONE, PRIORITIES, STAGES, overdue, progressOf } from '../../logic/jobs'
 import { SHORTAGE, finishWork, floorOf, openWork } from '../../logic/workshop'
 import { matches } from '../../logic/util'
-import { showError } from '../../components/ErrorAlert'
 import JobForm from '../jobs/JobForm'
-import { InStore, JobWindow, useAllJobs } from './allJobs'
+import JobDetails from '../jobs/JobDetails'
 
 const URGENT = { 'عادية': 'plain', 'عالية': 'warn', 'عاجلة': 'bad' }
 const stageClass = (stage) => 'stage-' + STAGES.indexOf(stage)
@@ -35,9 +32,8 @@ function JobCard({ j, ownerName, onOpen }) {
 }
 
 export default function Board() {
-  const { data, a, notify } = useApp()
+  const { data, a, save } = useApp()
   const [params] = useSearchParams()
-  const entries = useAllJobs()
   const [query, setQuery] = useState('')
   const [stage, setStage] = useState('')
   const [priority, setPriority] = useState('')
@@ -46,19 +42,14 @@ export default function Board() {
   const [open, setOpen] = useState(null)
   const [adding, setAdding] = useState(false)
 
-  const all = entries.map((e) => e.j)
+  const all = a.invJobs() // الحسابات بتشوف الكل، والباقي شغلهم
   const groups = { all, open: all.filter((j) => j.stage !== DONE), late: all.filter(overdue), done: all.filter((j) => j.stage === DONE) }
   const jobs = groups[show]
     .filter((j) => (!stage || j.stage === stage) && (!priority || j.priority === priority) && matches([j.title, j.client, j.code, j.owner, ...j.items.map((i) => i.name)].join(' '), query))
     .sort((x, y) => x.due.localeCompare(y.due))
   const nameOf = (name) => data.staff.find((p) => p.name === name)?.displayName || name
   const waiting = openWork(all).filter(({ e }) => a.isManager || e.person === a.user)
-  function finish(job, id) {
-    try {
-      entries.find((e) => e.j.id === job.id).store.update((d) => finishWork(d.jobs.find((x) => x.id === job.id), a.user, id))
-      notify('تم')
-    } catch (err) { showError(err.message) }
-  }
+  const finish = (job, id) => save((d) => finishWork(d.jobs.find((x) => x.id === job.id), a.user, id), 'تم')
   const tile = (key, label, tone) => (
     <button className={'tile ' + tone} aria-pressed={show === key} onClick={() => setShow(key)}><span>{label}</span><strong>{groups[key].length}</strong></button>
   )
@@ -119,8 +110,8 @@ export default function Board() {
           </div>
         )}
       </Card>
-      {open && <JobWindow entry={entries.find((e) => e.j.id === open)} onClose={() => setOpen(null)} />}
-      {adding && <InStore store={boardStore}><JobForm onClose={() => setAdding(false)} /></InStore>}
+      {open && <JobDetails jobId={open} onClose={() => setOpen(null)} />}
+      {adding && <JobForm onClose={() => setAdding(false)} />}
     </>
   )
 }

@@ -1,14 +1,11 @@
-// بيانات لوحة «متابعة الشغل»: منفصلة عن النظام الرئيسي لحد ما نتفق نربطها إزاي
+// أمثلة أوامر الشغل بكل تفاصيلها، ومعاها قراءة بيانات اللوحة القديمة أيام ما كانت منفصلة (بتتضم من logic/mergeBoard.js)
 import { DONE, STAGES } from '../logic/jobs'
 import { SHORTAGE, WORK_ACTIONS } from '../logic/workshop'
 import { day } from '../logic/util'
-import { sampleMain, upgradeMain } from './seed'
 
 export const BOARD_KEY = 'mercado-board-v1'
-const BOARD_DEMO = 1 // زوّده لما تغيّر الأمثلة
 
 export function upgradeBoard(d) {
-  if (d.board && d.board < BOARD_DEMO) return sampleBoard()
   // مرة واحدة: أرقام أمثلة اللوحة كانت متكررة مع أمثلة النظام (MC-101...) فبقت MC-201...
   if (!d.ownCodes) {
     d.ownCodes = true
@@ -19,7 +16,12 @@ export function upgradeBoard(d) {
       for (const m of d.inventory?.moves || []) if (m.job === j.id && m.note === 'صرف على MC-' + n) m.note = 'صرف على ' + j.code
     }
   }
-  return upgradeMain(d)
+  // خسائر الأمثلة كانت بسعر القطعة كلها، فكانت هتبوّظ ربح الشهر بعد الضم
+  // (لو حد عدّل التكلفة بإيده بتفضل زي ما كتبها)
+  for (const i of d.companyBooks?.incidents || []) {
+    if (/^board-\d+-i$/.test(i.id) && i.cost === d.jobs.find((j) => j.id === i.job)?.items[0]?.unitCost) i.cost = Math.min(i.cost, 250)
+  }
+  return d
 }
 
 // صورة بسيطة بدل صور التصميم والموقع الحقيقية
@@ -87,10 +89,8 @@ const JOBS = {
   ],
 }
 
-export function sampleBoard() {
-  const d = sampleMain() // الموظفين والخامات والمنتجات بس؛ الأوامر كلها أمثلة خاصة باللوحة
-  d.board = BOARD_DEMO
-  d.ownCodes = true
+// d: بيانات تجريبية للنظام، بناخد منها الموظفين والخامات والمنتجات بس
+export function sampleBoard(d) {
   d.jobs = []
   d.requests = []
   d.ledger = []
@@ -177,7 +177,7 @@ export function sampleBoard() {
     })
 
     d.ledger.push({ id: id + '-pay', job: id, type: 'تحصيل', date: day(opened + 1), value: Math.round(value / 2), detail: 'عربون REC-' + n, by: 'نورا', ...(done && { invoice: id + '-inv' }) })
-    d.companyBooks.incidents.push({ id: id + '-i', job: id, kind: 'general', employee: '', date: day(opened + 3), cost: Math.max(20, unitCost), note: 'إعادة قطعة بسبب فرق درجة لون', points: 0, approved: true, by: 'محمود' })
+    d.companyBooks.incidents.push({ id: id + '-i', job: id, kind: 'general', employee: '', date: day(opened + 3), cost: Math.min(250, Math.max(20, unitCost)), note: 'إعادة قطعة بسبب فرق درجة لون', points: 0, approved: true, by: 'محمود' })
     d.inventory.needs.push({ id: id + '-n', job: id, material: matId, qty: m.inv.type === 'sheet' ? 2 : 6, mode: 'base', note: w + ' × ' + h + ' سم' })
     // استهلاك فعلي من رصيد موجود
     const lot = d.inventory.lots.filter((l) => l.material === matId).find((l) => d.inventory.moves.filter((x) => x.lot === l.id).reduce((t, x) => t + x.delta, 0) >= (m.inv.type === 'sheet' ? 1 : 4))
