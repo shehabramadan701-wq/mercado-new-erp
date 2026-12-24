@@ -564,6 +564,13 @@ dialog.swal.info .primary { background: var(--brand); border-color: var(--brand)
 .lot-unit:hover { border-color: var(--info); background: var(--info-soft); }
 .lot-unit .bar { width: 100%; height: 6px; }
 .lot-unit > small { display: flex; align-items: center; gap: 4px; }
+@media (max-width: 640px) {
+  .lot-list { max-height: 60vh; padding: 8px; }
+  .lot-list .lot-head { flex-wrap: wrap; row-gap: 6px; }
+  .lot-head .grow { flex: 1 0 calc(100% - 40px); }
+  .lot-total { display: flex; gap: 8px; align-items: baseline; margin-inline-start: 28px; }
+  .lot-head .badge { order: 1; }
+}
 
 /* ---------- الجرد السريع والتقارير ---------- */
 .count-input { width: 130px; text-align: center; font-weight: 700; }
