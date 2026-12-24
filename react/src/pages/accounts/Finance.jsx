@@ -1,7 +1,7 @@
 // الحركات المالية وربحية الأوردرات + حساب الأوردر (تسعير وتكاليف الأصناف)
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useApp } from '../../data/AppContext'
+import { Can, useApp } from '../../data/AppContext'
 import { Card, Field, FormModal, NumberField, Select, Table, usePrint } from '../../components/ui'
 import { LEDGER_TYPES, extras, ledgerSum, log, sales } from '../../logic/jobs'
 import { fullCost, jobRevenue } from '../../logic/reports'
@@ -20,7 +20,7 @@ export function PricingForm({ jobId, onClose }) {
   const [items, setItems] = useState(() => j.items.map((i) => ({ unitCost: i.unitCost || 0, price: i.price || 0 })))
   const [charges, setCharges] = useState(() => structuredClone(extras(j)))
   const [preset, setPreset] = useState({ name: '', cost: 0, sale: 0 })
-  if (!a.accounting()) return null
+  if (!a.can('orderPricing')) return null
   const draft = { items: j.items.map((i, k) => ({ ...i, ...items[k] })), charges }
   const cost = draft.items.reduce((s, i) => s + i.qty * (Number(i.unitCost) || 0), 0) + charges.reduce((s, x) => s + x.qty * x.cost, 0)
   const setItem = (k, key, v) => setItems(items.map((x, n) => (n === k ? { ...x, [key]: v } : x)))
@@ -68,7 +68,7 @@ export function PricingForm({ jobId, onClose }) {
           <button type="button" className="sm danger" style={{ alignSelf: 'end' }} onClick={async () => (await confirmDelete('البند ده')) && setCharges(charges.filter((_, n) => n !== k))}>إزالة</button>
         </div>
       ))}
-      <details className="full">
+      {a.can('presetCost') && <details className="full">
         <summary>حفظ بند متكرر أو تعديل سعره الافتراضي</summary>
         <div className="form">
           <Field label="اسم البند" value={preset.name} onChange={(e) => setPreset({ ...preset, name: e.target.value })} />
@@ -85,7 +85,7 @@ export function PricingForm({ jobId, onClose }) {
             }, 'تم حفظ البند المتكرر')
           }}>حفظ في القائمة</button>
         </div>
-      </details>
+      </details>}
       <p className="full notice">إجمالي البيع {money(sales(draft))} ج.م　·　إجمالي التكلفة المسجّلة {money(cost)} ج.م</p>
     </FormModal>
   )
@@ -155,18 +155,18 @@ export default function Finance() {
           <select value={pricedJob} onChange={(e) => setPricedJob(e.target.value)} aria-label="اختار الأوردر" style={{ flex: 1, minWidth: 240 }}>
             {data.jobs.map((j) => <option key={j.id} value={j.id}>{j.code + ' · ' + j.client + ' · ' + j.title}</option>)}
           </select>
-          <button className="primary" disabled={!pricedJob} onClick={() => setDialog('pricing')}>فتح الحساب</button>
+          <Can k="orderPricing"><button className="primary" disabled={!pricedJob} onClick={() => setDialog('pricing')}>فتح الحساب</button></Can>
         </div>
       </Card>
       <div className="actions">
-        <button className="primary" onClick={() => setDialog('record')}>+ تسجيل حركة</button>
+        <Can k="ledgerAdd"><button className="primary" onClick={() => setDialog('record')}>+ تسجيل حركة</button></Can>
         {manager ? (
           <>
             <button onClick={() => downloadWorkbook([sheet('ربحية الأوردرات', profitHead, profit), sheet('المعاملات', head, rows)], 'Mercado-Accounts-' + day() + '.xlsx')}>تصدير Excel</button>
             <button onClick={() => print('تقرير الحسابات · ' + (client || 'كل العملاء') + ' · ' + (month || 'كل الفترات'), <>{profitTable}{ledgerTable}</>)}>طباعة التقرير</button>
           </>
         ) : (
-          <button onClick={() => downloadWorkbook([sheet('المعاملات', head, rows)], 'Mercado-Transactions.xlsx')}>تصدير معاملات العملاء Excel</button>
+          <Can k="ledgerExport"><button onClick={() => downloadWorkbook([sheet('المعاملات', head, rows)], 'Mercado-Transactions.xlsx')}>تصدير معاملات العملاء Excel</button></Can>
         )}
       </div>
       {manager ? (

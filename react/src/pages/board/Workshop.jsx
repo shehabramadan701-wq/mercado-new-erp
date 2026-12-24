@@ -14,6 +14,7 @@ const LOOK = {
 }
 // الحركات اللي تخص كل قسم
 const PARTS = { design: ['block', 'photo'], print: ['block', 'shift', 'redo', 'time'], install: ['block', 'shift', 'pack', 'photo', 'deliver'] }
+const RIGHT = { block: 'wBlock', shift: 'wShift', redo: 'wRedo', pack: 'wPack', time: 'wTime', photo: 'wPhoto', deliver: 'wDeliver' }
 const toneOf = (type) => LOOK[type === SHORTAGE ? 'block' : Object.keys(WORK_ACTIONS).find((k) => WORK_ACTIONS[k] === type)]?.[1]
 const NOTE_LABEL = { pack: 'المستلزم والكمية', photo: 'المقاس أو رقم اللوحة', deliver: 'اسم المستلم' }
 
@@ -63,7 +64,7 @@ export function Shortages({ j }) {
       {missing.map(({ e, item }) => (
         <div className="list-item" key={e.id}>
           <span className="grow"><b>{item.name}</b> · {e.note}</span>
-          {(a.inStage(j) || e.person === a.user) && <button className="sm add-service" onClick={() => save((d) => finishWork(d.jobs.find((x) => x.id === j.id), a.user, e.id), 'تم الاستكمال')}>تم استكمال المطلوب</button>}
+          {(a.inStage(j) || e.person === a.user) && a.can('wDone') && <button className="sm add-service" onClick={() => save((d) => finishWork(d.jobs.find((x) => x.id === j.id), a.user, e.id), 'تم الاستكمال')}>تم استكمال المطلوب</button>}
         </div>
       ))}
     </fieldset>
@@ -80,16 +81,16 @@ export default function Workshop({ j, part }) {
   const types = kinds.map((k) => (k === 'block' ? SHORTAGE : WORK_ACTIONS[k]))
   const events = floor.events.filter((e) => types.includes(e.type)).filter((e) => !e.line || lines.some((i) => i.lineId === e.line)).slice().reverse()
   const last = events.find((e) => e.type === WORK_ACTIONS.deliver)
-  const canWork = a.inStage(j) || a.can('progress') || a.can('trackLabor')
+  const allowed = kinds.filter((k) => a.can(RIGHT[k]))
   const nameOf = (e) => j.items.find((i) => i.lineId === e.line)?.name
   const act = (change, ok) => save((d) => change(d.jobs.find((x) => x.id === j.id)), ok)
   const packed = floor.bag.filter((b) => b.checked).length
 
   return (
     <>
-      {canWork && (
+      {allowed.length > 0 && (
         <div className="work-actions">
-          {kinds.map((k) => {
+          {allowed.map((k) => {
             const [Icon, tone] = LOOK[k]
             return <button key={k} className={tone} onClick={() => setForm(k)}><Icon size={22} />{WORK_ACTIONS[k]}</button>
           })}
@@ -107,7 +108,7 @@ export default function Workshop({ j, part }) {
               <div className="bar"><i className="ok" style={{ width: (100 * (i.delivered || 0)) / i.qty + '%' }} /></div>
             </div>
           ))}
-          {last && (
+          {last && a.can('jobPrint') && (
             <button className="sm" onClick={() => print('إذن تسليم · ' + j.code, (
               <>
                 <Table head={['العميل', 'البند', 'العدد', 'المستلم', 'التاريخ']} rows={[[j.client, nameOf(last), last.qty, last.receiver, last.when]]} />
@@ -119,7 +120,7 @@ export default function Workshop({ j, part }) {
         <section className="card">
           <h3>شنطة التركيب <span className="badge">{packed} من {floor.bag.length}</span></h3>
           {floor.bag.map((b, k) => (
-            <Check key={k} label={b.name} checked={b.checked} disabled={!canWork} onChange={(e) => { const checked = e.target.checked; act((x) => { x.floorDesk.bag[k].checked = checked }) }} />
+            <Check key={k} label={b.name} checked={b.checked} disabled={!a.can('wPack')} onChange={(e) => { const checked = e.target.checked; act((x) => { x.floorDesk.bag[k].checked = checked }) }} />
           ))}
           {!floor.bag.length && <p className="muted">لسه مفيش مستلزمات. ضيفها من زرار «شنطة التركيب».</p>}
         </section>

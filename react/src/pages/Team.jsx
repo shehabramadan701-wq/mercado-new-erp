@@ -2,31 +2,30 @@
 import { useState } from 'react'
 import { useApp } from '../data/AppContext'
 import { Card, Field, FormModal, NumberField, Pill, Select, Table } from '../components/ui'
-import { DEPT_RIGHTS, GRANTS, GRANT_GROUPS, MODERATOR_DEPT, cleanRights, deptRights } from '../logic/access'
+import { DEPT_RIGHTS, GRANTS, GRANT_GROUPS, cleanRights, deptRights, fullRights, rightsOf, setRights as pickRights } from '../logic/access'
 import { DONE } from '../logic/jobs'
-import { check, matches, money, norm, unique } from '../logic/util'
+import { check, matches, money, norm } from '../logic/util'
 
 const registry = (d) => (d.staffDepartments ??= [...new Set(d.staff.flatMap((p) => p.depts))])
 const ALL = Object.keys(GRANTS)
 
-// صلاحيات تاب واحد: كل صلاحية سطر، وزرار يختار الكل
-function RightsGroup({ group, rights, locked, onChange }) {
+// صلاحيات تاب واحد: كل صلاحية سطر، وزرار يختار الكل (shown: السطور اللي طالعة في البحث)
+function RightsGroup({ group, shown, rights, locked, onChange }) {
   const keys = Object.keys(group.rights)
   const on = (k) => locked.includes(k) || rights.includes(k)
   const count = keys.filter(on).length
   const full = count === keys.length
-  const toggleAll = () => onChange(full ? rights.filter((k) => !keys.includes(k)) : unique([...rights, ...keys]))
   return (
     <section className={'rights' + (count ? ' on' : '')}>
       <header>
         <div className="grow"><b>{group.title}</b><small>{group.hint}</small></div>
         <span className={'badge' + (full ? ' ok' : '')}>{count} من {keys.length}</span>
-        <button type="button" className="sm" onClick={toggleAll}>{full ? 'إلغاء الكل' : 'اختيار الكل'}</button>
+        <button type="button" className="sm" onClick={() => onChange(keys, !full)}>{full ? 'إلغاء الكل' : 'اختيار الكل'}</button>
       </header>
-      {keys.map((k) => (
+      {shown.map((k) => (
         <label key={k} className={on(k) ? 'on' : ''}>
           <input type="checkbox" checked={on(k)} disabled={locked.includes(k)}
-            onChange={(e) => onChange(e.target.checked ? [...rights, k] : rights.filter((x) => x !== k))} />
+            onChange={(e) => onChange([k], e.target.checked)} />
           <span>{group.rights[k]}</span>
           {locked.includes(k) && <small>من القسم</small>}
         </label>
@@ -41,7 +40,23 @@ function StaffForm({ person, onClose }) {
   const [depts, setDepts] = useState(person?.depts || [])
   const [rights, setRights] = useState(cleanRights(person?.rights))
   const locked = deptRights(depts)
-  const total = ALL.filter((k) => locked.includes(k) || rights.includes(k)).length
+  const total = rightsOf({ depts, rights }).length
+  const [changing, setChanging] = useState(!person) // الموظف الموجود بيظهر قسمه بس
+  const [query, setQuery] = useState('')
+  const [section, setSection] = useState('')
+  const change = (keys, on) => setRights(pickRights(rights, keys, on, locked))
+  const groups = GRANT_GROUPS.filter((g) => !section || g.id === section)
+    .map((g) => [g, Object.keys(g.rights).filter((k) => matches(g.title + ' ' + g.rights[k], query))])
+    .filter(([, shown]) => shown.length)
+
+  // قسم جديد بيعلّم صلاحياته المعتادة، وشيل القسم بيشيل اللي كان جاي معاه بس
+  function toggleDept(d) {
+    const next = depts.includes(d) ? depts.filter((x) => x !== d) : [...depts, d]
+    const auto = next.length ? fullRights(next) : []
+    const gone = fullRights([d]).filter((k) => !auto.includes(k))
+    setRights([...new Set(next.length > depts.length ? [...rights, ...fullRights([d])] : rights.filter((k) => !gone.includes(k)))])
+    setDepts(next)
+  }
   return (
     <FormModal
       title={person ? 'الأقسام والصلاحيات · ' + (person.displayName || person.name) : 'موظف جديد'}
@@ -72,23 +87,42 @@ function StaffForm({ person, onClose }) {
 
       <div className="full">
         <h3>القسم / نوع المستخدم</h3>
-        <div className="chips">
-          {(data.staffDepartments || []).map((d) => (
-            <button type="button" key={d} aria-pressed={depts.includes(d)} onClick={() => setDepts(depts.includes(d) ? depts.filter((x) => x !== d) : [...depts, d])}>{d}</button>
-          ))}
-        </div>
-        <p className="hint">ممكن تختار أكتر من قسم. قسم «{MODERATOR_DEPT}» بياخد صلاحية المخزن التفصيلي لوحده.</p>
+        {changing ? (
+          <>
+            <div className="chips">
+              {(data.staffDepartments || []).map((d) => (
+                <button type="button" key={d} aria-pressed={depts.includes(d)} onClick={() => toggleDept(d)}>{d}</button>
+              ))}
+            </div>
+            <p className="hint">اختيار القسم بيعلّم صلاحياته المعتادة تحت، وتقدر تزوّد أو تشيل منها.</p>
+          </>
+        ) : (
+          <div className="row tight">
+            {depts.map((d) => <Pill key={d}>{d}</Pill>)}
+            {!depts.length && <span className="muted">من غير قسم</span>}
+            <button type="button" className="sm" onClick={() => setChanging(true)}>تغيير القسم</button>
+          </div>
+        )}
       </div>
 
       <div className="full">
         <div className="card-head">
           <h2>الصلاحيات <span className="badge">{total} من {ALL.length}</span></h2>
-          <button type="button" className="sm add-service" onClick={() => setRights(ALL)}>اختيار كل الصلاحيات</button>
+          <button type="button" className="sm add-service" onClick={() => change(ALL, true)}>اختيار كل الصلاحيات</button>
           <button type="button" className="sm" onClick={() => setRights([])}>مسح الاختيار</button>
         </div>
-        <div className="rights-grid">
-          {GRANT_GROUPS.map((g) => <RightsGroup key={g.title} group={g} rights={rights} locked={locked} onChange={setRights} />)}
+        <div className="toolbar">
+          <input type="search" placeholder="ابحث في الصلاحيات: فاتورة، مورد، طباعة…" aria-label="بحث في الصلاحيات" value={query}
+            onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()} />
+          <select value={section} onChange={(e) => setSection(e.target.value)} aria-label="التاب">
+            <option value="">كل التابات</option>
+            {GRANT_GROUPS.map((g) => <option key={g.id} value={g.id}>{g.title}</option>)}
+          </select>
         </div>
+        <div className="rights-grid">
+          {groups.map(([g, shown]) => <RightsGroup key={g.id} group={g} shown={shown} rights={rights} locked={locked} onChange={change} />)}
+        </div>
+        {!groups.length && <p className="empty">مفيش صلاحية بالاسم ده.</p>}
       </div>
     </FormModal>
   )
@@ -130,7 +164,6 @@ export default function Team() {
   const staff = data.staff.filter((p) => !p.system)
   const depts = data.staffDepartments || []
   const openJobs = (name) => data.jobs.filter((j) => j.owner === name && j.stage !== DONE).length
-  const rightsOf = (p) => unique([...cleanRights(p.rights), ...deptRights(p.depts)])
   const rows = staff.filter((p) => (!dept || p.depts.includes(dept)) && matches([p.displayName, p.name, ...p.depts].join(' '), query))
 
   return (
@@ -155,7 +188,7 @@ export default function Team() {
           </select>
         </div>
         <Table
-          head={['الموظف', 'القسم', 'شغل مفتوح', 'المرتب الشهري', 'مواعيد العمل', 'الصلاحيات', '']}
+          head={['الموظف', 'القسم', 'شغل مفتوح', 'المرتب الشهري', 'مواعيد العمل', 'الصلاحيات']}
           rows={rows.map((p) => {
             const count = rightsOf(p).length
             const open = openJobs(p.name)
@@ -165,8 +198,10 @@ export default function Team() {
               open ? <Pill tone="warn">{open} شغلانة</Pill> : <span className="muted">مفيش</span>,
               money(p.payroll?.salary || 0) + ' ج.م',
               <span className="nowrap">{p.payroll?.days || 26} يوم · {p.payroll?.hours || 8} ساعات</span>,
-              <span className="badge ok" title={rightsOf(p).map((r) => GRANTS[r]).join('، ')}>{count} من {ALL.length}</span>,
-              <button className="sm add-item" onClick={() => setEditing(p)}>الأقسام والصلاحيات</button>,
+              <div className="rights-cell">
+                <span className="badge ok" title={rightsOf(p).map((r) => GRANTS[r]).join('، ')}>{count} من {ALL.length}</span>
+                <button className="sm add-item" onClick={() => setEditing(p)}>تعديل الصلاحيات</button>
+              </div>,
             ]
           })}
           empty="مفيش موظفين مطابقين."

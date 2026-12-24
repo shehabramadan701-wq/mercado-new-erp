@@ -28,7 +28,7 @@ export default function QuoteForm({ requestId, onClose, onEditItems }) {
   const [terms, setTerms] = useState(last?.terms || '')
   const [labor, setLabor] = useState({ key: '', hours: 1 })
 
-  if (!a.accountingQuoter()) {
+  if (!a.can('accountQuote')) {
     return <Modal title="عرض السعر" onClose={onClose} narrow><p>إصدار عرض السعر يحتاج صلاحية من المدير.</p></Modal>
   }
 

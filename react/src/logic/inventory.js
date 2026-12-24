@@ -73,7 +73,7 @@ export function moveOut(d, a, lotId, kind, qty, jobId, note) {
 
 // إضافة خامة جديدة أو تعديل مواصفاتها
 export function saveMaterial(d, a, id, f) {
-  check(a.invEdit(), 'إضافة الخامات تحتاج صلاحية المخزن')
+  check((id ? ['matEdit', 'dSpecEdit'] : ['matAdd', 'matCopy', 'dSpecAdd']).some(a.can), 'إضافة أو تعديل الخامات يحتاج صلاحية من المدير')
   const existing = id ? getMat(d, id) : null
   const locked = existing && d.inventory.lots.some((l) => l.material === existing.id)
   check(f.name && f.family, 'اكتب اسم الخامة والفئة')
@@ -111,7 +111,7 @@ export function rememberChoices(d) {
 
 // وارد شراء أو رصيد افتتاحي
 export function receive(d, a, f) {
-  check(a.invEdit(), 'تسجيل الوارد يحتاج صلاحية إدارة المخزن')
+  check(['stockReceive', 'dReceive', 'dOpening'].some(a.can), 'تسجيل الوارد يحتاج صلاحية من المدير')
   const m = getMat(d, f.material)
   check(m?.inv, 'اختار الخامة')
   check(f.code, 'اكتب كود الرول / الدفعة')
@@ -136,7 +136,7 @@ export function receive(d, a, f) {
 export function transfer(d, a, lotId, f) {
   const l = getLot(d, lotId)
   const m = getMat(d, l.material)
-  check(a.invUse() && a.stockAccess(m), 'غير مسموح')
+  check(a.can('stockMove') && a.stockAccess(m), 'النقل يحتاج صلاحية من المدير')
   check(!l.job || a.jobAccessible(l.job), 'الوحدة في عهدة أمر غير متاح لك')
   if (f.job) check(a.jobAccessible(f.job), 'اختار أمر شغل مسموح لك')
   check(f.location && f.note, 'اكتب المكان والبيان')
@@ -151,7 +151,7 @@ export function transfer(d, a, lotId, f) {
 export function countLot(d, a, lotId, actual, reason) {
   const l = getLot(d, lotId)
   const m = getMat(d, l.material)
-  check(a.canCount(), 'الجرد يحتاج صلاحية')
+  check(a.can('lotCount'), 'الجرد يحتاج صلاحية')
   check(notNegative(actual) && reason, 'اكتب الرصيد الفعلي وسبب الفرق')
   if (m.inv.type === 'sheet') check(actual <= 1, 'اللوح رصيده 0 أو 1')
   if (['count', 'sheet'].includes(m.inv.type)) check(Number.isInteger(actual), 'عدد صحيح مطلوب')
@@ -175,6 +175,7 @@ export function quickCount(d, a, edits) {
 // قص لوح وإرجاع البواقي كقطع جديدة
 export function cutSheet(d, a, lotId, f) {
   const l = getLot(d, lotId)
+  check(a.can('stockCut'), 'القص يحتاج صلاحية من المدير')
   check(f.note, 'اكتب ملاحظات القص والهالك')
   const area = l.width * l.length
   let returned = 0
@@ -198,7 +199,7 @@ export function cutSheet(d, a, lotId, f) {
 
 // احتياج أمر شغل (خطة شراء — لا يخصم ولا يحجز)
 export function saveNeed(d, a, f) {
-  check(a.invManage(), 'تخطيط الاحتياجات يحتاج صلاحية إدارة المخزن')
+  check(a.can('needAdd'), 'تخطيط الاحتياجات يحتاج صلاحية من المدير')
   check(a.jobAccessible(f.job) && positive(f.qty), 'راجع الأوردر والكمية')
   const m = getMat(d, f.material)
   check(m?.inv, 'خامة غير صالحة')
@@ -211,13 +212,13 @@ export function saveNeed(d, a, f) {
 }
 
 export function cancelNeed(d, a, id) {
-  check(a.invManage(), 'غير مسموح')
+  check(a.can('needCancel'), 'إلغاء الاحتياج يحتاج صلاحية من المدير')
   Object.assign(d.inventory.needs.find((n) => n.id === id), { closed: true, closedBy: a.user, closedAt: nowISO() })
 }
 
 // استهلاك رولات كاملة دفعة واحدة
 export function useFullRolls(d, a, jobId, f) {
-  check(a.invUse() && a.jobAccessible(jobId), 'غير مسموح')
+  check(a.can('fullRolls') && a.jobAccessible(jobId), 'استهلاك الرولات الكاملة يحتاج صلاحية من المدير')
   check(Number.isInteger(f.qty) && f.qty > 0, 'راجع عدد الرولات')
   check(f.note, 'اكتب البيان')
   const m = getMat(d, f.material)

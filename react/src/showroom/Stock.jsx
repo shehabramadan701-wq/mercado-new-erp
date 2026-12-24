@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Download, Eye, FilePlus } from 'lucide-react'
-import { useApp } from '../data/AppContext'
+import { Can, useApp } from '../data/AppContext'
 import { Card, Field, FormModal, Img, Modal, NumberField, Select, Table } from '../components/ui'
 import { LOW_STOCK, addName, available, costPrice, itemQty, moveStock, optionLabel, reserved, salePrice, saveItem } from '../logic/gifts'
 import { matches, money, shrinkImage } from '../logic/util'
@@ -32,10 +32,10 @@ function NamedSelect({ label, name, list, value, onChange, placeholder }) {
     <div className="field">
       <span className="field-head">
         {label}
-        <button type="button" className="link" onClick={() => {
+        <Can k="gName"><button type="button" className="link" onClick={() => {
           const n = prompt(label + ' جديد')
           if (n) onChange(commit((d) => addName(d, name === 'category' ? 'categories' : 'departments', n), 'تمت الإضافة'))
-        }}>+ جديد</button>
+        }}>+ جديد</button></Can>
       </span>
       <select aria-label={label} name={name} value={value} onChange={(e) => onChange(e.target.value)}>
         {placeholder !== undefined && <option value="">{placeholder}</option>}
@@ -101,13 +101,13 @@ function Detail({ item, onClose, onEdit }) {
           <span key="c">{v.color}{v.image && <><br /><Img className="thumb" src={v.image} alt={v.color} /></>}</span>,
           num(v.qty) + ' قطعة', num(reserved(data, v)), num(available(data, v)),
           <span key="b" className="actions">
-            <button className="sm" onClick={() => setMove({ v, type: 'in' })}>+ إضافة</button>
-            <button className="sm" disabled={!available(data, v)} onClick={() => setMove({ v, type: 'out' })}>− سحب</button>
+            <Can k="gIn"><button className="sm" onClick={() => setMove({ v, type: 'in' })}>+ إضافة</button></Can>
+            <Can k="gOut"><button className="sm" disabled={!available(data, v)} onClick={() => setMove({ v, type: 'out' })}>− سحب</button></Can>
           </span>,
           price(salePrice(item, v)) || 'غير محدد', price(costPrice(item, v)) || 'غير محددة',
         ])}
       />
-      <div className="actions"><button className="primary" onClick={onEdit}>تعديل الصنف</button></div>
+      <div className="actions"><Can k="gItemEdit"><button className="primary" onClick={onEdit}>تعديل الصنف</button></Can></div>
       {move && (
         <FormModal title={move.type === 'out' ? 'سحب من المخزن' : 'إضافة للمخزن'} onClose={() => setMove(null)}
           onSubmit={(f) => { commit((d) => moveStock(d, a, move.v.id, move.type, f.qty, f.note), 'تم تسجيل الحركة باسمك وتحديث الرصيد.'); onClose() }}>
@@ -164,7 +164,7 @@ function GiftCard({ p, onOpen }) {
       </div>
       <div className="gift-actions">
         <button className="primary" onClick={onOpen}><Eye size={16} /> التفاصيل</button>
-        <button className="soft" onClick={() => { addToQuote(v.id); navigate('/showroom/quotes') }}><FilePlus size={16} /> عرض سعر</button>
+        <Can k="gQuoteAdd"><button className="soft" onClick={() => { addToQuote(v.id); navigate('/showroom/quotes') }}><FilePlus size={16} /> عرض سعر</button></Can>
       </div>
     </article>
   )
@@ -184,7 +184,7 @@ export default function Stock() {
   const open = dialog?.id && data.items.find((p) => p.id === dialog.id)
   const filter = (set) => (e) => { set(e.target.value); setPage(0) }
   return (
-    <Card title="المخزن" actions={<button className="primary" onClick={() => setDialog({ type: 'edit' })}>+ إضافة صنف</button>}>
+    <Card title="المخزن" actions={<Can k="gItemAdd"><button className="primary" onClick={() => setDialog({ type: 'edit' })}>+ إضافة صنف</button></Can>}>
       <div className="toolbar">
         <input type="search" placeholder="ابحث بالاسم أو الكود أو اللون…" value={query} onChange={filter(setQuery)} />
         <select value={category} onChange={filter(setCategory)}><option value="">كل الأنواع</option>{data.categories.map((c) => <option key={c}>{c}</option>)}</select>

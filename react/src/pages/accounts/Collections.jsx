@@ -1,6 +1,6 @@
 // الفواتير والتحصيل: إعداد الفاتورة، تحصيلها، ومراجعة المدير
 import { useState } from 'react'
-import { useApp } from '../../data/AppContext'
+import { Can, useApp } from '../../data/AppContext'
 import { Field, FormModal, Modal, NumberField, Select, Table, usePrint } from '../../components/ui'
 import {
   COLLECTION_MODES, adjustInvoice, bookMoney, collectionMatches, collectionRows, contactName, invoiceBase, invoiceChoices, invoiceDocs,
@@ -91,7 +91,7 @@ function SavedInvoice({ saved, onClose }) {
       <Table head={['البيان', 'القيمة ج.م']} rows={invoiceLines(doc).map(([k, v]) => [k, money(v)])} />
       <p><strong>الإجمالي {money(doc.value)} ج.م</strong></p>
       <div className="actions">
-        <button className="primary" onClick={() => print('فاتورة عميل · ' + doc.ref, <InvoicePaper job={job} doc={doc} />)}>طباعة أو حفظ PDF</button>
+        <Can k="invoicePrint"><button className="primary" onClick={() => print('فاتورة عميل · ' + doc.ref, <InvoicePaper job={job} doc={doc} />)}>طباعة أو حفظ PDF</button></Can>
         <button onClick={() => setCollect(true)}>فتح التحصيل</button>
       </div>
       {sheet}
@@ -108,7 +108,6 @@ export function CollectionDetail({ jobId, invKey, onClose }) {
   if (!doc || !(a.accounting() || a.canReviewCollections())) return null
   const s = invoiceSnapshot(data, job, doc)
   const legacy = data.ledger.filter((t) => t.job === job.id && t.type === 'تحصيل' && t.date <= day() && unappliedPayment(t) > 0)
-  const acc = a.accounting()
   return (
     <Modal title={'تحصيل فاتورة ' + doc.ref} onClose={onClose}>
       <p>{[job.client, contactName(data, job.client, doc.contactId ?? job.contactId), job.code].join(' · ')}</p>
@@ -118,10 +117,10 @@ export function CollectionDetail({ jobId, invKey, onClose }) {
       />
       <p>{s.settled ? 'تم السداد في ' + s.settled : 'المدة محسوبة من الإصدار لحد النهارده'} · {s.review ? 'راجعها المدير في ' + s.review.date : 'بانتظار مراجعة المدير'}</p>
       <div className="actions">
-        {acc && <button onClick={() => print('فاتورة عميل · ' + doc.ref, <InvoicePaper job={job} doc={doc} />)}>طباعة الفاتورة</button>}
-        {acc && <button onClick={() => setForm('edit')}>تعديل القيمة أو الاستحقاق</button>}
-        {acc && s.balance > 0 && <button className="primary" onClick={() => setForm('pay')}>تسجيل دفعة</button>}
-        {acc && s.balance > 0 && legacy.length > 0 && <button onClick={() => setForm('match')}>ربط دفعة من حساب الأوردر</button>}
+        {a.can('invoicePrint') && <button onClick={() => print('فاتورة عميل · ' + doc.ref, <InvoicePaper job={job} doc={doc} />)}>طباعة الفاتورة</button>}
+        {a.can('invoiceEdit') && <button onClick={() => setForm('edit')}>تعديل القيمة أو الاستحقاق</button>}
+        {a.can('invoicePay') && s.balance > 0 && <button className="primary" onClick={() => setForm('pay')}>تسجيل دفعة</button>}
+        {a.can('invoiceMatch') && s.balance > 0 && legacy.length > 0 && <button onClick={() => setForm('match')}>ربط دفعة من حساب الأوردر</button>}
         {a.canReviewCollections() && !s.review && <button onClick={() => save((d) => reviewInvoice(d, a, jobId, invKey), 'تمت المراجعة')}>تمت المراجعة</button>}
       </div>
       <h3>الدفعات المرتبطة</h3>

@@ -116,8 +116,19 @@ function OrdersTab({ r }) {
 
 const REPORT_TABS = [['month', 'ملخص الشهر'], ['orders', 'ربحية الأوامر'], ['collect', 'التحصيل'], ['team', 'الموظفين وإعادة التنفيذ']]
 
-function ManagerDashboard() {
+function PlanForm({ period, onClose }) {
   const { data, a, commit } = useApp()
+  const plan = books(data).plans?.[period] || {}
+  return (
+    <FormModal title={'تارجت ' + period} onClose={onClose} onSubmit={(f) => commit((d) => savePlan(d, a, period, f), 'تم حفظ التارجت')}>
+      <NumberField label="الربح المطلوب" name="target" required defaultValue={plan.target ?? 0} />
+      <NumberField label="هامش المساهمة المتوقع %" name="margin" step=".01" min={0.01} max={100} required defaultValue={plan.margin ?? ''} />
+    </FormModal>
+  )
+}
+
+function ManagerDashboard() {
+  const { data } = useApp()
   const [period, setPeriod] = useState(() => latestPeriod(data, monthOf(day()))) // آخر شهر فيه تسليمات
   const [tab, setTab] = useState('month')
   const [dialog, setDialog] = useState('')
@@ -145,12 +156,7 @@ function ManagerDashboard() {
           </Card>
         </>
       )}
-      {dialog === 'plan' && (
-        <FormModal title={'تارجت ' + period} onClose={() => setDialog('')} onSubmit={(f) => commit((d) => savePlan(d, a, period, f), 'تم حفظ التارجت')}>
-          <NumberField label="الربح المطلوب" name="target" required defaultValue={plan.target ?? 0} />
-          <NumberField label="هامش المساهمة المتوقع %" name="margin" step=".01" min={0.01} max={100} required defaultValue={plan.margin ?? ''} />
-        </FormModal>
-      )}
+      {dialog === 'plan' && <PlanForm period={period} onClose={() => setDialog('')} />}
       {dialog === 'expense' && <ExpenseForm isPrivate onClose={() => setDialog('')} />}
       {dialog === 'export' && <ExportReports period={period} onClose={() => setDialog('')} />}
       {dialog === 'collections' && <ManagerCollections onClose={() => setDialog('')} />}
@@ -170,6 +176,7 @@ function DelegatedDashboard() {
     [a.canAssets(), 'الأصول والأقساط', () => navigate('/accounts/assets')],
     [a.can('cashReview') || a.canPrivateExpenses(), 'النثريات والخزنة', () => navigate('/accounts/expenses')],
     [a.canPayroll(), 'السلف وخصومات المرتبات', () => navigate('/accounts/salaries')],
+    [a.can('planEdit'), 'ضبط تارجت الشهر', () => setDialog('plan')],
     [a.canManagementExport(), 'تصدير تقارير Excel', () => setDialog('export')],
   ].filter(([ok]) => ok)
   const hide = (row) => row.filter((_, i) => i !== 4)
@@ -197,6 +204,7 @@ function DelegatedDashboard() {
       {dialog === 'collections' && <ManagerCollections onClose={() => setDialog('')} />}
       {dialog === 'expense' && <ExpenseForm isPrivate onClose={() => setDialog('')} />}
       {dialog === 'export' && <ExportReports period={period} onClose={() => setDialog('')} />}
+      {dialog === 'plan' && <PlanForm period={period} onClose={() => setDialog('')} />}
       {job && <Modal title={'إعادة التنفيذ والتوفير · ' + job.code} onClose={() => setIncidentJob(null)}><IncidentsPanel j={job} /></Modal>}
     </Card>
   )

@@ -1,7 +1,7 @@
 // التكلفة وسعر البيع: الخدمات، خامات التسعير، الموردين — ومعاها المصاريف الثابتة والطباعة بالمتر
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useApp } from '../../data/AppContext'
+import { Can, useApp } from '../../data/AppContext'
 import { Card, Check, Field, FormModal, Modal, NumberField, Select, Table, Tabs } from '../../components/ui'
 import { OPERATING_KINDS, RATE_METHODS, METHOD_SHORT, bookMoney, saveRate } from '../../logic/books'
 import { getMat, matName } from '../../logic/inventory'
@@ -13,7 +13,7 @@ export function FixedCostsModal({ onClose }) {
   const { data, a, commit } = useApp()
   const [editing, setEditing] = useState(null)
   const rates = data.operatingRates || []
-  const canEdit = a.isManager || a.can('fixedEdit')
+  const canEdit = a.can('fixedEdit')
   return (
     <Modal title="المصاريف الثابتة والتشغيل" onClose={onClose}>
       <p>عدّل اسم أي بند أو قيمته، وحدد لو يدخل في حساب الشهر.</p>
@@ -22,7 +22,7 @@ export function FixedCostsModal({ onClose }) {
         rows={rates.map((r) => [r.name, r.kind, METHOD_SHORT[r.method], bookMoney(r.rate), r.method === 'monthly' && r.monthlyActive !== false ? 'نعم' : '—',
           ...(canEdit ? [<button key="e" className="sm" onClick={() => setEditing(r)}>تعديل</button>] : [])])}
       />
-      {canEdit && <div className="actions"><button className="primary" onClick={() => setEditing({})}>إضافة بند</button></div>}
+      {a.can('fixedAdd') && <div className="actions"><button className="primary" onClick={() => setEditing({})}>إضافة بند</button></div>}
       {editing && (
         <FormModal
           title={editing.id ? 'تعديل بند المصروف' : 'إضافة بند مصروف'}
@@ -52,9 +52,9 @@ function PrintRatesModal({ onClose }) {
     <Modal title="الطباعة والتشطيب بالمتر المربع" onClose={onClose}>
       <Table
         head={['الخدمة', 'التكلفة / م²', 'البيع / م²', 'طريقة التسعير', '']}
-        rows={list.map((s) => [s.name, bookMoney(printCost(s)), bookMoney(s.sale), s.mode === 'full' ? 'شامل الخامة' : 'إضافة على الخامة', <button key="e" className="sm" onClick={() => setEditing(s)}>تعديل</button>])}
+        rows={list.map((s) => [s.name, bookMoney(printCost(s)), bookMoney(s.sale), s.mode === 'full' ? 'شامل الخامة' : 'إضافة على الخامة', <Can k="printRateEdit"><button key="e" className="sm" onClick={() => setEditing(s)}>تعديل</button></Can>])}
       />
-      <div className="actions"><button className="primary" onClick={() => setEditing({})}>+ خدمة بالمتر المربع</button></div>
+      <div className="actions"><Can k="printRateAdd"><button className="primary" onClick={() => setEditing({})}>+ خدمة بالمتر المربع</button></Can></div>
       {editing && (
         <FormModal
           title="تعريف طباعة أو تشطيب بالمتر"
@@ -118,14 +118,14 @@ function Services() {
         <>
           <button onClick={() => setDialog('print')}>الطباعة والتشطيب بالمتر المربع</button>
           <button onClick={() => setDialog('fixed')}>التكاليف الثابتة والساعة</button>
-          <button className="primary" onClick={() => setForm({})}>+ خدمة</button>
+          <Can k="svcAdd"><button className="primary" onClick={() => setForm({})}>+ خدمة</button></Can>
         </>
       }
     >
       <Table
         head={['الخدمة', 'تكلفة التشغيل', 'بيع التشغيل', 'الخامات', '']}
         rows={data.services.map((s) => [s.name, money(s.cost), money(s.sale), (s.mats || []).map((id) => getMat(data, id)?.name).filter(Boolean).join('، '),
-          <button key="e" className="sm" onClick={() => setForm(s)}>تعديل</button>])}
+          <Can k="svcEdit"><button key="e" className="sm" onClick={() => setForm(s)}>تعديل</button></Can>])}
       />
       {form && <ServiceForm service={form} onClose={() => setForm(null)} />}
       {dialog === 'print' && <PrintRatesModal onClose={() => setDialog('')} />}
@@ -160,19 +160,19 @@ function Vendors() {
   }
   return (
     <>
-      <Card title="دليل الموردين" actions={<button className="primary" onClick={() => setVendor({})}>+ مورد</button>}>
+      <Card title="دليل الموردين" actions={<Can k="vendorAdd"><button className="primary" onClick={() => setVendor({})}>+ مورد</button></Can>}>
         <Table
           head={['المورد', 'رقم التواصل', 'العنوان / ملاحظات', '']}
-          rows={data.vendorBook.map((v) => [v.name, v.phone, v.notes, <button key="e" className="sm" onClick={() => setVendor(v)}>تعديل</button>])}
+          rows={data.vendorBook.map((v) => [v.name, v.phone, v.notes, <Can k="vendorEdit"><button key="e" className="sm" onClick={() => setVendor(v)}>تعديل</button></Can>])}
         />
       </Card>
-      <Card title="أسعار شراء الخامات من الموردين" actions={<button onClick={newOffer}>+ ربط مورد بخامة</button>}>
+      <Card title="أسعار شراء الخامات من الموردين" actions={<Can k="offerAdd"><button onClick={newOffer}>+ ربط مورد بخامة</button></Can>}>
         <Table
           head={['الخامة', 'المورد', 'سعر الشراء', 'كود المورد / ملاحظات', '']}
           rows={data.offers.map((o) => [matName(mat(o.material)), data.vendorBook.find((v) => v.id === o.vendor)?.name, money(o.price) + ' ج', o.note,
             <span key="b" className="row">
-              <button className="sm" onClick={() => setOffer(o)}>تعديل</button>
-              <button className="sm" onClick={() => save((d) => { getMat(d, o.material).cost = o.price }, 'تم اعتماد السعر كتكلفة الخامة')}>اعتماد كتكلفة الخامة</button>
+              <Can k="offerEdit"><button className="sm" onClick={() => setOffer(o)}>تعديل</button></Can>
+              <Can k="offerAdopt"><button className="sm" onClick={() => save((d) => { getMat(d, o.material).cost = o.price }, 'تم اعتماد السعر كتكلفة الخامة')}>اعتماد كتكلفة الخامة</button></Can>
             </span>])}
         />
       </Card>

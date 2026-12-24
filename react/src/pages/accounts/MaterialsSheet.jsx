@@ -1,7 +1,7 @@
 // شيت الخامات: تعديل الخلايا مباشرة أو لصق نطاق من Excel، وربط كل خامة بالخدمات
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useApp } from '../../data/AppContext'
+import { Can, useApp } from '../../data/AppContext'
 import { Check, Modal, usePage } from '../../components/ui'
 import { newId, unique } from '../../logic/util'
 import { downloadWorkbook, sheet } from '../../logic/xlsx'
@@ -25,7 +25,7 @@ function validate(rows) {
 }
 
 export default function MaterialsSheet() {
-  const { data, commit, notify } = useApp()
+  const { data, a, commit, notify } = useApp()
   const navigate = useNavigate()
   const fresh = () => ({
     rows: structuredClone(data.materials),
@@ -49,6 +49,7 @@ export default function MaterialsSheet() {
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
 
+  const canCell = (r) => a.can(data.materials.some((m) => m.id === r.id) ? 'sheetEdit' : 'sheetAdd') // صف جديد لسه متحفظش بيتكتب بصلاحية الإضافة
   const change = (next) => { setDraft(next); setDirty(true) }
   const setCell = (id, key, value) => change({ ...draft, rows: draft.rows.map((r) => (r.id === id ? { ...r, [key]: value } : r)) })
 
@@ -56,12 +57,14 @@ export default function MaterialsSheet() {
     const text = e.clipboardData?.getData('text/plain')
     if (!text || !/[\t\n\r]/.test(text)) return
     e.preventDefault()
+    if (!canCell({ id: rowId })) return
     if (search || family) return notify('امسح فلاتر البحث قبل لصق مجموعة خلايا', 'bad')
     const values = text.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n').map((x) => x.split('\t'))
     const start = cols.findIndex((c) => c[0] === key)
     if (values.some((line) => line.length + start > cols.length)) return notify('زود الأعمدة المطلوبة قبل اللصق', 'bad')
     const rows = structuredClone(draft.rows)
     const target = rows.findIndex((x) => x.id === rowId)
+    if (target + values.length > rows.length && !a.can('sheetAdd')) return notify('إضافة خامات جديدة تحتاج صلاحية من المدير', 'bad')
     values.forEach((line, i) => {
       const row = rows[target + i] || (rows[target + i] = newRow())
       line.forEach((v, j) => { row[cols[start + j][0]] = v })
@@ -115,12 +118,12 @@ export default function MaterialsSheet() {
           <p className="muted">عدّل الخلايا مباشرة أو الصق نطاق خلايا من Excel. المقاسات بالسنتيمتر والأسعار لوحدة الخامة كاملة.</p>
         </div>
         <button onClick={async () => { if (!dirty || await askConfirm('فيه تعديلات خامات لسه متحفظتش. تخرج وتتجاهلها؟', { title: 'تخرج من غير حفظ؟', ok: 'اخرج' })) navigate('/accounts/rates') }}>رجوع</button>
-        <button className="primary" onClick={saveAll}>حفظ التعديلات</button>
+        {a.any(['sheetAdd', 'sheetEdit', 'sheetColumn']) && <button className="primary" onClick={saveAll}>حفظ التعديلات</button>}
       </div>
       <div className="actions">
-        <button onClick={() => { setSearch(''); setFamily(''); change({ ...draft, rows: [...draft.rows, newRow()] }) }}>+ خامة</button>
-        <button onClick={addColumn}>+ عمود</button>
-        <button onClick={exportSheet}>تصدير Excel</button>
+        <Can k="sheetAdd"><button onClick={() => { setSearch(''); setFamily(''); change({ ...draft, rows: [...draft.rows, newRow()] }) }}>+ خامة</button></Can>
+        <Can k="sheetColumn"><button onClick={addColumn}>+ عمود</button></Can>
+        <Can k="sheetExport"><button onClick={exportSheet}>تصدير Excel</button></Can>
         {dirty && <span className="pill warn">تعديلات في انتظار الحفظ</span>}
       </div>
       <div className="toolbar">
@@ -142,10 +145,10 @@ export default function MaterialsSheet() {
                 <th>{draft.rows.indexOf(r) + 1}</th>
                 {cols.map(([k, label]) => (
                   <td key={k}>
-                    <input aria-label={label} data-key={k} value={r[k] ?? ''} onChange={(e) => setCell(r.id, k, e.target.value)} onPaste={(e) => paste(e, r.id, k)} onKeyDown={(e) => moveDown(e, k)} />
+                    <input aria-label={label} data-key={k} readOnly={!canCell(r)} value={r[k] ?? ''} onChange={(e) => setCell(r.id, k, e.target.value)} onPaste={(e) => paste(e, r.id, k)} onKeyDown={(e) => moveDown(e, k)} />
                   </td>
                 ))}
-                <td><button className="sm" onClick={() => setLinking(r)}>{linked(r.id) || 'ربط بخدمة'}</button></td>
+                <td><button className="sm" disabled={!canCell(r)} onClick={() => setLinking(r)}>{linked(r.id) || 'ربط بخدمة'}</button></td>
               </tr>
             ))}
           </tbody>

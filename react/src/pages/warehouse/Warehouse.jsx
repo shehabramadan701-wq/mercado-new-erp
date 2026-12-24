@@ -1,6 +1,6 @@
 // المخزن · إدارة المخزن والحركات: الأرصدة والاحتياجات والحركات وتكلفة الأوردرات
 import { useState } from 'react'
-import { useApp } from '../../data/AppContext'
+import { Can, useApp } from '../../data/AppContext'
 import { Card, Check, Modal, Pill, Table, Tabs, Thumb } from '../../components/ui'
 import { balances, cancelNeed, finishOf, getMat, matName, matTotal, purchasePlan, sizeOf, unitName } from '../../logic/inventory'
 import { stockDepartments } from '../../logic/access'
@@ -14,7 +14,7 @@ function Export({ onClose }) {
   const ids = new Set(mats.map((m) => m.id))
   const bal = balances(data)
   const lots = data.inventory.lots.filter((l) => ids.has(l.material))
-  const cost = a.can('stockExportCost') || a.accounting()
+  const cost = a.can('stockExportCost')
   return (
     <Modal title="تصدير جرد المخزن" onClose={onClose} narrow>
       {cost && <Check label="تضمين تكاليف الشراء" checked={withCost} onChange={(e) => setWithCost(e.target.checked)} />}
@@ -79,13 +79,9 @@ function Balances({ onUnits, onReceive, onEdit, onCopy }) {
                   <><b>{matTotal(data, m.id, bal)} {unitName(m)}</b><br /><small className="muted">{m.inv.type === 'roll' ? full + ' مقفول / ' + (lots.length - full) + ' مفتوح' : m.inv.type === 'sheet' ? full + ' كامل / ' + (lots.length - full) + ' قطع' : ''}</small></>,
                   <div className="row">
                     <button className="sm" onClick={() => onUnits(m.id)}>عرض الوحدات</button>
-                    {a.invManage() && (
-                      <>
-                        <button className="sm" onClick={() => onReceive(m.id)}>وارد</button>
-                        <button className="sm" onClick={() => onEdit(m)}>تعديل</button>
-                        <button className="sm" onClick={() => onCopy(m)}>نسخ كمواصفة جديدة</button>
-                      </>
-                    )}
+                    <Can k="stockReceive"><button className="sm" onClick={() => onReceive(m.id)}>وارد</button></Can>
+                    <Can k="matEdit"><button className="sm" onClick={() => onEdit(m)}>تعديل</button></Can>
+                    <Can k="matCopy"><button className="sm" onClick={() => onCopy(m)}>نسخ كمواصفة جديدة</button></Can>
                   </div>,
                 ]
               })}
@@ -93,7 +89,7 @@ function Balances({ onUnits, onReceive, onEdit, onCopy }) {
           </details>
         )
       })}
-      {old.length > 0 && a.invManage() && (
+      {old.length > 0 && a.can('matEdit') && (
         <details className="card">
           <summary>خامات سابقة تحتاج تحديد مواصفاتها</summary>
           <div className="actions">{old.map((m) => <button key={m.id} onClick={() => onEdit(m)}>{m.name}</button>)}</div>
@@ -118,7 +114,7 @@ function Needs() {
         return (
           <div className="list-item" key={n.id}>
             <span className="grow">{data.jobs.find((j) => j.id === n.job)?.code} · {matName(m)} · {n.qty} {unitName(m)} · {n.note} {n.closed ? '(ملغي)' : ''}</span>
-            {!n.closed && a.invManage() && <button className="sm" onClick={() => save((d) => cancelNeed(d, a, n.id), 'تم إلغاء الاحتياج')}>إلغاء الاحتياج</button>}
+            {!n.closed && a.can('needCancel') && <button className="sm" onClick={() => save((d) => cancelNeed(d, a, n.id), 'تم إلغاء الاحتياج')}>إلغاء الاحتياج</button>}
           </div>
         )
       })}
@@ -178,14 +174,10 @@ export default function Warehouse({ title = 'المخزن · خامات ورول
     <Card title={title}>
       <p className="hint">إضافة الخامة ← تسجيل الوارد ← تحديد احتياج الأوردر ← نقل للمطبعة ← تسجيل المستخدم فعليًا. المقاسات المختلفة لا تختلط.</p>
       <div className="actions">
-        {a.invManage() && (
-          <>
-            <button className="primary" onClick={() => setDialog({ type: 'material' })}>+ خامة ومواصفات وصورة</button>
-            <button onClick={() => setDialog({ type: 'receive' })}>وارد / رصيد افتتاحي</button>
-            {hasJobs && <button onClick={() => setDialog({ type: 'need' })}>احتياج أمر شغل</button>}
-          </>
-        )}
-        {(a.can('stockExport') || a.accounting()) && <button onClick={() => setDialog({ type: 'export' })}>طباعة / تصدير المخزن</button>}
+        <Can k="matAdd"><button className="primary" onClick={() => setDialog({ type: 'material' })}>+ خامة ومواصفات وصورة</button></Can>
+        <Can k="stockReceive"><button onClick={() => setDialog({ type: 'receive' })}>وارد / رصيد افتتاحي</button></Can>
+        {hasJobs && <Can k="needAdd"><button onClick={() => setDialog({ type: 'need' })}>احتياج أمر شغل</button></Can>}
+        {a.can('stockExport') && <button onClick={() => setDialog({ type: 'export' })}>طباعة / تصدير المخزن</button>}
       </div>
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
       {tab === 'balance' && (

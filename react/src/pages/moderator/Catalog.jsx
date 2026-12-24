@@ -2,7 +2,7 @@
 // mode="prices": تعديل الأسعار.  mode="opening": تسجيل رصيد افتتاحي.
 import { useState } from 'react'
 import { ChevronDown, ChevronLeft } from 'lucide-react'
-import { useApp } from '../../data/AppContext'
+import { Can, useApp } from '../../data/AppContext'
 import { Card, Field, FormModal, NumberField } from '../../components/ui'
 import { SHORT_TYPES, balances, getMat, matTotal, unitName } from '../../logic/inventory'
 import { brandOf, groupKey, linkVendor, openingStock } from '../../logic/catalog'
@@ -92,7 +92,7 @@ function Specs({ variants, startId, mode, onSaved }) {
           <h3>{m.name} <span className="spec-brand">{brandOf(m)}</span></h3>
           <span className="muted">{m.family} · {unit} · {money(variants.length)} مواصفة عند الشركة</span>
         </div>
-        <button className="add-service" onClick={() => setDialog('new')}>+ مواصفة جديدة</button>
+        <Can k="dSpecAdd"><button className="add-service" onClick={() => setDialog('new')}>+ مواصفة جديدة</button></Can>
       </header>
 
       <div className="spec-options">
@@ -126,16 +126,16 @@ function Specs({ variants, startId, mode, onSaved }) {
             {data.vendorBook.find((v) => v.id === o.vendor)?.name || 'مورد محذوف'} · {money(o.price)} ج.م{i === 0 && offers.length > 1 ? ' · الأرخص' : ''}
           </span>
         ))}
-        <button className="sm" onClick={() => setDialog('vendor')}>+ مورد / سعر</button>
+        <Can k="dVendorLink"><button className="sm" onClick={() => setDialog('vendor')}>+ مورد / سعر</button></Can>
       </div>
 
       <div className="actions">
         {mode === 'opening'
-          ? <button className="primary" onClick={() => setDialog('opening')}>تسجيل رصيد افتتاحي</button>
-          : <button className="primary" onClick={() => setDialog('prices')}>تعديل الأسعار</button>}
-        {mode !== 'opening' && a.invEdit() && <button className="add-item" onClick={() => setDialog('receive')}>+ وارد</button>}
+          ? <Can k="dOpening"><button className="primary" onClick={() => setDialog('opening')}>تسجيل رصيد افتتاحي</button></Can>
+          : <Can k="dPrice"><button className="primary" onClick={() => setDialog('prices')}>تعديل الأسعار</button></Can>}
+        {mode !== 'opening' && a.can('dReceive') && <button className="add-item" onClick={() => setDialog('receive')}>+ وارد</button>}
         <button onClick={() => setDialog('units')}>عرض الوحدات</button>
-        <button onClick={() => setDialog('edit')}>تعديل المواصفة</button>
+        <Can k="dSpecEdit"><button onClick={() => setDialog('edit')}>تعديل المواصفة</button></Can>
       </div>
 
       {dialog === 'prices' && <PricesForm m={m} onClose={close} />}
@@ -169,7 +169,7 @@ export default function Catalog({ mode, start }) {
   return (
     <Card
       title={mode === 'opening' ? 'الجرد الافتتاحي' : 'الخامات والمواصفات'}
-      actions={<button className="primary" onClick={() => setAdding(true)}>+ خامة جديدة</button>}
+      actions={<Can k="dSpecAdd"><button className="primary" onClick={() => setAdding(true)}>+ خامة جديدة</button></Can>}
     >
       {mode === 'opening' && <p className="hint">اختار الخامة والشركة والمواصفة، وسجّل اللي موجود فعلًا في المخزن كرصيد افتتاحي.</p>}
       <div className="split">

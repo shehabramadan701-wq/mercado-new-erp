@@ -1,6 +1,6 @@
 // ملف التنفيذ حسب القسم — part: design (التصميم وموافقة العميل) | install (المواعيد) | accounts (المستندات)
 import { useState } from 'react'
-import { useApp } from '../../data/AppContext'
+import { Can, useApp } from '../../data/AppContext'
 import { Field, FormModal, NumberField, Select, Table, Thumb } from '../../components/ui'
 import { log } from '../../logic/jobs'
 import { check, day, money, newId, shrinkImage } from '../../logic/util'
@@ -41,21 +41,21 @@ export default function OpsFile({ j, part }) {
           <div className="card-head"><h2>التصميم والتنفيذ</h2><span className="pill">{ops.designStatus}</span></div>
           <Table head={['الموظف', 'ساعات التصميم', 'تفاصيل العمل']} rows={ops.work.map((w) => [w.by, w.hours, w.note])} empty="لسه مفيش وقت تصميم مسجّل." />
           <div className="actions">
-            <button onClick={() => setForm('work')}>تسجيل وقت أو تعديل</button>
-            <label className="btn">رفع موافقة التصميم<input type="file" hidden accept="image/png,image/jpeg,image/webp" onChange={uploadProof} /></label>
+            <Can k="designTime"><button onClick={() => setForm('work')}>تسجيل وقت أو تعديل</button></Can>
+            <Can k="designProof"><label className="btn">رفع موافقة التصميم<input type="file" hidden accept="image/png,image/jpeg,image/webp" onChange={uploadProof} /></label></Can>
           </div>
           <Thumb src={ops.proof} />
         </section>
       )}
 
       {part === 'install' && <section className="card">
-        <div className="card-head"><h2>مواعيد التركيب والصيانة</h2><button onClick={() => setForm('visit')}>حجز موعد</button></div>
+        <div className="card-head"><h2>مواعيد التركيب والصيانة</h2><Can k="visitBook"><button onClick={() => setForm('visit')}>حجز موعد</button></Can></div>
         <Table head={['الفريق', 'التاريخ', 'من', 'إلى', 'المهمة']} rows={ops.visits.map((v) => [v.crew, v.date, v.from, v.to, v.task])} empty="لا توجد مواعيد." />
       </section>}
 
       {part === 'accounts' && (
         <section className="card">
-          <div className="card-head"><h2>مستندات الحسابات والتحصيل</h2><button onClick={() => setForm('doc')}>إضافة مستند</button></div>
+          <div className="card-head"><h2>مستندات الحسابات والتحصيل</h2><Can k="docAdd"><button onClick={() => setForm('doc')}>إضافة مستند</button></Can></div>
           <Table head={['النوع', 'رقم المستند', 'التاريخ', 'القيمة', 'ميعاد التحصيل']} rows={ops.docs.map((x) => [x.type, x.ref, x.date, money(x.value), x.due || '—'])} empty="لا توجد مستندات." />
         </section>
       )}

@@ -1,6 +1,6 @@
 // طلبات العملاء والمعاينات
 import { useState } from 'react'
-import { useApp } from '../../data/AppContext'
+import { Can, useApp } from '../../data/AppContext'
 import { Card, Field, FormModal, Modal, Pill, Select, Table, Thumb, usePrint } from '../../components/ui'
 import { bookSurvey, finishSurvey, phaseTone, quoteTotal, releaseRequest, repeatRequest, setPhase } from '../../logic/requests'
 import { staffLabel } from '../../logic/access'
@@ -58,7 +58,6 @@ export function RequestDetail({ id, onClose }) {
   const r = data.requests.find((x) => x.id === id)
   if (!r || !a.intakeAccess(r)) return null
   const q = r.quotes.at(-1)
-  const decide = a.frontDesk() || (a.can('createOrder') && r.owner === a.user)
   const phase = (to, text) => save((d) => setPhase(d.requests.find((x) => x.id === r.id), a.user, to, text), 'تم الحفظ')
   const s = r.survey
 
@@ -70,24 +69,24 @@ export function RequestDetail({ id, onClose }) {
       </div>
 
       <div className="actions">
-        {r.phase === 'استلام' && decide && (
+        {r.phase === 'استلام' && a.can('surveyBook') && (
           <>
             <button className="primary" onClick={() => setDialog('survey')}>طلب معاينة</button>
             <button onClick={() => phase('للتسعير', 'طلب تسعير بدون معاينة')}>إحالة للحسابات بدون معاينة</button>
           </>
         )}
-        {r.phase === 'بانتظار المعاينة' && (s?.owner === a.user || a.isManager) && <button className="primary" onClick={() => setDialog('result')}>تسجيل نتيجة المعاينة</button>}
-        {r.phase === 'للتسعير' && a.accountingQuoter() && <button className="primary" onClick={() => setDialog('quote')}>إعداد عرض سعر</button>}
-        {r.phase === 'بانتظار رد العميل' && decide && (
+        {r.phase === 'بانتظار المعاينة' && (s?.owner === a.user || a.isManager) && a.can('surveyResult') && <button className="primary" onClick={() => setDialog('result')}>تسجيل نتيجة المعاينة</button>}
+        {r.phase === 'للتسعير' && a.can('accountQuote') && <button className="primary" onClick={() => setDialog('quote')}>إعداد عرض سعر</button>}
+        {r.phase === 'بانتظار رد العميل' && (
           <>
-            <button className="primary" onClick={() => setDialog('confirm')}>تسجيل الموافقة وتحويل للمصمم</button>
-            <button onClick={() => phase('للتسعير', 'طلب تعديل عرض السعر')}>طلب تعديل العرض</button>
-            <button className="danger" onClick={() => phase('مرفوض', 'رفض العميل عرض السعر')}>العميل رفض العرض</button>
+            <Can k="clientApprove"><button className="primary" onClick={() => setDialog('confirm')}>تسجيل الموافقة وتحويل للمصمم</button></Can>
+            <Can k="clientChange"><button onClick={() => phase('للتسعير', 'طلب تعديل عرض السعر')}>طلب تعديل العرض</button></Can>
+            <Can k="clientReject"><button className="danger" onClick={() => phase('مرفوض', 'رفض العميل عرض السعر')}>العميل رفض العرض</button></Can>
           </>
         )}
-        {q && a.accounting() && <button onClick={() => setDialog('sheet')}>معاينة وطباعة عرض العميل</button>}
-        {!r.jobId && (a.accountingQuoter() || a.frontDesk()) && <button onClick={() => setDialog('edit')}>تعديل البنود واختيار الماركة والتشطيب</button>}
-        {(a.frontDesk() || a.can('createOrder')) && (
+        {q && a.can('quotePrint') && <button onClick={() => setDialog('sheet')}>معاينة وطباعة عرض العميل</button>}
+        {!r.jobId && a.can('reqEdit') && <button onClick={() => setDialog('edit')}>تعديل البنود واختيار الماركة والتشطيب</button>}
+        {a.can('reqRepeat') && (
           <button onClick={() => { commit((d) => repeatRequest(d, a, d.requests.find((x) => x.id === r.id)), 'تم إنشاء طلب جديد'); onClose() }}>تكرار كطلب جديد</button>
         )}
         {r.jobId && a.accounting() && <button onClick={() => setDialog('job')}>ملف التنفيذ والمستندات</button>}

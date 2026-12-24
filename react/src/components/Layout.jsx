@@ -106,7 +106,7 @@ export default function Layout({ onSignOut }) {
         <div className="logo">MER<span>C</span>ADO</div>
         {a.isManager && item('/overview', 'لوحة المدير', LayoutDashboard)}
         {item('/today', 'شغل اليوم', Clock)}
-        {(a.frontDesk() || a.accounting() || a.can('createOrder') || data.requests.some(a.intakeAccess)) && item('/requests', 'الطلبات والمعاينات', Inbox)}
+        {(a.can('reqView') || a.canReceive() || data.requests.some(a.intakeAccess)) && item('/requests', 'الطلبات والمعاينات', Inbox)}
         {item('/jobs', jobsLabel(a), Columns3)}
 
         {(a.isManager || accounts.length || warehouse.length) && <small>الأقسام</small>}

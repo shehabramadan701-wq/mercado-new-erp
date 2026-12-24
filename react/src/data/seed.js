@@ -1,6 +1,6 @@
 // البيانات الأولية
 // emptyMain: نظام فاضي فيه المدير بس.  sampleMain: بيانات تجريبية للتجربة (نفس أمثلة النسخة القديمة).
-import { MANAGER, MODERATOR_DEPT, SHOWROOM_DEPT } from '../logic/access'
+import { MANAGER, MODERATOR_DEPT, SHOWROOM_DEPT, fullRights } from '../logic/access'
 
 export const MAIN_KEY = 'mercado-workshop-preview-nov-v1' // نفس مفتاح النسخة القديمة عشان النسخ الاحتياطية تشتغل
 export const SHOWROOM_KEY = 'mercado-showroom-v1'
@@ -17,6 +17,7 @@ export function emptyMain() {
     staff: [{ name: MANAGER, displayName: 'مدير النظام', depts: [], rights: [], system: true }],
     staffDepartments: [SHOWROOM_DEPT, MODERATOR_DEPT],
     tabRights: true,
+    fineRights: true,
     ledger: [],
     materials: [],
     services: [],
@@ -56,8 +57,14 @@ function addTabRights(d) {
     const give = (r) => p.rights.includes(r) || p.rights.push(r)
     if (p.depts.includes('الحسابات') || p.rights.includes('accountsAccess')) give('stockDetail') // كانت مفتوحة للحسابات
     if (p.name === 'موديريتور') { p.depts = [MODERATOR_DEPT]; give('stockDetail'); give('showroom') }
-    if (d.demo && p.name !== 'موديريتور') give('workBoard')
   }
+}
+
+// مرة واحدة: كل صلاحية عامة قديمة اتفكت لصلاحيات تفصيلية، وكل موظف فضل يقدر يعمل اللي كان بيعمله
+function addFineRights(d) {
+  if (d.fineRights) return
+  d.fineRights = true
+  for (const p of d.staff) if (!p.system) p.rights = fullRights(p.depts, p.rights)
 }
 
 // يكمّل أي خانات ناقصة في نسخة قديمة
@@ -65,7 +72,7 @@ export function upgradeMain(d) {
   // البيانات التجريبية القديمة (أوامرها ليها أرقام ثابتة زي job-101) بتتحدث لوحدها لآخر نسخة
   if ((d.demo || 0) < MAIN_DEMO && d.jobs?.some((j) => j.id === 'job-101')) return sampleMain()
   const base = emptyMain()
-  for (const k of Object.keys(base)) if (k !== 'tabRights') d[k] ??= base[k]
+  for (const k of Object.keys(base)) if (!['tabRights', 'fineRights'].includes(k)) d[k] ??= base[k]
   d.inventory.lots ??= []
   d.inventory.moves ??= []
   d.inventory.needs ??= []
@@ -73,6 +80,7 @@ export function upgradeMain(d) {
   d.materialDirectory.makers ??= []
   if (!d.staff.some((p) => p.name === MANAGER)) d.staff.unshift(base.staff[0])
   addTabRights(d)
+  addFineRights(d)
   for (const j of d.jobs) {
     for (const k of ['approval', 'approvalNote', 'progress']) delete j[k] // كانت لاعتماد المدير وشريط الإنجاز اليدوي
     j.items ??= []
@@ -309,8 +317,9 @@ export function sampleMain() {
   )
   books.incidents.push({ id: 'i2', job: 'job-105', kind: 'employee', employee: 'كريم', date: dec + '02', cost: 220, note: 'إعادة طباعة بسبب خطأ في المقاس', points: -2, approved: true, by: MANAGER })
   books.salaryItems.push({ id: 's3', employee: 'سارة', kind: 'advance', date: dec + '07', start: M3, amount: 1000, note: 'سلفة على المرتب', deductions: [] })
-  d.tabRights = false
+  d.tabRights = d.fineRights = false
   addTabRights(d)
+  addFineRights(d)
   return d
 }
 

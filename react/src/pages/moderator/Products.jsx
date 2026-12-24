@@ -1,6 +1,6 @@
 // المنتجات ومواصفاتها (اللي الموظف بيختار منها وقت الطلب)
 import { useState } from 'react'
-import { useApp } from '../../data/AppContext'
+import { Can, useApp } from '../../data/AppContext'
 import { Card, Field, Modal, NumberField, Table, Thumb } from '../../components/ui'
 import { matName } from '../../logic/inventory'
 import { saveProduct, splitList } from '../../logic/catalog'
@@ -100,7 +100,7 @@ export default function Products() {
   const [editing, setEditing] = useState(null) // product | 'new'
   const [preview, setPreview] = useState(null)
   return (
-    <Card title="المنتجات والمواصفات" actions={<button className="primary" onClick={() => setEditing('new')}>+ منتج جديد</button>}>
+    <Card title="المنتجات والمواصفات" actions={<Can k="dProductAdd"><button className="primary" onClick={() => setEditing('new')}>+ منتج جديد</button></Can>}>
       <Table
         head={['صورة', 'المنتج', 'القسم', 'تكلفة التشغيل', 'سعر البيع', 'المواصفات', '']}
         rows={data.services.map((s) => [
@@ -108,7 +108,7 @@ export default function Products() {
           (s.specs || []).map((x) => x.name).join('، ') || '—',
           <div className="row">
             <button className="sm" onClick={() => setPreview(s)}>معاينة</button>
-            <button className="sm" onClick={() => setEditing(s)}>تعديل</button>
+            <Can k="dProductEdit"><button className="sm" onClick={() => setEditing(s)}>تعديل</button></Can>
           </div>,
         ])}
         empty="لا توجد منتجات بعد."

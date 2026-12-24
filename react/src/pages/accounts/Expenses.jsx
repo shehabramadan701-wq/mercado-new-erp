@@ -1,6 +1,6 @@
 // النثريات والخزنة + تكاليف المدير
 import { useState } from 'react'
-import { useApp } from '../../data/AppContext'
+import { Can, useApp } from '../../data/AppContext'
 import { Card, Field, FormModal, NumberField, Select, Table } from '../../components/ui'
 import { PAYMENTS, addExpenseKind, bookMoney, expenseKinds, jobOf, saveCash, saveExpense, total } from '../../logic/books'
 import { books } from '../../logic/reports'
@@ -31,7 +31,7 @@ export function ExpenseForm({ isPrivate = false, onClose }) {
   return (
     <FormModal title={isPrivate ? 'تسجيل تكلفة خاصة بالمدير' : 'تسجيل مصروف يومي'} onClose={onClose} onSubmit={(f) => commit((d) => saveExpense(d, a, isPrivate, f), 'تم تسجيل المصروف')}>
       <Select label="البند" name="kind" options={kinds} value={kind} onChange={(e) => setKind(e.target.value)} />
-      <div className="field" style={{ justifyContent: 'end' }}><button type="button" onClick={() => setAdding(true)}>+ بند جديد</button></div>
+      <div className="field" style={{ justifyContent: 'end' }}>{(isPrivate || a.can('expenseKind')) && <button type="button" onClick={() => setAdding(true)}>+ بند جديد</button>}</div>
       <Field label="التاريخ" name="date" type="date" required defaultValue={day()} />
       <NumberField label="المبلغ" name="value" min={0.01} required />
       <Select label="طريقة الدفع" name="payment" options={PAYMENTS} />
@@ -55,9 +55,9 @@ export default function Expenses() {
         <MonthControl period={period} onChange={setPeriod} />
         <div className="actions">
           {a.can('dailyExpense') && <button className="primary" onClick={() => setDialog('daily')}>تسجيل مصروف يومي</button>}
-          {a.can('dailyExpense') && <button onClick={() => setDialog('kind')}>+ إضافة بند نثريات</button>}
+          <Can k="expenseKind"><button onClick={() => setDialog('kind')}>+ إضافة بند نثريات</button></Can>
           {a.canPrivateExpenses() && <button onClick={() => setDialog('private')}>تسجيل تكلفة المدير</button>}
-          {a.can('cashReview') && <button onClick={() => setDialog('cash')}>رصيد أول الشهر والنقد الداخل</button>}
+          {a.can('cashEdit') && <button onClick={() => setDialog('cash')}>رصيد أول الشهر والنقد الداخل</button>}
         </div>
       </div>
       <Table head={['التاريخ', 'البند', 'المبلغ', 'طريقة الدفع', 'أمر الشغل', 'البيان', 'المسجل']} rows={rows.map((e) => [e.date, e.kind, bookMoney(e.value), e.payment, jobOf(data, e.job)?.code, e.note, e.by])} />

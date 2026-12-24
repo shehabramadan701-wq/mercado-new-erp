@@ -13,7 +13,7 @@ export function phaseTone(phase) {
 }
 
 export function newRequest(d, a, r) {
-  check(!a.accounting() || a.can('accountReceive'), 'استلام الطلبات يحتاج صلاحية من المدير')
+  check(a.can('intake') || a.can('reqRepeat'), 'استلام الطلبات يحتاج صلاحية من المدير')
   Object.assign(r, { id: newId(), code: nextCode(d.requests, 'RQ-'), owner: a.user, receivedOn: day(), phase: 'استلام', quotes: [], history: [] })
   log(r, a.user, 'استلام طلب عميل')
   d.requests.unshift(r)

@@ -1,5 +1,6 @@
 // المخزن التفصيلي: الخامات والمنتجات والشركات والموردين (صلاحية «المخزن التفصيلي» أو قسم موديريتور)
 import { useState } from 'react'
+import { useApp } from '../../data/AppContext'
 import { Tabs } from '../../components/ui'
 import Catalog from './Catalog'
 import Products from './Products'
@@ -16,12 +17,14 @@ const TABS = [
 ]
 
 export default function Moderator() {
+  const { a } = useApp()
+  const tabs = TABS.filter(([k]) => (k === 'opening' ? a.can('dOpening') : k !== 'transfer' || a.any(['dExport', 'dImport'])))
   const [tab, setTab] = useState('materials')
   const [start, setStart] = useState(null) // الخامة اللي تفتح لما ندوس على شركة أو فئة أو مورد
   const openMaterials = (target) => { setStart(target); setTab('materials') }
   return (
     <>
-      <Tabs tabs={TABS} value={tab} onChange={(t) => { setStart(null); setTab(t) }} />
+      <Tabs tabs={tabs} value={tab} onChange={(t) => { setStart(null); setTab(t) }} />
       {tab === 'materials' && <Catalog key="prices" mode="prices" start={start} />}
       {tab === 'products' && <Products />}
       {tab === 'directory' && <Directory onOpen={openMaterials} />}

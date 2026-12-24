@@ -1,7 +1,7 @@
 // الجرد والتقارير: جدول جرد ثابت (الصورة، الكود، الصنف، النوع، الكمية، الطول والعرض)
 // الفلاتر اختيارية: لو كلها فاضية بيفضل الجدول الأساسي زي ما هو. فيه كمان سجل الحركات، والطباعة وExcel.
 import { useState } from 'react'
-import { useApp } from '../data/AppContext'
+import { Can, useApp } from '../data/AppContext'
 import { Card, Field, Img, Select, Table, usePrint } from '../components/ui'
 import { LOW_STOCK, MOVE_TONE, MOVE_TYPES, REPORT_EVENTS, report } from '../logic/gifts'
 import { staffLabel } from '../logic/access'
@@ -72,10 +72,10 @@ export default function Reports({ staff }) {
           {used && <button type="reset">مسح الفلاتر</button>}
         </div>
       </form>
-      <div className="actions">
+      <Can k="gPrint"><div className="actions">
         <button onClick={() => print(r.title, <ReportTable r={r} />)}>طباعة / PDF</button>
         <button onClick={() => downloadWorkbook([sheet(r.title, r.columns, r.rows)], 'mercado-report.xlsx')}>تحميل Excel</button>
-      </div>
+      </div></Can>
       <ReportTable r={r} />
       {paper}
     </Card>

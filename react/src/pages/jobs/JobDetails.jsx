@@ -1,6 +1,6 @@
 // تفاصيل أمر الشغل — نفس المعلومات القديمة، متقسمة على تبويبات بدل زراير كتير فوق بعض
 import { useEffect, useState } from 'react'
-import { useApp } from '../../data/AppContext'
+import { Can, useApp } from '../../data/AppContext'
 import { FormModal, Field, Modal, NumberField, Pill, Select, Table, Tabs, Thumb, usePrint } from '../../components/ui'
 import { cloneJob, log, offerLine, receiveLine, stageTone, updateLine } from '../../logic/jobs'
 import { matName, getMat, unitName } from '../../logic/inventory'
@@ -31,11 +31,10 @@ function Brief({ j }) {
 function History({ j }) {
   const { a, save } = useApp()
   const [comment, setComment] = useState('')
-  const canWrite = a.can('progress') || a.inStage(j)
   return (
     <section className="card">
       <h3>سجل المتابعة</h3>
-      {canWrite && (
+      {a.can('jobNote') && (
         <form className="note-line" onSubmit={(e) => {
           e.preventDefault()
           if (save((d) => log(d.jobs.find((x) => x.id === j.id), a.user, comment.trim()), 'تم الحفظ')) setComment('')
@@ -125,13 +124,13 @@ function Items({ j, onEdit, onClose }) {
             {teams.map((t) => <option key={t}>{t}</option>)}
           </select>
         )}
-        <button onClick={printJob}>طباعة أمر الشغل</button>
-        <button onClick={printClientCopy}>نسخة العميل بالمقاسات والصور</button>
+        <Can k="jobPrint"><button onClick={printJob}>طباعة أمر الشغل</button></Can>
+        <Can k="clientCopy"><button onClick={printClientCopy}>نسخة العميل بالمقاسات والصور</button></Can>
         {a.editableOrder(j) && <button onClick={onEdit}>{a.isManager ? 'إدارة الأصناف' : 'تعديل الأوردر والأصناف'}</button>}
-        {a.isManager && <button onClick={duplicate}>تكرار الأوردر</button>}
+        {a.can('jobCopy') && <button onClick={duplicate}>تكرار الأوردر</button>}
       </div>
 
-      {(a.can('progress') || a.isManager) && line && (
+      {a.can('progress') && line && (
         <details className="card">
           <summary>تحديث تنفيذ صنف أو تسليم جزء منه</summary>
           <form
@@ -266,7 +265,8 @@ export default function JobDetails({ jobId, onClose }) {
   useEffect(() => { if (!visible) onClose() }) // سلّم الشغل وبقى عند حد تاني: الشاشة بتقفل
   if (!visible) return null
 
-  const mine = { design: a.canDesign(), print: a.isManager || a.inDept('المطبعة'), install: a.isManager || a.inDept('التركيبات'), accounts: a.accounting() }
+  // شاشة القسم بتظهر لأهله، وللي المدير اداله حركة من حركاتها
+  const mine = { design: a.canDesign(), print: a.inDept('المطبعة') || a.any(['wRedo', 'wTime']), install: a.inDept('التركيبات') || a.any(['wPack', 'wDeliver', 'visitBook']), accounts: a.accounting() }
   let parts = Object.keys(PARTS).filter((k) => mine[k])
   if (!parts.length && a.inStage(j) && STAGE_PART[j.stage]) parts = [STAGE_PART[j.stage]] // قسم جديد مالوش شاشة: بياخد شاشة المرحلة اللي هو فيها
   const tabbed = parts.length > 1
@@ -275,7 +275,7 @@ export default function JobDetails({ jobId, onClose }) {
   const more = (
     <>
       {(a.isManager || a.can('trackLabor')) && <details className="card"><summary>ساعات التنفيذ</summary><Hours j={j} /></details>}
-      {(a.canPerformance() || (a.can('trackLabor') && a.isVisible(j))) && <details className="card"><summary>إعادة التنفيذ / الخسائر</summary><IncidentsPanel j={j} /></details>}
+      {(a.canPerformance() || (a.can('incidentAdd') && a.isVisible(j))) && <details className="card"><summary>إعادة التنفيذ / الخسائر</summary><IncidentsPanel j={j} /></details>}
       <History j={j} />
     </>
   )
@@ -286,7 +286,7 @@ export default function JobDetails({ jobId, onClose }) {
         <Pill tone={stageTone(j.stage)}>{j.code} · {j.stage}</Pill>
         <span className="muted">{j.client}</span>
         <span className="grow" />
-        {a.isManager && <button className="sm" onClick={() => setChanging(true)}>تعديل بيانات الأمر</button>}
+        {a.can('jobEdit') && a.isVisible(j) && <button className="sm" onClick={() => setChanging(true)}>تعديل بيانات الأمر</button>}
       </div>
       <HandOver j={j} />
       <Shortages j={j} />

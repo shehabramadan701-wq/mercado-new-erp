@@ -38,7 +38,7 @@ export default function Design() {
     .sort((x, y) => x.due.localeCompare(y.due))
 
   return (
-    <Card title="أوامر التصميم" actions={(a.isManager || a.can('createOrder')) && <button className="primary" onClick={() => setAdding(true)}>+ أمر جديد</button>}>
+    <Card title="أوامر التصميم" actions={a.can('designNew') && <button className="primary" onClick={() => setAdding(true)}>+ أمر جديد</button>}>
       <div className="toolbar">
         <input type="search" placeholder="ابحث بالعميل أو رقم الأمر" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="بحث في الأوامر" />
       </div>

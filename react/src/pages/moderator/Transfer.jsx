@@ -1,6 +1,6 @@
 // نقل الدليل (الخامات، المنتجات، الفئات، الموردين، الأسعار، الأرصدة) بملف
 import { useState } from 'react'
-import { useApp } from '../../data/AppContext'
+import { Can, useApp } from '../../data/AppContext'
 import { Card, Check } from '../../components/ui'
 import { matName } from '../../logic/inventory'
 import { exportCatalog, importPlan } from '../../logic/catalog'
@@ -97,13 +97,13 @@ function Import() {
 export default function Transfer() {
   return (
     <>
-      <Card title="تصدير الدليل">
+      <Can k="dExport"><Card title="تصدير الدليل">
         <Export />
-      </Card>
-      <Card title="استيراد دليل">
+      </Card></Can>
+      <Can k="dImport"><Card title="استيراد دليل">
         <p className="hint">الاستيراد بيضيف الجديد بس؛ المطابق مش بيتكرر، ومفيش حاجة بتتمسح.</p>
         <Import />
-      </Card>
+      </Card></Can>
     </>
   )
 }

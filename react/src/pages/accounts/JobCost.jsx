@@ -1,6 +1,6 @@
 // تكلفة الشغلانة والفاتورة (تبويب في تفاصيل أمر الشغل للحسابات)
 import { useState } from 'react'
-import { useApp } from '../../data/AppContext'
+import { Can, useApp } from '../../data/AppContext'
 import { Field, FormModal, NumberField, Select, Table } from '../../components/ui'
 import { METHOD_UNIT, OPERATING_KINDS, addOperatingCost, operatingCalculation, peopleCount, total } from '../../logic/books'
 import { costs } from '../../logic/jobs'
@@ -53,10 +53,10 @@ export default function JobCost({ j }) {
       <p style={{ marginTop: 12 }}><strong>إجمالي التكلفة المحسوبة {money(fullCost(data, j))} ج.م</strong></p>
       <p className="muted">الإجمالي يجمع تسعير البنود والمصاريف المسجلة. لو العمالة أو الكهرباء محسوبة ضمن تكلفة تشغيل الخدمة، حمّل فقط الجزء الإضافي هنا حتى ما تتكررش التكلفة.</p>
       <div className="actions">
-        <button className="primary" onClick={() => setDialog(hasRates ? 'add' : 'settings')}>+ سجّل تكلفة تشغيل</button>
-        <button onClick={() => setDialog('settings')}>إعداد بنود المصاريف</button>
-        <button onClick={() => setDialog('invoice')}>إعداد فاتورة العميل</button>
-        <button onClick={() => setDialog('pricing')}>حساب الأوردر</button>
+        <Can k="operatingAdd"><button className="primary" onClick={() => setDialog(hasRates ? 'add' : 'settings')}>+ سجّل تكلفة تشغيل</button></Can>
+        {a.any(['fixedAdd', 'fixedEdit']) && <button onClick={() => setDialog('settings')}>إعداد بنود المصاريف</button>}
+        <Can k="invoiceAdd"><button onClick={() => setDialog('invoice')}>إعداد فاتورة العميل</button></Can>
+        <Can k="orderPricing"><button onClick={() => setDialog('pricing')}>حساب الأوردر</button></Can>
       </div>
       <Table head={['البند', 'الوقت / الكمية', 'الأفراد', 'التكلفة', 'التاريخ', 'البيان']} rows={rows.map((r) => [r.name, r.units, r.multiplier, money(r.total), r.date, r.note])} />
       {dialog === 'add' && <AddCost j={j} onClose={() => setDialog('')} />}

@@ -1,6 +1,6 @@
 // السلف والشغل الشخصي وخصمها من المرتبات
 import { useState } from 'react'
-import { useApp } from '../../data/AppContext'
+import { Can, useApp } from '../../data/AppContext'
 import { Card, Field, FormModal, NumberField, Select, Table } from '../../components/ui'
 import { SALARY_KINDS, addSalaryItem, bookMoney, deductSalary, jobOf, payrollStaff, salaryItemBalance, salaryItems, salaryLine, staffName } from '../../logic/books'
 import { staffLabel } from '../../logic/access'
@@ -45,7 +45,7 @@ export default function Salaries() {
       <div className="row">
         <MonthControl period={period} onChange={setPeriod} />
         <div className="actions">
-          <button className="primary" onClick={() => (people.length ? setDialog({ type: 'item' }) : notify('أضف الموظف من فريق العمل أولًا', 'bad'))}>تسجيل سلفة أو شغل شخصي</button>
+          <Can k="salaryAdd"><button className="primary" onClick={() => (people.length ? setDialog({ type: 'item' }) : notify('أضف الموظف من فريق العمل أولًا', 'bad'))}>تسجيل سلفة أو شغل شخصي</button></Can>
         </div>
       </div>
       <p className="muted">اختار شهر المرتب وبعدين سجّل مبلغ الخصم على البند. المتبقي يفضل ظاهر لحد ما يتخصم بالكامل.</p>
@@ -60,7 +60,7 @@ export default function Salaries() {
           <article className="card" key={item.id}>
             <div className="card-head">
               <strong style={{ flex: 1 }}>{staffName(data, item.employee)} · {SALARY_KINDS[item.kind]}</strong>
-              {balance > 0 && salaryItemBalance(item) > 0 && period <= monthOf(day()) && <button className="sm" onClick={() => deduct(item)}>خصم من مرتب الشهر</button>}
+              {balance > 0 && salaryItemBalance(item) > 0 && period <= monthOf(day()) && <Can k="salaryDeduct"><button className="sm" onClick={() => deduct(item)}>خصم من مرتب الشهر</button></Can>}
             </div>
             <p>{[item.date, item.note, jobOf(data, item.job)?.code, bookMoney(item.amount), 'يبدأ ' + item.start, 'المتبقي بنهاية الشهر ' + bookMoney(balance)].filter(Boolean).join(' · ')}</p>
             <Table head={['شهر المرتب', 'تاريخ التسجيل', 'المبلغ المخصوم']} rows={(item.deductions || []).map((x) => [x.period, x.date, bookMoney(x.amount)])} />

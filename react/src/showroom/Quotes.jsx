@@ -1,6 +1,6 @@
 // عروض الأسعار: حفظ العرض لا يخصم؛ الحجز يقلل المتاح؛ التنفيذ فقط يخصم الكميات مرة واحدة
 import { useEffect, useState } from 'react'
-import { useApp } from '../data/AppContext'
+import { Can, useApp } from '../data/AppContext'
 import { Card, Field, FormModal, Modal, NumberField, Select, Table, usePrint } from '../components/ui'
 import {
   LOW_STOCK, STAGES, costPrice, executeQuote, findVariant, optionLabel, quoteExpired, quoteStock, quoteTotal, reserveQuote, salePrice, salesReturn, saveQuote, setStage, unreserveQuote,
@@ -47,7 +47,7 @@ function Editor({ id, seed, services, onClose }) {
   const [stage, setStageValue] = useState(saved?.stage || 'new')
   const [print, paper] = usePrint()
   const executed = saved?.status === 'executed'
-  const locked = executed
+  const locked = executed || !a.can(saved ? 'gQuoteEdit' : 'gQuoteAdd')
   const change = (next) => { setDraft(next); setDirty(true); setConfirm(false) }
   const putLine = (i, patch) => change({ ...draft, lines: draft.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)) })
   const stock = (() => { try { return locked ? [] : quoteStock(data, draft.lines, saved?.id) } catch { return [] } })()
@@ -180,9 +180,9 @@ function Editor({ id, seed, services, onClose }) {
         <section className="quote-section">
           <h3>متابعة التنفيذ</h3>
           <div className="quote-stage">
-            <Select label="مرحلة التنفيذ" options={Object.entries(STAGES).map(([value, label]) => ({ value, label }))} value={stage} onChange={(e) => setStageValue(e.target.value)} />
-            <button disabled={stage === saved.stage} onClick={() => act((d) => setStage(d, saved.id, stage), 'تم تحديث المرحلة.')}>حفظ المرحلة</button>
-            {executed && <button onClick={() => setReturning(true)}>مرتجع من هذا الأوردر</button>}
+            <Select label="مرحلة التنفيذ" disabled={!a.can('gStage')} options={Object.entries(STAGES).map(([value, label]) => ({ value, label }))} value={stage} onChange={(e) => setStageValue(e.target.value)} />
+            <button disabled={stage === saved.stage || !a.can('gStage')} onClick={() => act((d) => setStage(d, saved.id, stage), 'تم تحديث المرحلة.')}>حفظ المرحلة</button>
+            {executed && a.can('gReturn') && <button onClick={() => setReturning(true)}>مرتجع من هذا الأوردر</button>}
           </div>
           {a.accounting() && executed && <p className="hint">البيع والتكلفة بيظهروا في الحسابات ← الحركات المالية (مبيعات المعرض).</p>}
         </section>
@@ -190,11 +190,11 @@ function Editor({ id, seed, services, onClose }) {
 
       <div className="modal-foot quote-foot">
         {!locked && <button className="primary" onClick={saveDraft}>حفظ عرض السعر</button>}
-        {live && <button onClick={() => setConfirm(true)}>تنفيذ وصرف من المخزن</button>}
-        {live && !saved.reserved && <button onClick={() => act((d) => reserveQuote(d, saved.id), 'تم الحجز دون خصم فعلي.')}>حجز الكميات</button>}
-        {saved?.reserved && !dirty && <button onClick={() => act((d) => unreserveQuote(d, saved.id), 'تم فك الحجز.')}>فك الحجز</button>}
-        {saved && !dirty && <button onClick={() => print((executed ? 'أمر تنفيذ ' : 'عرض سعر ') + saved.number, <QuotePaper q={saved} />)}>طباعة / PDF</button>}
-        {saved && !dirty && <button onClick={excel}>Excel</button>}
+        {live && a.can('gExecute') && <button onClick={() => setConfirm(true)}>تنفيذ وصرف من المخزن</button>}
+        {live && !saved.reserved && a.can('gReserve') && <button onClick={() => act((d) => reserveQuote(d, saved.id), 'تم الحجز دون خصم فعلي.')}>حجز الكميات</button>}
+        {saved?.reserved && !dirty && a.can('gReserve') && <button onClick={() => act((d) => unreserveQuote(d, saved.id), 'تم فك الحجز.')}>فك الحجز</button>}
+        {saved && !dirty && a.can('gPrint') && <button onClick={() => print((executed ? 'أمر تنفيذ ' : 'عرض سعر ') + saved.number, <QuotePaper q={saved} />)}>طباعة / PDF</button>}
+        {saved && !dirty && a.can('gPrint') && <button onClick={excel}>Excel</button>}
         <span className="muted quote-help">{help}</span>
       </div>
 
@@ -222,7 +222,7 @@ export default function Quotes({ services = [] }) {
   useEffect(() => { fromStock = null }, [])
   const executed = data.quotes.filter((q) => q.status === 'executed')
   return (
-    <Card title="عروض الأسعار" actions={<button className="primary" onClick={() => (data.items.length ? setOpen('new') : notify('أضف أصنافًا للمخزن أولًا', 'bad'))}>+ عرض سعر جديد</button>}>
+    <Card title="عروض الأسعار" actions={<Can k="gQuoteAdd"><button className="primary" onClick={() => (data.items.length ? setOpen('new') : notify('أضف أصنافًا للمخزن أولًا', 'bad'))}>+ عرض سعر جديد</button></Can>}>
       <p className="muted">حفظ العرض لا يخصم؛ التنفيذ فقط يخصم الكميات مرة واحدة.</p>
       <div className="tiles">
         <div className="tile"><span>كل العروض</span><strong>{num(data.quotes.length)}</strong></div>

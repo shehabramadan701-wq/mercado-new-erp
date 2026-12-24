@@ -1,68 +1,249 @@
 // الصلاحيات: مين يشوف إيه ومين يعدّل إيه
-// نفس قواعد النظام القديم بالظبط، متجمعة في مكان واحد.
+// كل زرار إضافة أو تعديل أو حذف في السيستم ليه صلاحية لوحده هنا، والشاشات بتسأل a.can('المفتاح')
 import { DONE, STAGE_DEPTS } from './jobs'
 
 export const MANAGER = 'محمود' // حساب المدير الأساسي
 
 // الصلاحيات متقسمة حسب تابات السيستم (بنفس الشكل اللي بتظهر بيه في بطاقة الموظف)
+// open: الصلاحية اللي بتفتح التاب، وباقي صلاحيات القسم محتاجاها
 export const GRANT_GROUPS = [
-  { title: 'الطلبات وأوامر الشغل', hint: 'شغل اليوم · الطلبات والمعاينات · أوامر الشغل', rights: {
-    intake: 'استلام طلبات العملاء وتسجيل ردهم',
-    createOrder: 'إنشاء أوردر',
-    editOrder: 'تعديل بيانات وأصناف الأوردرات',
-    scope: 'عرض شغل القسم كله مش شغله بس',
-    progress: 'تحديث تنفيذ الأصناف وكتابة الملاحظات',
-    handoff: 'تحويل صنف لموظف تاني',
+  { id: 'requests', title: 'الطلبات والمعاينات', hint: 'استلام الطلب · المعاينة · عرض السعر · رد العميل', rights: {
+    reqView: 'مشاهدة كل الطلبات (من غيرها بيشوف طلباته بس)',
+    intake: 'إضافة طلب عميل جديد',
+    reqEdit: 'تعديل بنود الطلب والماركة والتشطيب',
+    reqRepeat: 'تكرار طلب قديم كطلب جديد',
+    surveyBook: 'حجز معاينة أو إحالة للتسعير من غيرها',
+    surveyResult: 'تسجيل نتيجة المعاينة المكلّف بيها',
+    accountQuote: 'إعداد وإصدار عرض السعر',
+    quotePrint: 'معاينة وطباعة عرض العميل',
+    clientApprove: 'تسجيل موافقة العميل وتحويل للمصمم',
+    clientChange: 'تسجيل طلب تعديل العرض',
+    clientReject: 'تسجيل رفض العميل',
+  } },
+  { id: 'jobs', title: 'أوامر الشغل', hint: 'اللوحة وتفاصيل أمر الشغل', rights: {
+    scope: 'مشاهدة شغل القسم كله مش شغله بس',
+    createOrder: 'إضافة أمر شغل جديد',
+    jobEdit: 'تعديل بيانات الأمر (العميل والميعاد والأولوية)',
+    editOrder: 'تعديل أصناف الأمر',
+    jobCopy: 'تكرار الأمر',
+    jobPrint: 'طباعة أمر الشغل وإذن التسليم',
+    clientCopy: 'طباعة نسخة العميل بالمقاسات والصور',
+    jobNote: 'إضافة ملاحظة في سجل المتابعة',
+    progress: 'تحديث تنفيذ صنف أو تسليم جزء منه',
     trackLabor: 'تسجيل ساعات التنفيذ',
+    incidentAdd: 'تسجيل إعادة تنفيذ أو خسارة',
   } },
-  { title: 'متابعة الشغل والتصميم', hint: 'لوحة المتابعة · قسم التصميم', rights: {
-    workBoard: 'فتح لوحة متابعة الشغل',
+  { id: 'workshop', title: 'حركات الورشة', hint: 'المطبعة والتركيبات جوّه أمر الشغل', rights: {
+    wBlock: 'تسجيل نواقص (ناقصني إيه؟)',
+    wDone: 'تعليم الناقص إنه اتوفّر',
+    wShift: 'تسليم وردية',
+    wRedo: 'إعادة تنفيذ كمية',
+    wTime: 'تحديد ميعاد الجاهزية',
+    wPack: 'إضافة وتجهيز شنطة التركيب',
+    wPhoto: 'إضافة صورة الموقع والمقاسات',
+    wDeliver: 'تسليم دفعة للعميل',
+    visitBook: 'حجز مواعيد التركيب والصيانة',
+  } },
+  { id: 'design', title: 'التصميم', hint: 'قسم التصميم وموافقة العميل على التصميم', rights: {
     designAccess: 'فتح قسم التصميم',
+    designNew: 'إضافة أمر تصميم جديد',
+    designTime: 'تسجيل وقت أو تعديل تصميم',
+    designProof: 'رفع موافقة العميل على التصميم',
   } },
-  { title: 'الحسابات', hint: 'التكلفة والبيع · الفواتير · النثريات · الأصول · السلف', rights: {
+  { id: 'costs', title: 'الحسابات · التكلفة والبيع', hint: 'الخدمات · شيت الخامات · الموردين · المصاريف الثابتة', open: 'accountsAccess', rights: {
     accountsAccess: 'فتح قسم الحسابات',
-    accountReceive: 'استلام طلب عميل',
-    accountQuote: 'إعداد وإصدار عروض الأسعار',
-    invoiceIncrease: 'تحديد الزيادة على فاتورة العميل',
-    fixedEdit: 'إضافة وتعديل المصاريف الثابتة',
-    dailyExpense: 'تسجيل النثريات ومصاريف الشغل',
-    cashReview: 'عرض أرقام الخزنة',
-    privateExpenses: 'عرض وتسجيل تكاليف الإدارة',
-    payrollManage: 'السلف وخصومات المرتبات',
-    collectionsReview: 'متابعة واعتماد التحصيل',
-    assetManage: 'إدارة الأصول والأقساط',
+    svcAdd: 'إضافة خدمة',
+    svcEdit: 'تعديل خدمة وأسعارها',
+    printRateAdd: 'إضافة خدمة بالمتر المربع',
+    printRateEdit: 'تعديل خدمة بالمتر المربع',
+    fixedAdd: 'إضافة مصروف ثابت',
+    fixedEdit: 'تعديل المصاريف الثابتة',
+    sheetAdd: 'إضافة خامة في شيت الخامات',
+    sheetEdit: 'تعديل خلايا الشيت وربط الخدمات',
+    sheetColumn: 'إضافة عمود في الشيت',
+    sheetExport: 'تصدير شيت الخامات Excel',
+    vendorAdd: 'إضافة مورد',
+    vendorEdit: 'تعديل بيانات مورد',
+    offerAdd: 'ربط مورد بخامة وسعرها',
+    offerEdit: 'تعديل سعر مورد',
+    offerAdopt: 'اعتماد سعر المورد كتكلفة الخامة',
   } },
-  { title: 'المخزن', hint: 'إدارة المخزن والحركات · المخزن التفصيلي · الجرد السريع', rights: {
-    stockDetail: 'المخزن التفصيلي: الخامات والمنتجات والشركات والموردين',
-    stockManage: 'إضافة خامات وتسجيل وارد',
-    stockUse: 'استلام واستهلاك خامات أوامر شغله',
-    stockCount: 'الجرد السريع وتسوية الفروق',
+  { id: 'invoices', title: 'الحسابات · الفواتير والعملاء', hint: 'ملفات الشركات · الفواتير · التحصيل', open: 'accountsAccess', rights: {
+    clientAdd: 'إضافة شركة أو عميل',
+    clientEdit: 'تعديل بيانات الشركة',
+    personAdd: 'إضافة مسؤول تواصل',
+    personEdit: 'تعديل مسؤول تواصل',
+    monthAdd: 'إضافة شهر في ملف الشركة',
+    poAdd: 'إضافة أمر شراء PO',
+    docAdd: 'إضافة مستند على أمر الشغل',
+    invoiceAdd: 'إضافة فاتورة عميل',
+    invoiceIncrease: 'تحديد الزيادة على فاتورة العميل',
+    invoiceEdit: 'تعديل قيمة الفاتورة أو استحقاقها',
+    invoicePay: 'تسجيل دفعة على الفاتورة',
+    invoiceMatch: 'ربط دفعة قديمة بفاتورة',
+    invoicePrint: 'طباعة الفاتورة',
+    statementExport: 'تصدير كشف حساب العميل',
+  } },
+  { id: 'ledger', title: 'الحسابات · الحركات المالية', hint: 'حساب الأوردر · تكاليف التشغيل · الحركات', open: 'accountsAccess', rights: {
+    orderPricing: 'فتح وتعديل حساب الأوردر',
+    presetCost: 'حفظ أو تعديل بند متكرر',
+    operatingAdd: 'تسجيل تكلفة تشغيل على الأوردر',
+    ledgerAdd: 'تسجيل حركة مالية',
+    ledgerExport: 'تصدير الحركات المالية',
+  } },
+  { id: 'expenses', title: 'النثريات والخزنة', hint: 'المصروف اليومي · الخزنة · تكاليف الإدارة', rights: {
+    dailyExpense: 'تسجيل مصروف يومي',
+    expenseKind: 'إضافة بند نثريات جديد',
+    cashReview: 'مشاهدة أرقام الخزنة',
+    cashEdit: 'تعديل رصيد أول الشهر والنقد الداخل',
+    privateExpenses: 'مشاهدة وتسجيل تكاليف الإدارة',
+  } },
+  { id: 'salaries', title: 'السلف والخصومات', hint: 'سلف الموظفين والخصم من المرتب', open: 'payrollManage', rights: {
+    payrollManage: 'فتح السلف ومشاهدة المرتبات',
+    salaryAdd: 'إضافة سلفة أو شغل شخصي',
+    salaryDeduct: 'خصم من مرتب الشهر',
+  } },
+  { id: 'assets', title: 'الأصول الثابتة', hint: 'المكن والسيارات والأقساط', open: 'assetManage', rights: {
+    assetManage: 'فتح سجل الأصول',
+    assetCategory: 'إضافة فئة أصول',
+    assetAdd: 'إضافة أصل',
+    assetEdit: 'تعديل بيانات أصل',
+    assetExit: 'بيع أو استبدال أصل',
+    assetPay: 'تسجيل دفعة قسط',
+  } },
+  { id: 'stock', title: 'المخزن · الإدارة والحركات', hint: 'الأرصدة · الاحتياجات · خامات الأمر · الجرد السريع', rights: {
+    matAdd: 'إضافة خامة ومواصفاتها',
+    matEdit: 'تعديل خامة',
+    matCopy: 'نسخ خامة كمواصفة جديدة',
+    stockReceive: 'تسجيل وارد أو رصيد افتتاحي',
+    needAdd: 'إضافة وتعديل احتياج أمر شغل',
+    needCancel: 'إلغاء احتياج',
+    stockUse: 'تسجيل استهلاك خامة على أمر شغله',
+    fullRolls: 'استهلاك رولات كاملة دفعة واحدة',
+    stockMove: 'نقل للمطبعة أو إرجاع للمخزن',
+    stockCut: 'قص لوح وإرجاع البواقي',
+    lotCount: 'جرد وتسوية رول أو لوح',
+    stockCount: 'الجرد السريع',
     stockExport: 'طباعة وتصدير الجرد',
     stockExportCost: 'إظهار تكاليف الشراء في التصدير',
   } },
-  { title: 'التقارير والأداء', hint: 'التقارير والربحية', rights: {
-    performanceReview: 'مراجعة الأداء وإعادة التنفيذ',
-    managementExport: 'تصدير التقارير المسموح بها',
+  { id: 'detail', title: 'المخزن التفصيلي', hint: 'الخامات · المنتجات · الفئات · الموردين · نقل البيانات', open: 'stockDetail', rights: {
+    stockDetail: 'فتح المخزن التفصيلي',
+    dSpecAdd: 'إضافة خامة أو مواصفة',
+    dSpecEdit: 'تعديل مواصفة',
+    dPrice: 'تعديل أسعار الخامات',
+    dReceive: 'تسجيل وارد',
+    dOpening: 'تسجيل رصيد افتتاحي',
+    dProductAdd: 'إضافة منتج',
+    dProductEdit: 'تعديل منتج ومواصفاته',
+    dFamily: 'إضافة فئة',
+    dMaker: 'إضافة شركة مصنّعة',
+    dVendorAdd: 'إضافة مورد',
+    dVendorEdit: 'تعديل مورد',
+    dVendorLink: 'ربط مورد وسعره بخامة',
+    dExport: 'تصدير الدليل',
+    dImport: 'استيراد دليل',
   } },
-  { title: 'المعرض', hint: 'صفحة المعرض ومخزنه', rights: {
+  { id: 'reports', title: 'التقارير والأداء', hint: 'المهام المفوّضة من المدير', rights: {
+    performanceReview: 'مراجعة الأداء واعتماد إعادة التنفيذ',
+    collectionsReview: 'متابعة واعتماد التحصيل',
+    managementExport: 'تصدير التقارير المسموح بها',
+    planEdit: 'ضبط تارجت الشهر',
+  } },
+  { id: 'showroom', title: 'المعرض', hint: 'مخزن المعرض وعروض أسعاره', open: 'showroom', rights: {
     showroom: 'الدخول على المعرض',
+    gItemAdd: 'إضافة صنف',
+    gItemEdit: 'تعديل صنف وأسعاره',
+    gName: 'إضافة نوع أو قسم أو مورد',
+    gIn: 'إضافة كمية للمخزن',
+    gOut: 'سحب كمية من المخزن',
+    gReceipt: 'تسجيل وارد مشتريات',
+    gDamage: 'تسجيل تلفيات',
+    gCount: 'جرد فعلي وتسجيل الفرق',
+    gQuoteAdd: 'إضافة عرض سعر',
+    gQuoteEdit: 'تعديل عرض سعر',
+    gReserve: 'حجز وفك حجز الكميات',
+    gExecute: 'تنفيذ العرض وصرفه من المخزن',
+    gStage: 'تغيير مرحلة التنفيذ',
+    gReturn: 'تسجيل مرتجع',
+    gPrint: 'طباعة وتصدير العروض والتقارير',
   } },
 ]
 export const GRANTS = Object.assign({}, ...GRANT_GROUPS.map((g) => g.rights))
+const keysOf = (id) => Object.keys(GRANT_GROUPS.find((g) => g.id === id).rights)
 
 export const SHOWROOM_DEPT = 'المعرض'
 export const MODERATOR_DEPT = 'موديريتور'
 
 // صلاحيات بتيجي لوحدها مع القسم
 export const DEPT_RIGHTS = {
-  'الحسابات': ['accountsAccess'], 'المبيعات': ['intake'], 'السكرتارية': ['intake'], 'التصميم': ['designAccess'],
+  'الحسابات': ['accountsAccess', 'reqView'], 'المبيعات': ['intake', 'reqView'], 'السكرتارية': ['intake', 'reqView'], 'التصميم': ['designAccess'],
   [SHOWROOM_DEPT]: ['showroom'], [MODERATOR_DEPT]: ['stockDetail'],
 }
-export const deptRights = (depts) => (depts || []).flatMap((d) => DEPT_RIGHTS[d] || [])
+export const deptRights = (depts) => [...new Set((depts || []).flatMap((d) => DEPT_RIGHTS[d] || []))]
+export const cleanRights = (rights) => [...new Set(rights || [])].filter((r) => GRANTS[r])
 
-// أسماء صلاحيات قديمة ليها نفس المعنى
-const SAME_RIGHT = { stockWrite: 'stockManage', stockIssue: 'stockUse' }
-export const cleanRights = (rights) => [...new Set((rights || []).map((r) => SAME_RIGHT[r] || r))].filter((r) => GRANTS[r])
+// صلاحية محتاجة صلاحية تانية عشان تشتغل (زي الزيادة على الفاتورة محتاجة إضافة فاتورة)
+const NEEDS = { invoiceIncrease: ['invoiceAdd'], stockExportCost: ['stockExport'], accountQuote: ['accountsAccess'], expenseKind: ['dailyExpense'], cashEdit: ['cashReview'], designNew: ['designAccess'] }
+for (const g of GRANT_GROUPS) if (g.open) for (const k of Object.keys(g.rights)) if (k !== g.open) (NEEDS[k] ??= []).push(g.open)
+export const needsOf = (k) => (NEEDS[k] || []).flatMap((n) => [n, ...needsOf(n)])
+
+// تعليم صلاحيات بيعلّم اللي محتاجاه، وإلغاء صلاحية بيلغي اللي معتمد عليها
+export function setRights(rights, keys, on, locked = []) {
+  if (on) return [...new Set([...rights, ...keys, ...keys.flatMap(needsOf)])].filter((k) => !locked.includes(k))
+  const off = keys.filter((k) => !locked.includes(k))
+  return rights.filter((k) => !off.includes(k) && !needsOf(k).some((n) => off.includes(n)))
+}
+
+// صلاحيات الموظف الفعلية: اللي متعلّمة ليه + اللي جاية من قسمه
+export function rightsOf(p) {
+  const all = new Set([...cleanRights(p?.rights), ...deptRights(p?.depts)])
+  return [...all].filter((k) => needsOf(k).every((n) => all.has(n)))
+}
+
+// الصلاحيات القديمة كانت عامة (زي «إدارة المخزن»)، فبتتفك هنا للصلاحيات التفصيلية اللي كانت بتسمح بيها
+// ومع قسم بس (old فاضية) بترجّع الصلاحيات الجاهزة للقسم، بتتعلّم لما تختار قسم الموظف
+export function fullRights(depts = [], old = []) {
+  const had = new Set([...old, ...deptRights(depts)])
+  if (had.has('stockWrite')) had.add('stockManage')
+  if (had.has('stockIssue') || had.has('stockManage')) had.add('stockUse')
+  const out = new Set(cleanRights([...had]))
+  const give = (...keys) => keys.forEach((k) => out.add(k))
+  const when = (old, ...keys) => had.has(old) && give(...keys)
+  const dept = (d) => depts.includes(d)
+  const money = had.has('accountsAccess')
+  const answer = ['reqRepeat', 'surveyBook', 'clientApprove', 'clientChange', 'clientReject']
+
+  give('surveyResult', 'jobPrint', 'clientCopy', 'jobNote', 'wDone')
+  if (money ? had.has('accountReceive') : had.has('intake')) give('intake', 'reqView', 'reqEdit', ...answer)
+  if (money) {
+    out.delete('createOrder')
+    when('accountReceive', 'createOrder')
+    when('accountQuote', 'reqEdit')
+    when('payrollManage', ...keysOf('salaries'))
+    give('reqView', 'quotePrint', ...keysOf('costs').filter((k) => !k.startsWith('fixed')), ...keysOf('invoices').filter((k) => k !== 'invoiceIncrease'), ...keysOf('ledger'))
+    give('stockExport', 'stockExportCost', ...keysOf('showroom'))
+  } else {
+    for (const k of ['accountQuote', 'payrollManage', 'invoiceIncrease', 'fixedEdit']) out.delete(k)
+    when('createOrder', 'intake', ...answer)
+  }
+  if (had.has('designAccess') && had.has('createOrder')) give('designNew')
+  if (had.has('designAccess') || had.has('intake')) give('designTime', 'designProof', 'wBlock', 'wPhoto')
+  when('trackLabor', 'incidentAdd')
+  if (dept('المطبعة')) give('wBlock', 'wShift', 'wRedo', 'wTime')
+  if (dept('التركيبات')) give('wBlock', 'wShift', 'wPack', 'wPhoto', 'wDeliver', 'visitBook')
+  if (depts.some((d) => !DEPT_RIGHTS[d] && !['المطبعة', 'التركيبات'].includes(d))) give(...keysOf('workshop')) // قسم جديد مالوش شاشة لوحده
+  if (money && had.has('fixedEdit')) give('fixedAdd')
+  when('dailyExpense', 'expenseKind')
+  when('cashReview', 'cashEdit')
+  when('assetManage', ...keysOf('assets'))
+  if (had.has('stockManage')) give(...keysOf('stock').filter((k) => !k.startsWith('stockExport')))
+  when('stockUse', 'fullRolls', 'stockMove', 'stockCut')
+  when('stockCount', 'lotCount')
+  when('stockDetail', ...keysOf('detail'))
+  when('showroom', ...keysOf('showroom'))
+  return [...out]
+}
 
 export function staffLabel(p) {
   return p ? [p.displayName || p.name, (p.depts || []).join(' / ')].filter(Boolean).join(' · ') : '—'
@@ -74,23 +255,19 @@ export function stockDepartments(data, m) {
   return m?.stockDepartments ?? family?.departments ?? []
 }
 
+const STOCK_ALL = ['matAdd', 'matEdit', 'matCopy', 'stockReceive', 'needAdd', 'needCancel', 'stockDetail'] // بيشوف خامات كل الأقسام
+
 // بيرجع كل أدوات الصلاحية للمستخدم الحالي
 export function makeAccess(data, userName) {
   const isManager = userName === MANAGER
   const me = data.staff.find((p) => p.name === userName)
   const inDept = (d) => !!me?.depts?.includes(d)
-  const has = (k) => isManager || !!me?.rights?.includes(k)
+  const mine = new Set(rightsOf(me))
+  const has = (k) => isManager || mine.has(k)
+  const any = (keys) => keys.some(has)
 
-  const accounting = () => isManager || has('accountsAccess') || inDept('الحسابات')
-  const can = (k) => {
-    if (['pricing', 'cost', 'cash'].includes(k)) return accounting()
-    if (k === 'createOrder' && accounting()) return has('accountReceive')
-    return has(k)
-  }
-  const accountingReceiver = () => accounting() && can('accountReceive')
-  const accountingQuoter = () => accounting() && can('accountQuote')
-  const frontDesk = () =>
-    accounting() ? accountingReceiver() : isManager || inDept('المبيعات') || inDept('السكرتارية') || can('intake')
+  const accounting = () => has('accountsAccess')
+  const can = (k) => (['pricing', 'cost', 'cash'].includes(k) ? accounting() : has(k))
 
   const ownLine = (i) => {
     if (isManager || i.owner === userName) return true
@@ -106,69 +283,60 @@ export function makeAccess(data, userName) {
   // له علاقة بالمرحلة الحالية: المسؤول أو أي حد في قسمها
   const inStage = (j) => isManager || (j.stage !== DONE && (j.owner === userName || !!STAGE_DEPTS[j.stage]?.some(inDept)))
   const editableOrder = (j) => isManager || (can('editOrder') && isVisible(j) && (j.items || []).every(ownLine))
-  const intakeAccess = (r) =>
-    (can('createOrder') && r.owner === userName) || frontDesk() || accounting() || r.survey?.owner === userName
-  const canReceive = () => (accounting() ? accountingReceiver() : frontDesk() || can('createOrder'))
+  const intakeAccess = (r) => has('reqView') || r.owner === userName || r.survey?.owner === userName
+  const canReceive = () => has('intake')
 
   // المخزن
-  const invManage = () => can('stockManage') || can('stockWrite')
-  const invUse = () => invManage() || can('stockUse') || can('stockIssue')
-  const stockAdmin = () => isManager || can('stockWrite') || can('stockManage') || can('stockCount')
-  const canCount = () => invManage() || can('stockCount')
-  const canStockDetail = () => has('stockDetail') || inDept(MODERATOR_DEPT)
-  const invEdit = () => invManage() || canStockDetail() // إضافة خامة أو وارد من أي من التابين
+  const invUse = () => any(['stockUse', 'fullRolls', 'stockMove', 'stockCut'])
+  const canCount = () => has('stockCount')
+  const canStockDetail = () => has('stockDetail')
   const stockAccess = (m) => {
     if (!m) return false
-    if (accounting() || invEdit()) return true
+    if (accounting() || any(STOCK_ALL)) return true
     const assigned = stockDepartments(data, m)
-    return assigned.length ? assigned.some(inDept) : invUse() || can('stockCount') || can('stockExport')
+    return assigned.length ? assigned.some(inDept) : any(keysOf('stock'))
   }
   const stockMaterials = () => data.materials.filter(stockAccess)
-  const canSeeWarehouse = () =>
-    accounting() || stockAdmin() || invUse() || can('stockExport') || data.materials.some((m) => m.inv && stockDepartments(data, m).some(inDept))
+  const canSeeWarehouse = () => accounting() || any(keysOf('stock')) || data.materials.some((m) => m.inv && stockDepartments(data, m).some(inDept))
   const invJobs = () => (accounting() ? data.jobs : visibleJobs())
   const jobAccessible = (id) => invJobs().some((j) => j.id === id)
 
   // الحسابات
-  const canPayroll = () => isManager || (accounting() && can('payrollManage'))
-  const canAssets = () => can('assetManage')
-  const canReviewCollections = () => can('collectionsReview')
-  const canPrivateExpenses = () => can('privateExpenses')
-  const canPerformance = () => can('performanceReview')
-  const operationalPanel = () =>
-    canReviewCollections() || canPrivateExpenses() || can('cashReview') || canAssets() ||
-    canPerformance() || can('managementExport')
+  const canPayroll = () => has('payrollManage')
+  const canAssets = () => has('assetManage')
+  const canReviewCollections = () => has('collectionsReview')
+  const canPrivateExpenses = () => has('privateExpenses')
+  const canPerformance = () => has('performanceReview')
+  const operationalPanel = () => any(['collectionsReview', 'privateExpenses', 'cashReview', 'assetManage', 'performanceReview', 'managementExport', 'planEdit'])
   // أقسام التقارير اللي الموظف يقدر يصدّرها
   const permittedReports = () => {
     if (isManager) return ['summary', 'collections', 'customers', 'stock', 'employees', 'payroll', 'expenses', 'assets', 'rates']
     return Object.entries({
       collections: canReviewCollections(), customers: accounting(), stock: can('stockExport'), employees: canPerformance(),
-      payroll: canPayroll(), expenses: can('dailyExpense') || canPrivateExpenses() || can('cashReview') || can('fixedEdit'),
-      assets: canAssets(), rates: can('fixedEdit') && accounting(),
+      payroll: canPayroll(), expenses: any(['dailyExpense', 'privateExpenses', 'cashReview', 'fixedEdit']),
+      assets: canAssets(), rates: can('fixedEdit'),
     }).filter(([, ok]) => ok).map(([key]) => key)
   }
   const canManagementExport = () => can('managementExport') && permittedReports().length > 0
 
-  // المعرض: المدير والحسابات وأي حد في قسم المعرض أو معاه الصلاحية
-  const canShowroom = () => isManager || accounting() || inDept(SHOWROOM_DEPT) || has('showroom')
-  const canBoard = () => has('workBoard')
-  const canDesign = () => has('designAccess') || inDept('التصميم')
+  const canShowroom = () => has('showroom')
+  const canDesign = () => has('designAccess')
 
   // الصفحة اللي الموظف بيبدأ بيها
   const home = () => {
     if (isManager) return '/overview'
-    if (can('stockCount') && !frontDesk() && !accounting()) return '/warehouse/count'
-    if (frontDesk() || accounting()) return '/requests'
+    if (has('reqView') || accounting()) return '/requests'
+    if (canCount()) return '/warehouse/count'
     if (inDept(MODERATOR_DEPT)) return '/warehouse/details'
     if (canShowroom() && !visibleJobs().length && !me?.depts?.some((d) => d !== SHOWROOM_DEPT)) return '/showroom'
     return '/today'
   }
 
   return {
-    user: userName, me, isManager, inDept, can, accounting, accountingReceiver, accountingQuoter, frontDesk,
+    user: userName, me, isManager, inDept, can, any, accounting,
     ownLine, visibleJobs, isVisible, myLines, canDeliver, inStage, editableOrder, intakeAccess, canReceive,
-    invManage, invUse, stockAdmin, canCount, stockAccess, stockMaterials, canSeeWarehouse, invJobs, jobAccessible,
+    invUse, canCount, stockAccess, stockMaterials, canSeeWarehouse, invJobs, jobAccessible,
     canPayroll, canAssets, canReviewCollections, canPrivateExpenses, canPerformance, operationalPanel,
-    permittedReports, canManagementExport, canShowroom, canStockDetail, invEdit, canBoard, canDesign, home,
+    permittedReports, canManagementExport, canShowroom, canStockDetail, canDesign, home,
   }
 }

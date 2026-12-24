@@ -139,7 +139,7 @@ export default function OrderEditor({ kind = 'request', recordId, preset, onClos
   const { data, a, commit, notify } = useApp()
   const isJob = kind === 'job'
   const record = recordId ? (isJob ? data.jobs : data.requests).find((x) => x.id === recordId) : null
-  const allowed = isJob ? a.editableOrder(record) : a.accounting() ? a.accountingReceiver() || (record && a.accountingQuoter()) : a.frontDesk() || a.can('createOrder')
+  const allowed = isJob ? a.editableOrder(record) : record ? a.can('reqEdit') || a.can('accountQuote') : a.can('intake')
 
   const [header, setHeader] = useState(() => ({
     client: record?.client || '', contactId: record?.contactId || '', title: record?.title || '',

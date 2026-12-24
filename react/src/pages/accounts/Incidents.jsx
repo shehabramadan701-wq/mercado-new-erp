@@ -1,6 +1,6 @@
 // إعادة التنفيذ والتوفير على أمر الشغل
 import { useState } from 'react'
-import { useApp } from '../../data/AppContext'
+import { Can, useApp } from '../../data/AppContext'
 import { Field, FormModal, NumberField, Select, Table } from '../../components/ui'
 import { INCIDENT_HEADERS, REWORK_KINDS, bookMoney, incidentCells, incidents, saveIncident } from '../../logic/books'
 import { staffLabel } from '../../logic/access'
@@ -28,11 +28,11 @@ export default function IncidentsPanel({ j }) {
   const { data, a } = useApp()
   const [form, setForm] = useState(null)
   const manager = a.canPerformance()
-  if (!manager && !(a.can('trackLabor') && a.isVisible(j))) return null
+  if (!manager && !(a.can('incidentAdd') && a.isVisible(j))) return null
   const rows = incidents(data).filter((i) => i.job === j.id && (manager || i.by === a.user))
   return (
     <>
-      <div className="actions"><button className="primary" onClick={() => setForm({})}>تسجيل حالة</button></div>
+      <div className="actions"><Can k="incidentAdd"><button className="primary" onClick={() => setForm({})}>تسجيل حالة</button></Can></div>
       <Table head={[...INCIDENT_HEADERS, ...(manager ? [''] : [])]}
         rows={rows.map((i) => [...incidentCells(data, i, bookMoney), ...(manager ? [!i.approved ? <button key="r" className="sm" onClick={() => setForm(i)}>مراجعة واعتماد</button> : ''] : [])])} />
       {form && <IncidentForm j={j} old={form.id ? form : null} onClose={() => setForm(null)} />}

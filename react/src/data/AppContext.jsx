@@ -48,3 +48,8 @@ export function AppProvider({ store, accessFor, notify, children }) {
 }
 
 export const useApp = () => useContext(AppContext)
+
+// زرار أو جزء بيظهر للي معاه الصلاحية بس: <Can k="matAdd">…</Can>
+export function Can({ k, children }) {
+  return useApp().a.can(k) ? children : null
+}

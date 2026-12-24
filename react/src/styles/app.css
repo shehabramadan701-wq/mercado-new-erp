@@ -544,6 +544,26 @@ dialog.swal.info .primary { background: var(--brand); border-color: var(--brand)
 .rights label.on { background: var(--brand-soft); font-weight: 500; }
 .rights label small { color: var(--muted); }
 .rights input { flex: none; }
+.rights-cell { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.rights-cell .badge { min-width: 92px; text-align: center; }
+
+/* ---------- الرولات والألواح المتاحة لأمر الشغل ---------- */
+.lots { margin-bottom: 18px; }
+.lots .chips { margin: 10px 0; }
+.lots .chips button { min-height: 36px; padding: 4px 14px; border-radius: 99px; }
+.lot-list { display: grid; gap: 8px; max-height: 460px; overflow-y: auto; padding: 10px; border-radius: var(--radius); background: var(--bg); }
+.lot-group { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--card); }
+.lot-group.on { border-color: var(--info); }
+.lot-list .lot-head { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; min-height: 56px; padding: 8px 14px; border: 0; border-radius: 0; box-shadow: none; background: transparent; text-align: start; white-space: normal; }
+.lot-head svg { flex: none; color: var(--muted); }
+.lot-head .grow { flex: 1; min-width: 0; display: grid; }
+.lot-head small, .lot-unit small { color: var(--muted); font-weight: 400; }
+.lot-total { display: grid; text-align: end; white-space: nowrap; }
+.lot-units { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); gap: 10px; padding: 12px; border-top: 1px solid var(--line); }
+.lot-list .lot-unit { display: grid; justify-items: start; gap: 6px; width: 100%; padding: 10px 12px; text-align: start; white-space: normal; }
+.lot-unit:hover { border-color: var(--info); background: var(--info-soft); }
+.lot-unit .bar { width: 100%; height: 6px; }
+.lot-unit > small { display: flex; align-items: center; gap: 4px; }
 
 /* ---------- الجرد السريع والتقارير ---------- */
 .count-input { width: 130px; text-align: center; font-weight: 700; }

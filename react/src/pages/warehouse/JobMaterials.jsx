@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { useApp } from '../../data/AppContext'
 import { Table } from '../../components/ui'
+import LotPicker from './LotPicker'
 import { balances, getMat, matName, unitName, usedOnJob } from '../../logic/inventory'
 import { money } from '../../logic/util'
 import { FullRollsForm, LotModal, NeedForm } from './dialogs'
@@ -27,17 +28,11 @@ export default function JobMaterials({ j }) {
         empty="لا يوجد احتياج مسجل."
       />
       <div className="actions">
-        {a.invManage() && <button onClick={() => setDialog({ type: 'need' })}>+ إضافة / تعديل الاحتياج</button>}
-        {a.invUse() && <button onClick={() => setDialog({ type: 'rolls' })}>استهلاك رولات كاملة دفعة واحدة</button>}
+        {a.can('needAdd') && <button onClick={() => setDialog({ type: 'need' })}>+ إضافة / تعديل الاحتياج</button>}
+        {a.can('fullRolls') && <button onClick={() => setDialog({ type: 'rolls' })}>استهلاك رولات كاملة دفعة واحدة</button>}
       </div>
       <h3>الرولات والألواح المتاحة للاستخدام</h3>
-      <div className="actions">
-        {lots.map((l) => {
-          const m = getMat(data, l.material)
-          return <button key={l.id} onClick={() => setDialog({ type: 'lot', id: l.id })}>{l.code} · {matName(m)} · {bal.get(l.id)} {unitName(m)}</button>
-        })}
-        {!lots.length && <span className="muted">لا توجد وحدات متاحة.</span>}
-      </div>
+      <LotPicker lots={lots} bal={bal} needIds={needs.map((n) => n.material)} onPick={(id) => setDialog({ type: 'lot', id })} />
       <h3>الاستهلاك الفعلي</h3>
       <Table
         head={['الخامة', 'كود الوحدة', 'الكمية', 'الموظف', 'التاريخ']}

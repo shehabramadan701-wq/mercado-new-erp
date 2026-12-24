@@ -1,6 +1,6 @@
 // نوافذ المخزن: خامة جديدة، وارد، وحدات خامة، كارت وحدة (استهلاك/نقل/قص/جرد)، احتياج
 import { useState } from 'react'
-import { useApp } from '../../data/AppContext'
+import { Can, useApp } from '../../data/AppContext'
 import { Field, FormModal, Modal, NumberField, Select, Table, TextArea, Thumb } from '../../components/ui'
 import {
   FAMILY_SUGGESTIONS, STOCK_TYPES, balances, countLot, cutSheet, finishOf, getLot, getMat, lotQty, matName, moveOut,
@@ -127,7 +127,7 @@ export function LotModal({ lotId, jobId, onClose }) {
   const l = getLot(data, lotId)
   const m = getMat(data, l.material)
   const qty = lotQty(data, l)
-  const allowed = a.invUse() && (!l.job || a.jobAccessible(l.job)) && data.jobs.length > 0
+  const allowed = (!l.job || a.jobAccessible(l.job)) && data.jobs.length > 0
   const sheet = m.inv.type === 'sheet'
   const jobs = jobOptions(a)
 
@@ -138,12 +138,12 @@ export function LotModal({ lotId, jobId, onClose }) {
       <div className="actions">
         {allowed && qty > 0 && (
           <>
-            <button className="primary" onClick={() => setForm('consume')}>استهلاك فعلي</button>
-            <button onClick={() => setForm('transfer')}>نقل للمطبعة / إرجاع</button>
-            {sheet && <button onClick={() => setForm('cut')}>قص لوح وإرجاع قطع</button>}
+            <Can k="stockUse"><button className="primary" onClick={() => setForm('consume')}>استهلاك فعلي</button></Can>
+            <Can k="stockMove"><button onClick={() => setForm('transfer')}>نقل للمطبعة / إرجاع</button></Can>
+            {sheet && <Can k="stockCut"><button onClick={() => setForm('cut')}>قص لوح وإرجاع قطع</button></Can>}
           </>
         )}
-        {a.canCount() && <button onClick={() => setForm('count')}>جرد وتسوية</button>}
+        {a.can('lotCount') && <button onClick={() => setForm('count')}>جرد وتسوية</button>}
       </div>
       <Table
         head={['التاريخ', 'الحركة', 'التغير', 'الأوردر', 'الموظف', 'البيان']}

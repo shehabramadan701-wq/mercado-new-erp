@@ -1,6 +1,6 @@
 // الفئات والشركات المصنّعة + الموردون
 import { useState } from 'react'
-import { useApp } from '../../data/AppContext'
+import { Can, useApp } from '../../data/AppContext'
 import { Card, Field, FormModal, Select, Table } from '../../components/ui'
 import { SHORT_TYPES } from '../../logic/inventory'
 import { attachMaker, brandOf, directory, familiesOf, groupKey, makersOf, saveVendor } from '../../logic/catalog'
@@ -15,8 +15,8 @@ export function Directory({ onOpen }) {
   return (
     <Card title="الفئات والشركات المصنّعة" actions={
       <div className="row">
-        <button className="primary" onClick={() => setDialog('family')}>+ فئة</button>
-        <button className="add-service" onClick={() => setDialog('maker')} disabled={!families.length}>+ شركة مصنّعة</button>
+        <Can k="dFamily"><button className="primary" onClick={() => setDialog('family')}>+ فئة</button></Can>
+        <Can k="dMaker"><button className="add-service" onClick={() => setDialog('maker')} disabled={!families.length}>+ شركة مصنّعة</button></Can>
       </div>
     }>
       <Table
@@ -68,7 +68,7 @@ export function Vendors({ onOpen }) {
   const [editing, setEditing] = useState(null) // vendor | 'new'
   const vendor = editing === 'new' ? null : editing
   return (
-    <Card title="الموردون" actions={<button className="primary" onClick={() => setEditing('new')}>+ مورد</button>}>
+    <Card title="الموردون" actions={<Can k="dVendorAdd"><button className="primary" onClick={() => setEditing('new')}>+ مورد</button></Can>}>
       <Table
         head={['المورد', 'التواصل', 'بيورّد', 'الشركات', 'ملاحظات', '']}
         rows={(data.vendorBook || []).map((v) => {
@@ -79,7 +79,7 @@ export function Vendors({ onOpen }) {
             unique(supplied.map(brandOf)).join('، ') || '—', v.notes || '—',
             <div className="row">
               {supplied.length > 0 && <button className="sm" onClick={() => onOpen({ query: v.name })}>عرض الخامات</button>}
-              <button className="sm" onClick={() => setEditing(v)}>تعديل</button>
+              <Can k="dVendorEdit"><button className="sm" onClick={() => setEditing(v)}>تعديل</button></Can>
             </div>,
           ]
         })}

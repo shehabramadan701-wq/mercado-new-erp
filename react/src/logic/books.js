@@ -29,7 +29,7 @@ export function operatingCalculation(rate, units, people) {
 }
 
 export function saveRate(d, a, old, f) {
-  check(a.can('fixedEdit') && f.name, 'راجع الاسم والصلاحية')
+  check(a.can(old ? 'fixedEdit' : 'fixedAdd') && f.name, 'راجع الاسم والصلاحية')
   const record = { ...f, monthlyActive: f.active === 'yes', id: old?.id || newId() }
   delete record.active
   d.operatingRates ??= []
@@ -39,7 +39,7 @@ export function saveRate(d, a, old, f) {
 }
 
 export function addOperatingCost(d, a, jobId, f) {
-  check(a.accounting(), 'تسجيل التكلفة يحتاج صلاحية الحسابات')
+  check(a.can('operatingAdd'), 'تسجيل التكلفة يحتاج صلاحية من المدير')
   const rate = (d.operatingRates || []).find((r) => r.id === f.rateId)
   check(rate, 'اختار بند تكلفة')
   const people = peopleCount(rate) ? f.people : 1
@@ -119,7 +119,7 @@ function findInvoice(d, jobId, key) {
 }
 
 export function payInvoice(d, a, jobId, key, f) {
-  check(a.accounting(), 'التحصيل يحتاج صلاحية الحسابات')
+  check(a.can('invoicePay'), 'التحصيل يحتاج صلاحية من المدير')
   const [job, doc] = findInvoice(d, jobId, key)
   const s = invoiceSnapshot(d, job, doc)
   check(f.date >= doc.date && f.date <= day() && validNumber(f.value) && f.value <= s.balance, 'راجع التاريخ والمبلغ المتبقي على الفاتورة')
@@ -131,14 +131,14 @@ export function matchPayment(d, a, jobId, key, paymentId, value) {
   const [job, doc] = findInvoice(d, jobId, key)
   const t = d.ledger.find((x) => x.id === paymentId)
   const s = invoiceSnapshot(d, job, doc)
-  check(a.accounting() && t && t.type === 'تحصيل' && t.job === job.id && t.date <= day() && validNumber(value) && value <= unappliedPayment(t) && value <= s.balance, 'راجع الرصيد المتاح من الدفعة والمتبقي على الفاتورة')
+  check(a.can('invoiceMatch') && t && t.type === 'تحصيل' && t.job === job.id && t.date <= day() && validNumber(value) && value <= unappliedPayment(t) && value <= s.balance, 'راجع الرصيد المتاح من الدفعة والمتبقي على الفاتورة')
   ;(t.allocations ??= []).push({ invoice: s.key, value: cents(value), by: a.user, date: day() })
   log(job, a.user, 'ربط دفعة سابقة بفاتورة ' + doc.ref)
 }
 
 export function adjustInvoice(d, a, jobId, key, f) {
   const [job, doc] = findInvoice(d, jobId, key)
-  check(a.accounting() && f.note && validNumber(f.value) && f.value >= invoiceSnapshot(d, job, doc).paid && (!f.due || f.due >= doc.date) && (f.value !== doc.value || f.due !== (doc.due || '')), 'راجع القيمة المدفوعة وتاريخ الاستحقاق وسبب التعديل')
+  check(a.can('invoiceEdit') && f.note && validNumber(f.value) && f.value >= invoiceSnapshot(d, job, doc).paid && (!f.due || f.due >= doc.date) && (f.value !== doc.value || f.due !== (doc.due || '')), 'راجع القيمة المدفوعة وتاريخ الاستحقاق وسبب التعديل')
   ;(doc.adjustments ??= []).push({ before: doc.value, after: f.value, beforeDue: doc.due || '', afterDue: f.due, date: day(), by: a.user, note: f.note })
   Object.assign(doc, { value: cents(f.value), due: f.due })
   delete doc.review
@@ -169,7 +169,7 @@ export function invoicePrice(base, selected, mode, increase) {
 }
 
 export function saveInvoice(d, a, f) {
-  check(a.accounting(), 'الفواتير تحتاج صلاحية الحسابات')
+  check(a.can('invoiceAdd'), 'الفواتير تحتاج صلاحية من المدير')
   const job = jobOf(d, f.job)
   check(f.ref && job && f.date && (!f.due || f.due >= f.date), 'حدد أمر الشغل ورقم الفاتورة وراجع تاريخ الاستحقاق')
   check(!d.jobs.some((j) => invoiceDocs(j).some((doc) => doc.ref === f.ref)), 'رقم الفاتورة مسجل بالفعل')
@@ -248,14 +248,14 @@ export const JOB_FILTERS = { all: 'كل أوامر الشغل', open: 'مفتو�
 export const filterEntries = (entries, month = '', person = '') => entries.filter((e) => (!month || monthOf(e.date) === month) && (!person || e.person === person))
 
 export function saveCustomer(d, a, oldName, f) {
-  check(a.accounting() && f.name, 'اكتب اسم العميل')
+  check(a.can(oldName ? 'clientEdit' : 'clientAdd') && f.name, 'اكتب اسم العميل')
   if (!oldName) check(!customerNames(d).some((n) => norm(n) === norm(f.name)), 'العميل موجود بالفعل')
   const c = ensureCompany(d, oldName || f.name)
   Object.assign(c, { phone: f.phone, address: f.address, email: f.email })
 }
 
 export function savePerson(d, a, company, id, f) {
-  check(a.accounting() && f.name, 'اكتب اسم مسؤول التواصل')
+  check(a.can(id ? 'personEdit' : 'personAdd') && f.name, 'اكتب اسم مسؤول التواصل')
   const list = ensureCompany(d, company).people
   check(!list.some((x) => x.id !== id && norm(x.name) === norm(f.name) && norm(x.position) === norm(f.position)), 'جهة التواصل مسجلة بالفعل')
   const p = list.find((x) => x.id === id)
@@ -264,7 +264,7 @@ export function savePerson(d, a, company, id, f) {
 }
 
 export function addCompanyMonth(d, a, company, month) {
-  check(a.accounting() && isMonth(month), 'اختار شهر وسنة')
+  check(a.can('monthAdd') && isMonth(month), 'اختار شهر وسنة')
   const c = ensureCompany(d, company)
   c.months ??= []
   if (!c.months.includes(month)) c.months.push(month)
@@ -273,7 +273,7 @@ export function addCompanyMonth(d, a, company, month) {
 export function addPurchaseOrder(d, a, company, f) {
   const jobs = d.jobs.filter((j) => j.client === company)
   const j = jobs.find((x) => x.id === f.job)
-  check(a.accounting() && j && f.ref && f.date, 'راجع بيانات أمر الشراء')
+  check(a.can('poAdd') && j && f.ref && f.date, 'راجع بيانات أمر الشراء')
   check(!jobs.some((x) => x.ops?.docs?.some((doc) => doc.type === 'أمر شراء PO' && norm(doc.ref) === norm(f.ref))), 'رقم أمر الشراء موجود في ملف الشركة')
   ensureOps(j).docs.push({ ...f, type: 'أمر شراء PO', contactId: j.contactId })
   log(j, a.user, 'تسجيل أمر شراء ' + f.ref)
@@ -296,7 +296,7 @@ export const incidentCells = (d, x, format = (v) => v) => [
 export function saveIncident(d, a, jobId, old, f) {
   const manager = a.can('performanceReview')
   const job = jobOf(d, jobId)
-  check((manager || (a.can('trackLabor') && a.isVisible(job))) && f.note && f.date && REWORK_KINDS[f.kind] && validNumber(f.cost, true), 'راجع بيانات التسجيل والصلاحية')
+  check((manager || (a.can('incidentAdd') && a.isVisible(job))) && f.note && f.date && REWORK_KINDS[f.kind] && validNumber(f.cost, true), 'راجع بيانات التسجيل والصلاحية')
   if (f.kind !== 'general') check(d.staff.some((p) => p.name === f.employee) && (manager || f.employee === a.user), 'اختار الموظف')
   const item = {
     ...f, id: old?.id || newId(), job: job.id, employee: f.kind === 'general' ? '' : f.employee,
@@ -313,7 +313,7 @@ export const PAYMENTS = ['الخزنة', 'البنك', 'دفع شخصي']
 export const expenseKinds = (d, isPrivate) => (books(d).expenseKinds || { daily: [], director: [] })[isPrivate ? 'director' : 'daily'] || []
 
 export function addExpenseKind(d, a, isPrivate, name) {
-  check(isPrivate ? a.can('privateExpenses') : a.can('dailyExpense'), 'تحتاج صلاحية')
+  check(a.can(isPrivate ? 'privateExpenses' : 'expenseKind'), 'إضافة بند جديد تحتاج صلاحية من المدير')
   const kinds = (ensureBooks(d).expenseKinds ??= { daily: [], director: [] })
   const list = (kinds[isPrivate ? 'director' : 'daily'] ??= [])
   check(name && !list.some((n) => norm(n) === norm(name)), 'اكتب اسم بند مختلف')
@@ -326,12 +326,12 @@ export function saveExpense(d, a, isPrivate, f) {
 }
 
 export function saveCash(d, a, period, f) {
-  check(a.can('cashReview') && validNumber(f.opening, true) && validNumber(f.incoming, true), 'راجع أرقام الخزنة')
+  check(a.can('cashEdit') && validNumber(f.opening, true) && validNumber(f.incoming, true), 'راجع أرقام الخزنة')
   ensureBooks(d).cash[period] = f
 }
 
 export function savePlan(d, a, period, f) {
-  check(a.isManager && f.margin > 0 && f.margin <= 100 && validNumber(f.target, true), 'الهامش بين أكبر من صفر و100%')
+  check(a.can('planEdit') && f.margin > 0 && f.margin <= 100 && validNumber(f.target, true), 'الهامش بين أكبر من صفر و100%')
   ensureBooks(d).plans[period] = f
 }
 
@@ -344,7 +344,7 @@ export const assetCategories = (d) => books(d).assetCategories || []
 
 export function addAssetCategory(d, a, name) {
   const list = (ensureBooks(d).assetCategories ??= [])
-  check(a.canAssets() && name && !list.some((x) => norm(x.name) === norm(name)), 'اكتب اسم فئة مختلف')
+  check(a.can('assetCategory') && name && !list.some((x) => norm(x.name) === norm(name)), 'اكتب اسم فئة مختلف')
   const id = newId()
   list.push({ id, name })
   return id
@@ -353,7 +353,7 @@ export function addAssetCategory(d, a, name) {
 export function saveAsset(d, a, oldId, f) {
   const list = ensureBooks(d).assets
   const old = list.find((x) => x.id === oldId)
-  check(a.canAssets() && f.name && assetCategories(d).some((x) => x.id === f.category), 'اختار فئة واكتب اسم الأصل')
+  check(a.can(oldId ? 'assetEdit' : 'assetAdd') && f.name && assetCategories(d).some((x) => x.id === f.category), 'اختار فئة واكتب اسم الأصل')
   const finance = f.acquisition === 'finance'
   const existing = f.acquisition === 'existing'
   const price = Number.isFinite(f.price) ? f.price : 0
@@ -373,7 +373,7 @@ export function saveAsset(d, a, oldId, f) {
 
 export function assetExit(d, a, id, f) {
   const x = ensureBooks(d).assets.find((y) => y.id === id)
-  check(a.canAssets() && x && !x.exit && f.date && (!x.purchase || f.date >= x.purchase) && validNumber(f.value, true), 'راجع تاريخ الحركة والقيمة')
+  check(a.can('assetExit') && x && !x.exit && f.date && (!x.purchase || f.date >= x.purchase) && validNumber(f.value, true), 'راجع تاريخ الحركة والقيمة')
   const replacement = f.type === 'replace' ? f.replacement || '' : ''
   check(!replacement || books(d).assets.some((y) => y.id === replacement && y.id !== id && !y.exit), 'اختار أصل بديل صالح')
   x.exit = { ...f, replacement }
@@ -381,7 +381,7 @@ export function assetExit(d, a, id, f) {
 
 export function assetPay(d, a, id, f) {
   const x = ensureBooks(d).assets.find((y) => y.id === id)
-  check(a.canAssets() && x && acquisition(x) === 'finance' && f.date >= x.purchase && validNumber(f.value) && f.value <= cents(x.price - x.deposit - total(x.payments || [], (p) => p.value)), 'راجع تاريخ الدفعة والمبلغ المتبقي')
+  check(a.can('assetPay') && x && acquisition(x) === 'finance' && f.date >= x.purchase && validNumber(f.value) && f.value <= cents(x.price - x.deposit - total(x.payments || [], (p) => p.value)), 'راجع تاريخ الدفعة والمبلغ المتبقي')
   ;(x.payments ??= []).push({ ...f, by: a.user })
 }
 
@@ -404,7 +404,7 @@ export function salaryLine(d, p, period) {
 }
 
 export function addSalaryItem(d, a, f) {
-  check(a.canPayroll() && payrollStaff(d).some((p) => p.name === f.employee) && SALARY_KINDS[f.kind] && f.date && f.date <= day() && isMonth(f.start) && f.start >= monthOf(f.date) && validNumber(f.amount) && f.note, 'راجع الموظف والمبلغ والبيان وشهر بدء الخصم')
+  check(a.can('salaryAdd') && payrollStaff(d).some((p) => p.name === f.employee) && SALARY_KINDS[f.kind] && f.date && f.date <= day() && isMonth(f.start) && f.start >= monthOf(f.date) && validNumber(f.amount) && f.note, 'راجع الموظف والمبلغ والبيان وشهر بدء الخصم')
   check(!f.job || (f.kind === 'personal' && d.jobs.some((j) => j.id === f.job)), 'راجع أمر الشغل الشخصي')
   ;(ensureBooks(d).salaryItems ??= []).push({ ...f, job: f.kind === 'personal' ? f.job || '' : '', id: newId(), amount: cents(f.amount), deductions: [], by: a.user })
 }
@@ -412,7 +412,7 @@ export function addSalaryItem(d, a, f) {
 export function deductSalary(d, a, itemId, period, value) {
   const item = salaryItems(d).find((x) => x.id === itemId)
   const employee = item && payrollStaff(d).find((p) => p.name === item.employee)
-  check(a.canPayroll() && employee && item.start <= period && period <= monthOf(day()) && validNumber(value) && value <= salaryItemBalance(item) && value <= salaryItemBalance(item, period), 'راجع الشهر والمتبقي على البند')
+  check(a.can('salaryDeduct') && employee && item.start <= period && period <= monthOf(day()) && validNumber(value) && value <= salaryItemBalance(item) && value <= salaryItemBalance(item, period), 'راجع الشهر والمتبقي على البند')
   check(value <= salaryLine(d, employee, period).net, 'إجمالي الخصم أكبر من مرتب الشهر المتاح. راجع المرتب أو سجّل خصم جزئي.')
   ;(item.deductions ??= []).push({ id: newId(), amount: cents(value), period, date: day(), by: a.user })
 }

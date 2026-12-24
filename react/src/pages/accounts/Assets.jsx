@@ -1,6 +1,6 @@
 // سجل الأصول الثابتة: الإهلاك والأقساط والبيع أو الاستبدال
 import { useState } from 'react'
-import { useApp } from '../../data/AppContext'
+import { Can, useApp } from '../../data/AppContext'
 import { Card, Field, FormModal, NumberField, Pill, Select, Table, TextArea } from '../../components/ui'
 import {
   ACQUISITION, ACQUISITION_SHORT, acquisition, addAssetCategory, assetCategories, assetExit, assetPay, assetStatus, bookMoney, saveAsset,
@@ -77,8 +77,8 @@ export default function Assets() {
       <div className="row">
         <MonthControl period={period} onChange={setPeriod} />
         <div className="actions">
-          <button onClick={() => setDialog({ type: 'category' })}>+ فئة أصول</button>
-          <button className="primary" onClick={() => setDialog({ type: 'asset' })}>+ إضافة أصل</button>
+          <Can k="assetCategory"><button onClick={() => setDialog({ type: 'category' })}>+ فئة أصول</button></Can>
+          <Can k="assetAdd"><button className="primary" onClick={() => setDialog({ type: 'asset' })}>+ إضافة أصل</button></Can>
         </div>
       </div>
       <div className="form" style={{ marginBottom: 14 }}>
@@ -101,9 +101,9 @@ export default function Assets() {
             />
             {x.exit && <p style={{ marginTop: 10 }}>{[assetStatus(x), x.exit.date, bookMoney(x.exit.value), replacement?.name, x.exit.note].filter(Boolean).join(' · ')}</p>}
             <div className="actions">
-              <button className="sm" onClick={() => setDialog({ type: 'asset', asset: x })}>تعديل البيانات</button>
-              {!x.exit && <button className="sm" onClick={() => { setExitType('sale'); setDialog({ type: 'exit', asset: x }) }}>بيع أو استبدال</button>}
-              {f.balance > 0 && <button className="sm" onClick={() => setDialog({ type: 'pay', asset: x })}>تسجيل دفعة</button>}
+              <Can k="assetEdit"><button className="sm" onClick={() => setDialog({ type: 'asset', asset: x })}>تعديل البيانات</button></Can>
+              {!x.exit && <Can k="assetExit"><button className="sm" onClick={() => { setExitType('sale'); setDialog({ type: 'exit', asset: x }) }}>بيع أو استبدال</button></Can>}
+              {f.balance > 0 && <Can k="assetPay"><button className="sm" onClick={() => setDialog({ type: 'pay', asset: x })}>تسجيل دفعة</button></Can>}
             </div>
             {x.payments?.length > 0 && (
               <details><summary>سجل الدفعات</summary><Table head={['التاريخ', 'القيمة']} rows={x.payments.map((p) => [p.date, bookMoney(p.value)])} /></details>

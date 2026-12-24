@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { CalendarDays, Columns3, Rows3, UserRound } from 'lucide-react'
-import { useApp } from '../../data/AppContext'
+import { Can, useApp } from '../../data/AppContext'
 import { boardStore } from '../../data/stores'
 import { Card, Pill, Progress, Table } from '../../components/ui'
 import { DONE, PRIORITIES, STAGES, overdue, progressOf } from '../../logic/jobs'
@@ -79,14 +79,14 @@ export default function Board() {
             rows={waiting.map(({ j, e }) => [
               j.code, <b>{e.note}</b>, nameOf(e.person), e.when,
               <div className="row tight">
-                <button className="sm add-service" onClick={() => finish(j, e.id)}>تم</button>
+                <Can k="wDone"><button className="sm add-service" onClick={() => finish(j, e.id)}>تم</button></Can>
                 <button className="sm" onClick={() => setOpen(j.id)}>فتح الأمر</button>
               </div>,
             ])} />
         </details>
       )}
 
-      <Card title="لوحة أوامر الشغل" actions={(a.isManager || a.can('createOrder')) && <button className="primary" onClick={() => setAdding(true)}>+ أمر شغل جديد</button>}>
+      <Card title="لوحة أوامر الشغل" actions={a.can('createOrder') && <button className="primary" onClick={() => setAdding(true)}>+ أمر شغل جديد</button>}>
         <div className="toolbar">
           <input type="search" placeholder="العميل، الشغلانة، المسؤول أو رقم الأمر" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="بحث" />
           <select value={stage} onChange={(e) => setStage(e.target.value)} aria-label="المرحلة"><option value="">كل المراحل</option>{STAGES.map((s) => <option key={s}>{s}</option>)}</select>
