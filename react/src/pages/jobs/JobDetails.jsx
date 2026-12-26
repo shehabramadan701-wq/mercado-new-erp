@@ -14,12 +14,13 @@ import JobCost from '../accounts/JobCost'
 import Workshop, { Shortages } from '../board/Workshop'
 import JobForm from './JobForm'
 import HandOver from './HandOver'
+import { holderOf } from '../../logic/workshop'
 
 function Brief({ j }) {
   return (
     <>
       <div className="details-grid">
-        {[['المسؤول', j.owner], ['التسليم', j.due], ['المقاس', j.size || 'غير محدد'], ['الخامة', j.material || 'غير محددة'], ['الكمية', j.quantity], ['الأولوية', j.priority]].map(([k, v]) => (
+        {[['المسؤول', holderOf(j)], ['التسليم', j.due], ['المقاس', j.size || 'غير محدد'], ['الخامة', j.material || 'غير محددة'], ['الكمية', j.quantity], ['الأولوية', j.priority]].map(([k, v]) => (
           <div key={k}><span>{k}</span><b>{v}</b></div>
         ))}
       </div>

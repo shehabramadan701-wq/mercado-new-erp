@@ -26,6 +26,7 @@ import Finance from './pages/accounts/Finance'
 import Moderator from './pages/moderator/Moderator'
 import Board from './pages/board/Board'
 import Showroom from './showroom/Showroom'
+import Gallery from './showroom/Gallery'
 
 // يمنع فتح صفحة من غير صلاحية
 function Guard({ allow, children }) {
@@ -81,7 +82,8 @@ export default function App() {
           <Route path="requests" element={<Requests />} />
           <Route path="jobs" element={<Board />} />
           <Route path="board" element={<Navigate to="/jobs" replace />} />
-          <Route path="design" element={<Guard allow={(a) => a.canDesign()}><Design /></Guard>} />
+          <Route path="design" element={<Guard allow={(a) => a.canDesign() && !a.canGallery()}><Design /></Guard>} />
+          <Route path="gallery" element={<Guard allow={(a) => a.canGallery()}><Gallery /></Guard>} />
           <Route path="warehouse" element={<Guard allow={(a) => a.canSeeWarehouse()}><Warehouse /></Guard>} />
           <Route path="warehouse/count" element={<Guard allow={(a) => a.canCount()}><QuickCount /></Guard>} />
           <Route path="warehouse/details" element={<Guard allow={(a) => a.canStockDetail()}><Moderator /></Guard>} />

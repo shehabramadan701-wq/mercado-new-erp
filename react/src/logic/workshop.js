@@ -61,25 +61,46 @@ export function receiverFor(d, j, stage) {
   return team.sort((x, y) => load(x) - load(y))[0]?.name || MANAGER
 }
 
+// اللي بيستلم بيتسجل اسمه في السجل، وبيختفي الشغل من عند باقي القسم
+export function takeWork(j, a) {
+  check(a.canTake(j), 'الشغل ده حد تاني استلمه')
+  delete j.waiting
+  j.owner = a.user
+  j.holders = { ...j.holders, [j.stage]: a.user }
+  j.since = day()
+  for (const i of j.items) if (i.stage !== DONE) i.owner = a.user
+  log(j, a.user, 'استلم الشغل · ' + j.stage)
+}
+
+// اسم اللي عنده الشغل، أو إنه لسه مستني حد يستلمه
+export const holderOf = (j, name = j.owner) => (j.stage === DONE || !j.waiting ? name : j.waiting === 'dept' ? 'مستني استلام القسم' : name + ' · لسه ما استلمش')
+
 // الموظف خلّص شغله: خطوته بتبقى خضرا والشغل بيروح للي بعده
 export function deliverWork(d, j, by, { note, clientOk, receiver }) {
-  check(j.owner === by && j.stage !== DONE, 'الشغل مش واقف عندك دلوقتي')
+  check(j.owner === by && !j.waiting && j.stage !== DONE, 'الشغل مش واقف عندك دلوقتي')
   const to = nextStage(j)
   const person = to === DONE ? '' : receiverFor(d, j, to)
   if (needsClientOk(j, to)) check(clientOk, 'لازم تأكيد موافقة العميل على التصميم')
   j.steps = { ...stepsOf(j), [j.stage]: { by, at: day() } }
-  const text = to === DONE ? 'سلّم الشغل للعميل · استلمه ' + receiver : 'خلّص ' + j.stage + ' وراح الشغل إلى ' + to + ' · ' + person
-  place(j, by, { to, person, receiver, text, note, clientOk })
-  return { to, person }
+  const text = to === DONE ? 'سلّم الشغل للعميل · استلمه ' + receiver : 'خلّص ' + j.stage + ' وراح الشغل إلى ' + to + (person === by ? '' : ' · مستني استلام')
+  place(j, by, { to, person, waiting: person !== by && 'dept', receiver, text, note, clientOk })
+  return { to, kept: person === by }
 }
 
 // المدير بيحوّل الشغل لأي حد وأي مرحلة. لو رجع لمرحلة كانت خلصت بتطفي هي بس، واللي بعدها يفضل منوّر
-export function transferWork(j, a, { to, person, note, clientOk, receiver }) {
+// ANYONE: أي حد في قسم المرحلة، وأول واحد يستلمه بيبقى بتاعه
+export const ANYONE = '*'
+export function transferWork(d, j, a, { to, person, note, clientOk, receiver }) {
   check(a.isManager, 'تحويل الشغل للمدير بس')
   check(STAGES.includes(to), 'اختار الشغل رايح فين')
   const from = j.stage
   const back = goesBack(j, to)
-  if (to === from) check(to !== DONE && person !== j.owner, 'الشغل عند نفس الموظف. اختار حد تاني أو مرحلة تانية')
+  const pool = person === ANYONE
+  if (pool) {
+    check(d.staff.some((p) => p.depts?.some((x) => STAGE_DEPTS[to]?.includes(x))), 'مفيش موظفين في قسم المرحلة دي. اختار موظف بالاسم')
+    person = receiverFor(d, j, to)
+  }
+  if (to === from) check(to !== DONE && (pool ? j.waiting !== 'dept' : j.waiting === 'dept' || person !== j.owner), 'الشغل عند نفس الموظف. اختار حد تاني أو مرحلة تانية')
   if (needsClientOk(j, to) && to !== from) check(clientOk, 'لازم تأكيد موافقة العميل على التصميم')
   if (back) check(note, 'اكتب سبب الرجوع')
   const steps = { ...stepsOf(j) }
@@ -87,13 +108,14 @@ export function transferWork(j, a, { to, person, note, clientOk, receiver }) {
   for (const s of STAGES.slice(at(from), at(to))) steps[s] ??= { by: a.user, at: day() } // اتعدّت لقدام
   delete steps[to]
   j.steps = steps
+  const target = pool ? 'أول واحد يستلمه من القسم' : person
   const text = to === DONE ? 'سلّم الشغل للعميل · استلمه ' + receiver
-    : to === from ? 'حوّل شغل ' + from + ' من ' + j.owner + ' إلى ' + person
-      : back ? 'رجّع الشغل من ' + from + ' إلى ' + to + ' · ' + person : 'حوّل الشغل من ' + from + ' إلى ' + to + ' · ' + person
-  place(j, a.user, { to, person, receiver, text, note, clientOk })
+    : to === from ? 'حوّل شغل ' + from + ' من ' + j.owner + ' إلى ' + target
+      : back ? 'رجّع الشغل من ' + from + ' إلى ' + to + ' · ' + target : 'حوّل الشغل من ' + from + ' إلى ' + to + ' · ' + target
+  place(j, a.user, { to, person, waiting: pool ? 'dept' : person !== MANAGER && 'person', receiver, text, note, clientOk })
 }
 
-function place(j, by, { to, person, receiver, text, note, clientOk }) {
+function place(j, by, { to, person, waiting, receiver, text, note, clientOk }) {
   const from = j.stage
   if (to === DONE) {
     check(receiver, 'اكتب اسم المستلم')
@@ -108,6 +130,8 @@ function place(j, by, { to, person, receiver, text, note, clientOk }) {
     j.holders = { ...j.holders, [from]: j.holders?.[from] || j.owner, [to]: person }
     j.owner = person
   }
+  if (waiting && to !== DONE) j.waiting = waiting
+  else delete j.waiting
   j.since = day()
   for (const i of j.items) {
     if (i.stage === DONE && from !== DONE) continue // اتسلّم للعميل خلاص

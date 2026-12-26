@@ -2,6 +2,7 @@
 import { createStore } from './store'
 import { MAIN_KEY, SHOWROOM_KEY, sampleBase, sampleShowroom, upgradeMain, upgradeShowroom } from './seed'
 import { BOARD_KEY, sampleBoard, upgradeBoard } from './boardSeed'
+import { DONE } from '../logic/jobs'
 import { mergeBoard } from '../logic/mergeBoard'
 
 const main = createStore(MAIN_KEY, sampleBase, upgradeMain)
@@ -10,6 +11,7 @@ export const mainStore = {
   replace(next) {
     main.replace(next)
     absorbBoard() // نسخة احتياطية من قبل ضم اللوحة
+    sampleWaiting()
   },
 }
 export const showroomStore = createStore(SHOWROOM_KEY, sampleShowroom, upgradeShowroom)
@@ -39,6 +41,19 @@ function absorbBoard() {
   }
 }
 absorbBoard()
+
+// مرة واحدة على البيانات التجريبية: شوية أوامر تبقى مستنية استلام القسم
+function sampleWaiting() {
+  if (main.get().waitingReady) return
+  const d = structuredClone(main.get())
+  d.waitingReady = true
+  if (d.demo) {
+    const seen = {}
+    for (const j of d.jobs) if (j.stage !== DONE && !j.waiting && (j.stage === 'جديد' || (seen[j.stage] = (seen[j.stage] || 0) + 1) % 2)) j.waiting = 'dept'
+  }
+  try { main.replace(d) } catch { /* مفيش مساحة: البيانات زي ما هي */ }
+}
+sampleWaiting()
 export const forgetOldBoard = () => localStorage.removeItem(BOARD_KEY)
 
 // المستخدم الحالي على الجهاز ده

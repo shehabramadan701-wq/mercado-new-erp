@@ -92,7 +92,7 @@ export function receiveLine(j, index, by) {
 export function cloneJob(data, j, by) {
   const n = structuredClone(j)
   Object.assign(n, {
-    id: newId(), code: newJobCode(data), stage: 'جديد', history: [], due: day(3), steps: undefined, holders: undefined, since: undefined,
+    id: newId(), code: newJobCode(data), stage: 'جديد', history: [], due: day(3), steps: undefined, holders: undefined, since: undefined, waiting: undefined,
     ops: { work: [], visits: [], docs: [], designStatus: 'قيد التصميم' }, closedOn: undefined, releasedOn: undefined,
   })
   n.items = n.items.map((i) => ({ ...i, delivered: 0, stage: 'جديد', block: '', pending: undefined, lineId: newId(), due: n.due }))
@@ -125,7 +125,7 @@ export function createJob(d, by, f, stage) {
   const size = f.w + ' × ' + f.h + ' سم'
   const spec = [size, f.material, f.notes].filter(Boolean).join(' · ')
   const j = {
-    id: newId(), code: newJobCode(d), title: f.title, client: f.client, contactId: '', owner: f.owner, stage,
+    id: newId(), code: newJobCode(d), title: f.title, client: f.client, contactId: '', owner: f.owner, stage, waiting: f.owner === by ? undefined : 'person',
     due: f.due, quantity: f.quantity, size, material: f.material, type: svc?.name || '', priority: f.priority, notes: f.notes, address: f.address,
     releasedOn: day(), history: [], charges: [], ops: { work: [], visits: [], docs: [], designStatus: 'قيد التصميم' },
     items: [{
@@ -142,6 +142,10 @@ export function editJob(d, id, by, f) {
   const j = d.jobs.find((x) => x.id === id)
   f = { ...f, owner: f.owner || j.owner } // المسؤول بيتغير من المدير بس
   checkJob(d, f)
+  if (f.owner !== j.owner && j.stage !== DONE) {
+    j.waiting = 'person'
+    for (const i of j.items) if (i.stage !== DONE) i.owner = f.owner
+  }
   Object.assign(j, { title: f.title, client: f.client, owner: f.owner, due: f.due, size: f.w + ' × ' + f.h + ' سم', material: f.material, priority: f.priority, notes: f.notes, address: f.address })
   log(j, by, 'تعديل بيانات أمر الشغل')
 }

@@ -70,6 +70,14 @@ export function saveItem(d, a, old, f, variants) {
   if (!old) d.items.unshift(item)
 }
 
+// صور الصنف وألوانه بس (للمصمم)
+export function savePhotos(d, a, id, image, colors) {
+  check(a.can('gPhoto') || a.can('gItemEdit'), 'مش من صلاحياتك')
+  const item = d.items.find((p) => p.id === id)
+  item.image = image
+  for (const v of item.variants) v.image = colors[v.id] || ''
+}
+
 const positiveQty = (qty) => check(Number.isInteger(qty) && qty >= 1 && qty <= 999999, 'كمية غير صالحة')
 
 // إضافة أو سحب من تفاصيل الصنف

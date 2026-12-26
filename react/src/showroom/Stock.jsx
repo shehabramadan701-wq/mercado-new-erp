@@ -1,10 +1,10 @@
 // المخزن: كروت الأصناف بصورة كل لون، والتفاصيل فيها الإضافة والسحب والتعديل
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Download, Eye, FilePlus } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, Eye, FilePlus, ImagePlus } from 'lucide-react'
 import { Can, useApp } from '../data/AppContext'
 import { Card, Field, FormModal, Img, Modal, NumberField, Select, Table } from '../components/ui'
-import { LOW_STOCK, addName, available, costPrice, itemQty, moveStock, optionLabel, reserved, salePrice, saveItem } from '../logic/gifts'
+import { LOW_STOCK, addName, available, costPrice, itemQty, moveStock, optionLabel, reserved, salePrice, saveItem, savePhotos } from '../logic/gifts'
 import { matches, money, shrinkImage } from '../logic/util'
 import { addToQuote } from './Quotes'
 import { confirmDelete } from '../components/ErrorAlert'
@@ -89,6 +89,20 @@ function ItemForm({ item, onClose }) {
   )
 }
 
+// المصمم: صورة الصنف وصورة كل لون، من غير أي خانة تانية
+function PhotosForm({ item, onClose }) {
+  const { a, commit } = useApp()
+  const [image, setImage] = useState(item.image || '')
+  const [colors, setColors] = useState(Object.fromEntries(item.variants.map((v) => [v.id, v.image || ''])))
+  return (
+    <FormModal title={'صور ' + item.name} narrow={false} submitLabel="حفظ الصور" onClose={onClose}
+      onSubmit={() => commit((d) => savePhotos(d, a, item.id, image, colors), 'تم حفظ الصور')}>
+      <Photo label="صورة الصنف" value={image} onChange={setImage} />
+      {item.variants.map((v) => <Photo key={v.id} label={'صورة ' + optionLabel(item) + ' · ' + v.color} value={colors[v.id]} onChange={(x) => setColors((c) => ({ ...c, [v.id]: x }))} />)}
+    </FormModal>
+  )
+}
+
 function Detail({ item, onClose, onEdit }) {
   const { data, a, commit } = useApp()
   const [move, setMove] = useState(null)
@@ -122,7 +136,7 @@ function Detail({ item, onClose, onEdit }) {
 
 const PAGE = 8 // 8 أصناف في الصفحة (4 في الصف) عشان الصفحة تفضل خفيفة لما الداتا تيجي من السيرفر
 
-function GiftCard({ p, onOpen }) {
+function GiftCard({ p, photosOnly, onOpen }) {
   const navigate = useNavigate()
   const { data } = useApp()
   const [i, setI] = useState(0)
@@ -155,7 +169,7 @@ function GiftCard({ p, onOpen }) {
         <div className="gift-count">الكمية <b>{num(v.qty)} قطعة</b></div>
         <div className="gift-price">
           <b>{sale != null ? money(sale) : '—'} <small>ج.م</small></b>
-          {cost != null && <span className="muted">التكلفة {money(cost)}</span>}
+          {cost != null && !photosOnly && <span className="muted">التكلفة {money(cost)}</span>}
         </div>
         <div className="gift-stock">
           <span className={'stock ' + (free <= 0 ? 'bad' : free < LOW_STOCK ? 'warn' : 'ok')}>متاح <b>{num(free)}</b></span>
@@ -163,14 +177,14 @@ function GiftCard({ p, onOpen }) {
         </div>
       </div>
       <div className="gift-actions">
-        <button className="primary" onClick={onOpen}><Eye size={16} /> التفاصيل</button>
+        <button className="primary" onClick={onOpen}>{photosOnly ? <><ImagePlus size={16} /> إضافة صور</> : <><Eye size={16} /> التفاصيل</>}</button>
         <Can k="gQuoteAdd"><button className="soft" onClick={() => { addToQuote(v.id); navigate('/showroom/quotes') }}><FilePlus size={16} /> عرض سعر</button></Can>
       </div>
     </article>
   )
 }
 
-export default function Stock() {
+export default function Stock({ photosOnly }) {
   const { data } = useApp()
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('')
@@ -193,7 +207,7 @@ export default function Stock() {
       </div>
       {!items.length && <p className="empty">{data.items.length ? 'لا توجد أصناف مطابقة.' : 'المخزن جاهز لأول صنف. ابدأ بإضافة صنف، صورته، وألوانه وكمياته الفعلية.'}</p>}
       <div className="gift-grid">
-        {items.slice(current * PAGE, current * PAGE + PAGE).map((p) => <GiftCard key={p.id} p={p} onOpen={() => setDialog({ type: 'detail', id: p.id })} />)}
+        {items.slice(current * PAGE, current * PAGE + PAGE).map((p) => <GiftCard key={p.id} p={p} photosOnly={photosOnly} onOpen={() => setDialog({ type: photosOnly ? 'photos' : 'detail', id: p.id })} />)}
       </div>
       {pages > 1 && (
         <nav className="pager" aria-label="الصفحات">
@@ -205,6 +219,7 @@ export default function Stock() {
         </nav>
       )}
       {dialog?.type === 'edit' && <ItemForm item={open} onClose={() => setDialog(null)} />}
+      {dialog?.type === 'photos' && open && <PhotosForm item={open} onClose={() => setDialog(null)} />}
       {dialog?.type === 'detail' && open && <Detail item={open} onClose={() => setDialog(null)} onEdit={() => setDialog({ type: 'edit', id: open.id })} />}
     </Card>
   )

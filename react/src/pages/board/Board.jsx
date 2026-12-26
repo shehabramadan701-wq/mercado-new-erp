@@ -1,16 +1,16 @@
-// متابعة الشغل (عند المدير) = أوامر الشغل (عند الباقي): كل الأوامر على لوحة بمراحل الشغل
+// متابعة الشغل عند المدير: كل الأوامر على لوحة بمراحل الشغل (الموظف بيشوف شغله بس في MyWork)
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { CalendarDays, Columns3, Rows3, UserRound } from 'lucide-react'
 import { Can, useApp } from '../../data/AppContext'
 import { Card, Pill, Progress, Table } from '../../components/ui'
 import { DONE, PRIORITIES, STAGES, overdue, progressOf } from '../../logic/jobs'
-import { SHORTAGE, finishWork, floorOf, openWork } from '../../logic/workshop'
+import { finishWork, holderOf, openWork } from '../../logic/workshop'
 import { matches } from '../../logic/util'
 import JobForm from '../jobs/JobForm'
 import JobDetails from '../jobs/JobDetails'
+import MyWork, { URGENT } from '../jobs/MyWork'
 
-const URGENT = { 'عادية': 'plain', 'عالية': 'warn', 'عاجلة': 'bad' }
 const stageClass = (stage) => 'stage-' + STAGES.indexOf(stage)
 
 function Due({ j }) {
@@ -18,7 +18,7 @@ function Due({ j }) {
 }
 
 function JobCard({ j, ownerName, onOpen }) {
-  const missing = floorOf(j).events.filter((e) => e.type === SHORTAGE && !e.done).length
+  const missing = openWork([j]).length
   return (
     <button className="job-card" onClick={onOpen}>
       <span className="job-top"><span className="code-chip">{j.code}</span><Pill tone={URGENT[j.priority]}>{j.priority}</Pill></span>
@@ -32,6 +32,10 @@ function JobCard({ j, ownerName, onOpen }) {
 }
 
 export default function Board() {
+  return useApp().a.isManager ? <ManagerBoard /> : <MyWork />
+}
+
+function ManagerBoard() {
   const { data, a, save } = useApp()
   const [params] = useSearchParams()
   const [query, setQuery] = useState('')
@@ -42,13 +46,13 @@ export default function Board() {
   const [open, setOpen] = useState(null)
   const [adding, setAdding] = useState(false)
 
-  const all = a.invJobs() // الحسابات بتشوف الكل، والباقي شغلهم
+  const all = data.jobs
   const groups = { all, open: all.filter((j) => j.stage !== DONE), late: all.filter(overdue), done: all.filter((j) => j.stage === DONE) }
   const jobs = groups[show]
     .filter((j) => (!stage || j.stage === stage) && (!priority || j.priority === priority) && matches([j.title, j.client, j.code, j.owner, ...j.items.map((i) => i.name)].join(' '), query))
     .sort((x, y) => x.due.localeCompare(y.due))
   const nameOf = (name) => data.staff.find((p) => p.name === name)?.displayName || name
-  const waiting = openWork(all).filter(({ e }) => a.isManager || e.person === a.user)
+  const waiting = openWork(all)
   const finish = (job, id) => save((d) => finishWork(d.jobs.find((x) => x.id === job.id), a.user, id), 'تم')
   const tile = (key, label, tone) => (
     <button className={'tile ' + tone} aria-pressed={show === key} onClick={() => setShow(key)}><span>{label}</span><strong>{groups[key].length}</strong></button>
@@ -89,7 +93,7 @@ export default function Board() {
             head={['الأمر', 'الشغلانة', 'العميل', 'المسؤول', 'المرحلة', 'الأولوية', 'التسليم', 'الإنجاز', '']}
             empty="مفيش أوامر مطابقة."
             rows={jobs.map((j) => [
-              j.code, <b className="item-name">{j.title}</b>, j.client, nameOf(j.owner), <span className={'stage-pill ' + stageClass(j.stage)}>{j.stage}</span>,
+              j.code, <b className="item-name">{j.title}</b>, j.client, holderOf(j, nameOf(j.owner)), <span className={'stage-pill ' + stageClass(j.stage)}>{j.stage}</span>,
               <Pill tone={URGENT[j.priority]}>{j.priority}</Pill>, <Due j={j} />, <Progress value={progressOf(j)} />, <button className="sm" onClick={() => setOpen(j.id)}>فتح</button>,
             ])}
           />
@@ -101,7 +105,7 @@ export default function Board() {
                 <section key={s} className={'board-col ' + stageClass(s)}>
                   <h3>{s} <span>{list.length}</span></h3>
                   <div>
-                    {list.map((j) => <JobCard key={j.id} j={j} ownerName={nameOf(j.owner)} onOpen={() => setOpen(j.id)} />)}
+                    {list.map((j) => <JobCard key={j.id} j={j} ownerName={holderOf(j, nameOf(j.owner))} onOpen={() => setOpen(j.id)} />)}
                     {!list.length && <p className="empty">مفيش شغل هنا دلوقتي</p>}
                   </div>
                 </section>

@@ -5,12 +5,14 @@ import { Card, Pill, Table } from '../components/ui'
 import { DONE, receiveLine, stageTone } from '../logic/jobs'
 import { day } from '../logic/util'
 import JobDetails from './jobs/JobDetails'
+import { WorkButton } from './jobs/HandOver'
 import TeamVisits from './TeamVisits'
 
 export default function Today() {
   const { data, a, save } = useApp()
   const [open, setOpen] = useState(null)
-  const rows = data.jobs
+  const waiting = data.jobs.filter(a.canTake)
+  const rows = data.jobs.filter((j) => !j.waiting)
     .flatMap((j) => a.myLines(j).filter((i) => i.stage !== DONE).map((i) => ({ j, i })))
     .sort((x, y) => String(x.i.due).localeCompare(String(y.i.due)))
   const incoming = data.jobs.flatMap((j) => j.items.map((i, k) => ({ j, i, k })).filter(({ i }) => i.pending === a.user))
@@ -31,11 +33,18 @@ export default function Today() {
         <div className="tile"><span>شغل مفتوح عليك</span><strong>{rows.length}</strong></div>
         <div className="tile bad"><span>متأخر</span><strong>{late}</strong></div>
         <div className="tile warn"><span>تسليمه النهارده</span><strong>{dueToday}</strong></div>
-        <div className="tile brand"><span>بانتظار استلامك</span><strong>{incoming.length}</strong></div>
+        <div className="tile brand"><span>بانتظار استلامك</span><strong>{incoming.length + waiting.length}</strong></div>
       </div>
       <TeamVisits />
+      {waiting.length > 0 && (
+        <Card title="شغل مستني استلام">
+          <Table className="pretty" head={['الأوردر', 'الشغلانة', 'العميل', 'المرحلة', 'التسليم', '']}
+            rows={waiting.map((j) => [j.code, <b className="item-name">{j.title}</b>, j.client, <Pill tone={stageTone(j.stage)}>{j.stage}</Pill>, due(j.due),
+              <div className="row tight"><WorkButton key={j.id} j={j} /><button className="sm" onClick={() => setOpen(j.id)}>فتح</button></div>])} />
+        </Card>
+      )}
       {incoming.length > 0 && (
-        <Card title="بانتظار استلامك">
+        <Card title="أصناف محوّلة ليك">
           <Table className="pretty" head={['الأوردر', 'الصنف', 'العميل', 'محوّل من', '']}
             rows={incoming.map(({ j, i, k }) => [
               <span key="c" className="code-chip">{j.code}</span>,

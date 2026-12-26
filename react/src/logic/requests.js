@@ -131,7 +131,7 @@ export function releaseRequest(d, r, by, { person, designer, image }) {
   const j = structuredClone(r)
   delete j.quotes
   Object.assign(j, {
-    id: newId(), code: newJobCode(d), owner: designer, releasedOn: day(), stage: 'تصميم', history: [],
+    id: newId(), code: newJobCode(d), owner: designer, waiting: 'person', releasedOn: day(), stage: 'تصميم', history: [],
     priority: r.priority || 'عادية', quantity: r.items.reduce((s, i) => s + Number(i.qty), 0),
     ops: { work: [], visits: [], docs: [], designStatus: 'قيد التصميم' },
     charges: (q.fees || []).map((f) => ({ ...f, qty: 1 })),

@@ -138,6 +138,8 @@ legend + * { clear: both; }
 .side a.sub { min-height: 42px; padding-right: 46px; font-size: .93rem; }
 .side small { color: #7f8ea3; padding: 14px 12px 4px; font-size: .8rem; }
 .side .grow { flex: 1; }
+.side small.divider { margin-top: 10px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, .14); color: #c9d3e0; font-weight: 700; }
+.side button.navitem.locked { opacity: .45; cursor: not-allowed; }
 .showroom-btn { background: var(--brand) !important; color: #fff !important; font-weight: 700; justify-content: center !important; margin-top: 10px; }
 
 .main { min-width: 0; display: flex; flex-direction: column; }
@@ -608,6 +610,17 @@ button.tile[aria-pressed='true'] { outline: 2px solid var(--brand); outline-offs
 .job-progress .bar { flex: 1; min-width: 50px; }
 .job-progress .bar i { background: var(--stage, var(--ok)); }
 tbody .job-progress { min-width: 120px; }
+.work-box { border-top: 4px solid var(--warn); }
+.work-box.info { border-top-color: var(--brand); }
+.work-box h2 { display: flex; align-items: center; gap: 10px; }
+.work-box h2 span { min-width: 30px; padding: 0 10px; border-radius: 99px; background: var(--warn-soft); color: var(--warn); text-align: center; font-size: 1rem; }
+.work-box.info h2 span { background: var(--brand-soft); color: var(--brand); }
+.work-grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: 16px; }
+.work-card { display: flex; flex-direction: column; border: 1px solid var(--line); border-inline-start: 5px solid var(--stage); border-radius: var(--radius); overflow: hidden; background: var(--card); box-shadow: var(--shadow); }
+.work-card .job-card { flex: 1; align-content: start; border: 0; border-radius: 0; box-shadow: none; padding: 14px 16px; }
+.work-card footer { display: flex; gap: 8px; padding: 0 14px 14px; }
+.work-card footer button { flex: 1; min-height: 42px; padding: 0 10px; font-size: .92rem; }
+.work-card footer button:not(:last-child) { flex: 1.6; }
 .flow { padding: 16px; }
 .steps { list-style: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0 0 14px; padding: 0; }
 .steps li { position: relative; display: grid; justify-items: center; align-content: start; gap: 4px; text-align: center; color: var(--muted); }

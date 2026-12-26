@@ -49,6 +49,7 @@ export const GRANT_GROUPS = [
     designNew: 'إضافة أمر تصميم جديد',
     designTime: 'تسجيل وقت أو تعديل تصميم',
     designProof: 'رفع موافقة العميل على التصميم',
+    gPhoto: 'مخزن المعرض: إضافة صور بس (من غير كميات ولا أسعار)',
   } },
   { id: 'costs', title: 'الحسابات · التكلفة والبيع', hint: 'الخدمات · شيت الخامات · الموردين · المصاريف الثابتة', open: 'accountsAccess', rights: {
     accountsAccess: 'فتح قسم الحسابات',
@@ -177,7 +178,7 @@ export const MODERATOR_DEPT = 'موديريتور'
 
 // صلاحيات بتيجي لوحدها مع القسم
 export const DEPT_RIGHTS = {
-  'الحسابات': ['accountsAccess', 'reqView'], 'المبيعات': ['intake', 'reqView'], 'السكرتارية': ['intake', 'reqView'], 'التصميم': ['designAccess'],
+  'الحسابات': ['accountsAccess', 'reqView'], 'المبيعات': ['intake', 'reqView'], 'السكرتارية': ['intake', 'reqView'], 'التصميم': ['designAccess', 'gPhoto'],
   [SHOWROOM_DEPT]: ['showroom'], [MODERATOR_DEPT]: ['stockDetail'],
 }
 export const deptRights = (depts) => [...new Set((depts || []).flatMap((d) => DEPT_RIGHTS[d] || []))]
@@ -275,11 +276,13 @@ export function makeAccess(data, userName) {
     const owner = data.staff.find((p) => p.name === i.owner)
     return !!owner?.depts?.some((d) => me?.depts?.includes(d))
   }
-  const visibleJobs = () => data.jobs.filter((j) => isManager || j.owner === userName || j.items?.some(ownLine))
-  const isVisible = (j) => isManager || j.owner === userName || !!j.items?.some(ownLine)
-  const myLines = (j) => (j.items || []).filter(ownLine)
+  // شغل مستني استلام — j.waiting: 'dept' لأي حد في قسم المرحلة، أو 'person' للموظف اللي المدير اختاره
+  const canTake = (j) => j.stage !== DONE && (j.waiting === 'dept' ? !!STAGE_DEPTS[j.stage]?.some(inDept) : j.waiting === 'person' && j.owner === userName)
+  const isVisible = (j) => isManager || canTake(j) || (j.waiting !== 'dept' && (j.owner === userName || !!j.items?.some(ownLine)))
+  const visibleJobs = () => data.jobs.filter(isVisible)
+  const myLines = (j) => (isVisible(j) ? (j.items || []).filter((i) => canTake(j) || ownLine(i)) : [])
   // تسليم الشغل: للي الشغل واقف عنده بس. المدير بيحوّل، مش بيسلّم
-  const canDeliver = (j) => !isManager && j.stage !== DONE && j.owner === userName
+  const canDeliver = (j) => !isManager && !j.waiting && j.stage !== DONE && j.owner === userName
   // له علاقة بالمرحلة الحالية: المسؤول أو أي حد في قسمها
   const inStage = (j) => isManager || (j.stage !== DONE && (j.owner === userName || !!STAGE_DEPTS[j.stage]?.some(inDept)))
   const editableOrder = (j) => isManager || (can('editOrder') && isVisible(j) && (j.items || []).every(ownLine))
@@ -321,6 +324,7 @@ export function makeAccess(data, userName) {
 
   const canShowroom = () => has('showroom')
   const canDesign = () => has('designAccess')
+  const canGallery = () => has('gPhoto') && !canShowroom() // المصمم: مخزن المعرض للصور بس
 
   // الصفحة اللي الموظف بيبدأ بيها
   const home = () => {
@@ -334,9 +338,9 @@ export function makeAccess(data, userName) {
 
   return {
     user: userName, me, isManager, inDept, can, any, accounting,
-    ownLine, visibleJobs, isVisible, myLines, canDeliver, inStage, editableOrder, intakeAccess, canReceive,
+    ownLine, visibleJobs, isVisible, myLines, canTake, canDeliver, inStage, editableOrder, intakeAccess, canReceive,
     invUse, canCount, stockAccess, stockMaterials, canSeeWarehouse, invJobs, jobAccessible,
     canPayroll, canAssets, canReviewCollections, canPrivateExpenses, canPerformance, operationalPanel,
-    permittedReports, canManagementExport, canShowroom, canStockDetail, canDesign, home,
+    permittedReports, canManagementExport, canShowroom, canStockDetail, canDesign, canGallery, home,
   }
 }

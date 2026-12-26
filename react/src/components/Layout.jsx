@@ -3,10 +3,11 @@ import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, Clock, Inbox, Wallet, PenTool, Package, Columns3,
-  Users, TrendingUp, Download, Store, Plus, Menu, Moon, Sun, LogOut, ChevronDown, ChevronLeft,
+  Users, TrendingUp, Download, Store, Plus, Menu, Moon, Sun, LogOut, ChevronDown, ChevronLeft, Lock,
 } from 'lucide-react'
 import { useApp } from '../data/AppContext'
 import { staffLabel } from '../logic/access'
+import { PAGES as SHOWROOM_PAGES } from '../showroom/pages'
 import OrderEditor from '../pages/jobs/OrderEditor'
 
 const TITLES = {
@@ -14,6 +15,7 @@ const TITLES = {
   '/today': 'شغل اليوم',
   '/requests': 'الطلبات والمعاينات',
   '/design': 'قسم التصميم',
+  '/gallery': 'المعرض · المخزن',
   '/warehouse': 'المخزن · الإدارة والحركات',
   '/warehouse/details': 'المخزن التفصيلي',
   '/warehouse/count': 'الجرد السريع',
@@ -109,13 +111,23 @@ export default function Layout({ onSignOut }) {
         {(a.can('reqView') || a.canReceive() || data.requests.some(a.intakeAccess)) && item('/requests', 'الطلبات والمعاينات', Inbox)}
         {item('/jobs', jobsLabel(a), Columns3)}
 
-        {(a.isManager || accounts.length || warehouse.length) && <small>الأقسام</small>}
+        {(a.isManager || accounts.length > 0 || warehouse.length > 0) && <small>الأقسام</small>}
         <NavGroup label="الحسابات" Icon={Wallet} base="/accounts" links={accounts} />
         <NavGroup label="المخزن" Icon={Package} base="/warehouse" links={warehouse} />
-        {a.canDesign() && item('/design', 'التصميم', PenTool)}
+        {a.canDesign() && !a.canGallery() && item('/design', 'التصميم', PenTool)}
         {a.isManager && item('/team', 'الموارد البشرية', Users)}
         {(a.isManager || a.operationalPanel()) && item('/reports', a.isManager ? 'التقارير والربحية' : 'المهام المفوّضة', TrendingUp)}
         {a.isManager && item('/backup', 'النسخ الاحتياطي', Download)}
+
+        {a.canGallery() && (
+          <>
+            <small className="divider">المعرض</small>
+            {item('/gallery', 'المخزن', Package)}
+            {SHOWROOM_PAGES.slice(1).map(([path, label, Icon]) => (
+              <button key={path} className="navitem locked" disabled title="مقفول: محتاج صلاحية المعرض"><Icon size={20} /> {label}<span className="grow" /><Lock size={15} /></button>
+            ))}
+          </>
+        )}
 
         <span className="grow" />
         {a.canShowroom() && (
