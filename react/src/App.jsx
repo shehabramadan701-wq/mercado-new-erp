@@ -1,6 +1,6 @@
 // خريطة الصفحات
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { AppProvider, useApp } from './data/AppContext'
 import { getUser, mainStore, setUser } from './data/stores'
 import { makeAccess } from './logic/access'
@@ -82,21 +82,24 @@ export default function App() {
           <Route path="requests" element={<Requests />} />
           <Route path="jobs" element={<Board />} />
           <Route path="board" element={<Navigate to="/jobs" replace />} />
-          <Route path="design" element={<Guard allow={(a) => a.canDesign() && !a.canGallery()}><Design /></Guard>} />
-          <Route path="gallery" element={<Guard allow={(a) => a.canGallery()}><Gallery /></Guard>} />
-          <Route path="warehouse" element={<Guard allow={(a) => a.canSeeWarehouse()}><Warehouse /></Guard>} />
-          <Route path="warehouse/count" element={<Guard allow={(a) => a.canCount()}><QuickCount /></Guard>} />
-          <Route path="warehouse/details" element={<Guard allow={(a) => a.canStockDetail()}><Moderator /></Guard>} />
-          <Route path="team" element={<Guard allow={(a) => a.isManager}><Team /></Guard>} />
-          <Route path="backup" element={<Guard allow={(a) => a.isManager}><Backup /></Guard>} />
-          <Route path="accounts/rates" element={<Guard allow={(a) => a.accounting()}><Rates /></Guard>} />
-          <Route path="accounts/materials" element={<Guard allow={(a) => a.accounting()}><MaterialsSheet /></Guard>} />
-          <Route path="accounts/customers" element={<Guard allow={(a) => a.accounting()}><Customers /></Guard>} />
-          <Route path="accounts/expenses" element={<Guard allow={canExpenses}><Expenses /></Guard>} />
-          <Route path="accounts/assets" element={<Guard allow={(a) => a.canAssets()}><Assets /></Guard>} />
-          <Route path="accounts/salaries" element={<Guard allow={(a) => a.canPayroll()}><Salaries /></Guard>} />
-          <Route path="accounts/finance" element={<Guard allow={(a) => a.accounting()}><Finance /></Guard>} />
-          <Route path="reports" element={<Guard allow={(a) => a.isManager || a.operationalPanel()}><Reports /></Guard>} />
+          {/* تابات الأقسام: مقفولة على موظفين المصنع حتى لو فتحوا اللينك */}
+          <Route element={<Guard allow={(a) => !a.inFactory}><Outlet /></Guard>}>
+            <Route path="design" element={<Guard allow={(a) => a.canDesign() && !a.canGallery()}><Design /></Guard>} />
+            <Route path="gallery" element={<Guard allow={(a) => a.canGallery()}><Gallery /></Guard>} />
+            <Route path="warehouse" element={<Guard allow={(a) => a.canSeeWarehouse()}><Warehouse /></Guard>} />
+            <Route path="warehouse/count" element={<Guard allow={(a) => a.canCount()}><QuickCount /></Guard>} />
+            <Route path="warehouse/details" element={<Guard allow={(a) => a.canStockDetail()}><Moderator /></Guard>} />
+            <Route path="team" element={<Guard allow={(a) => a.isManager}><Team /></Guard>} />
+            <Route path="backup" element={<Guard allow={(a) => a.isManager}><Backup /></Guard>} />
+            <Route path="accounts/rates" element={<Guard allow={(a) => a.accounting()}><Rates /></Guard>} />
+            <Route path="accounts/materials" element={<Guard allow={(a) => a.accounting()}><MaterialsSheet /></Guard>} />
+            <Route path="accounts/customers" element={<Guard allow={(a) => a.accounting()}><Customers /></Guard>} />
+            <Route path="accounts/expenses" element={<Guard allow={canExpenses}><Expenses /></Guard>} />
+            <Route path="accounts/assets" element={<Guard allow={(a) => a.canAssets()}><Assets /></Guard>} />
+            <Route path="accounts/salaries" element={<Guard allow={(a) => a.canPayroll()}><Salaries /></Guard>} />
+            <Route path="accounts/finance" element={<Guard allow={(a) => a.accounting()}><Finance /></Guard>} />
+            <Route path="reports" element={<Guard allow={(a) => a.isManager || a.operationalPanel()}><Reports /></Guard>} />
+          </Route>
           <Route path="*" element={<Home />} />
         </Route>
       </Routes>

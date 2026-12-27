@@ -182,6 +182,8 @@ export const DEPT_RIGHTS = {
   'الحسابات': ['accountsAccess', 'reqView'], 'المبيعات': ['intake', 'reqView'], 'السكرتارية': ['intake', 'reqView'], 'التصميم': ['designAccess', 'gPhoto'],
   [SHOWROOM_DEPT]: ['showroom'], [MODERATOR_DEPT]: ['stockDetail'],
 }
+// أقسام المصنع: المطبعة والتركيبات والليزر وأي قسم جديد، ما عدا المكتب والمخازن
+const isFactoryDept = (d) => !DEPT_RIGHTS[d] && !/مخزن|مخازن|إدار|ادار|موارد/.test(d)
 export const deptRights = (depts) => [...new Set((depts || []).flatMap((d) => DEPT_RIGHTS[d] || []))]
 export const cleanRights = (rights) => [...new Set(rights || [])].filter((r) => GRANTS[r])
 
@@ -264,6 +266,7 @@ export function makeAccess(data, userName) {
   const isManager = userName === MANAGER
   const me = data.staff.find((p) => p.name === userName)
   const inDept = (d) => !!me?.depts?.includes(d)
+  const inFactory = !isManager && !!me?.depts?.length && me.depts.every(isFactoryDept) // بيشوف شغل اليوم وأوامر الشغل، من غير تابات الأقسام
   const mine = new Set(rightsOf(me))
   const has = (k) => isManager || mine.has(k)
   const any = (keys) => keys.some(has)
@@ -330,6 +333,7 @@ export function makeAccess(data, userName) {
   // الصفحة اللي الموظف بيبدأ بيها
   const home = () => {
     if (isManager) return '/overview'
+    if (inFactory) return '/today'
     if (has('reqView') || accounting()) return '/requests'
     if (canCount()) return '/warehouse/count'
     if (inDept(MODERATOR_DEPT)) return '/warehouse/details'
@@ -338,7 +342,7 @@ export function makeAccess(data, userName) {
   }
 
   return {
-    user: userName, me, isManager, inDept, can, any, accounting,
+    user: userName, me, isManager, inDept, inFactory, can, any, accounting,
     ownLine, visibleJobs, isVisible, myLines, canTake, canDeliver, inStage, editableOrder, intakeAccess, canReceive,
     invUse, canCount, stockAccess, stockMaterials, canSeeWarehouse, invJobs, jobAccessible,
     canPayroll, canAssets, canReviewCollections, canPrivateExpenses, canPerformance, operationalPanel,

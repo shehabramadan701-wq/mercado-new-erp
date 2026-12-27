@@ -91,8 +91,8 @@ export default function Layout({ onSignOut }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [newOrder, setNewOrder] = useState(false)
   const [theme, toggleTheme] = useTheme(a.user)
-  const accounts = accountLinks(a)
-  const warehouse = warehouseLinks(a)
+  const accounts = a.inFactory ? [] : accountLinks(a)
+  const warehouse = a.inFactory ? [] : warehouseLinks(a)
 
   useEffect(() => setMenuOpen(false), [pathname])
 
@@ -114,9 +114,9 @@ export default function Layout({ onSignOut }) {
         {(a.isManager || accounts.length > 0 || warehouse.length > 0) && <small>الأقسام</small>}
         <NavGroup label="الحسابات" Icon={Wallet} base="/accounts" links={accounts} />
         <NavGroup label="المخزن" Icon={Package} base="/warehouse" links={warehouse} />
-        {a.canDesign() && !a.canGallery() && item('/design', 'التصميم', PenTool)}
+        {a.canDesign() && !a.canGallery() && !a.inFactory && item('/design', 'التصميم', PenTool)}
         {a.isManager && item('/team', 'الموارد البشرية', Users)}
-        {(a.isManager || a.operationalPanel()) && item('/reports', a.isManager ? 'التقارير والربحية' : 'المهام المفوّضة', TrendingUp)}
+        {(a.isManager || (a.operationalPanel() && !a.inFactory)) && item('/reports', a.isManager ? 'التقارير والربحية' : 'المهام المفوّضة', TrendingUp)}
         {a.isManager && item('/backup', 'النسخ الاحتياطي', Download)}
 
         {a.canGallery() && (
