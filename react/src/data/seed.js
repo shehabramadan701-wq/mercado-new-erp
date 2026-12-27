@@ -21,6 +21,7 @@ export function emptyMain() {
     tabRights: true,
     fineRights: true,
     priceRights: true,
+    itemAddRights: true,
     boardMerged: true,
     ledger: [],
     materials: [],
@@ -82,12 +83,19 @@ function addPriceRights(d) {
   }
 }
 
+// مرة واحدة: إضافة صنف في المعرض اتشالت من الحسابات
+function dropItemAdd(d) {
+  if (d.itemAddRights) return
+  d.itemAddRights = true
+  for (const p of d.staff) if (!p.system && p.depts.includes('الحسابات')) p.rights = p.rights.filter((r) => r !== 'gItemAdd')
+}
+
 // يكمّل أي خانات ناقصة في نسخة قديمة
 export function upgradeMain(d) {
   // البيانات التجريبية القديمة (أوامرها ليها أرقام ثابتة زي job-101) بتتحدث لوحدها لآخر نسخة
   if ((d.demo || 0) < MAIN_DEMO && d.jobs?.some((j) => j.id === 'job-101')) return sampleBase()
   const base = emptyMain()
-  for (const k of Object.keys(base)) if (!['tabRights', 'fineRights', 'priceRights', 'boardMerged'].includes(k)) d[k] ??= base[k]
+  for (const k of Object.keys(base)) if (!['tabRights', 'fineRights', 'priceRights', 'itemAddRights', 'boardMerged'].includes(k)) d[k] ??= base[k]
   d.inventory.lots ??= []
   d.inventory.moves ??= []
   d.inventory.needs ??= []
@@ -97,6 +105,7 @@ export function upgradeMain(d) {
   addTabRights(d)
   addFineRights(d)
   addPriceRights(d)
+  dropItemAdd(d)
   for (const j of d.jobs) {
     for (const k of ['approval', 'approvalNote', 'progress']) delete j[k] // كانت لاعتماد المدير وشريط الإنجاز اليدوي
     j.items ??= []

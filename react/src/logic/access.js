@@ -247,7 +247,7 @@ export function fullRights(depts = [], old = []) {
   when('stockCount', 'lotCount')
   when('stockDetail', ...keysOf('detail'))
   when('showroom', ...keysOf('showroom'))
-  if (money) out.delete('gItemEdit') // الحسابات بتعدّل الأسعار بس
+  if (money) for (const k of ['gItemEdit', 'gItemAdd']) out.delete(k) // الحسابات بتعدّل الأسعار بس
   return [...out]
 }
 
