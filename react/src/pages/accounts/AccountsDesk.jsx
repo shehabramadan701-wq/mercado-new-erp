@@ -10,6 +10,7 @@ import { matches } from '../../logic/util'
 import { jobOf } from '../../logic/requests'
 import { ASK_PRICE } from '../../logic/phases'
 import { RequestCard } from '../Desk'
+import { ProfitModal } from './JobProfits'
 import QuoteForm from '../requests/QuoteForm'
 import { RequestDetail } from '../requests/Requests'
 import { WorkCard, myJobs } from '../jobs/MyWork'
@@ -46,6 +47,7 @@ export default function AccountsDesk() {
     price: [...data.requests.filter((r) => r.phase === ASK_PRICE), ...waiting, ...mine].filter((x) => found(x.code, x.client, x.title)),
     invoice: data.jobs.filter((j) => j.stage === DONE && !invoiceDocs(j).length && found(j.code, j.client, j.title)),
     collect: collections.filter((s) => s.balance > 0 && found(s.doc.ref, s.job.code, s.job.client, s.job.title)).sort((x, y) => y.overdue - x.overdue || String(x.due || '9').localeCompare(String(y.due || '9'))),
+    close: data.jobs.filter((j) => j.stage === DONE && !j.closing && invoiceDocs(j).length && found(j.code, j.client, j.title)),
     all: data.jobs.filter((j) => found(j.code, j.client, j.title)).sort((x, y) => y.due.localeCompare(x.due)),
   }
   const balanceOf = (j) => total(collections.filter((s) => s.job.id === j.id), (s) => s.balance)
@@ -73,7 +75,12 @@ export default function AccountsDesk() {
       </MoneyCard>
     )),
   }
-  const empty = { price: 'مفيش طلبات محتاجة عرض سعر.', invoice: 'كل الشغل المتسلّم ليه فواتير.', collect: 'مفيش فلوس مستنية تحصيل.' }
+  cards.close = () => lists.close.map((j) => (
+    <MoneyCard key={j.id} tone="info" code={j.code} title={j.title} client={j.client} credit={jobCredit(data, j)} value={jobRevenue(j)} note="سجّل الأوبر والنثريات وبعدها اقفل الحساب">
+      <button className="primary" onClick={() => setDialog({ type: 'profit', id: j.id })}>المصاريف والتقفيل</button>
+    </MoneyCard>
+  ))
+  const empty = { close: 'كل الشغل المتسلّم حسابه متقفل.', price: 'مفيش طلبات محتاجة عرض سعر.', invoice: 'كل الشغل المتسلّم ليه فواتير.', collect: 'مفيش فلوس مستنية تحصيل.' }
 
   return (
     <>
@@ -81,6 +88,7 @@ export default function AccountsDesk() {
         {tile('price', 'محتاج عرض سعر', 'brand')}
         {tile('invoice', 'اتسلّم ومحتاج فاتورة', 'info')}
         {tile('collect', 'مستني تحصيل', 'warn')}
+        {tile('close', 'محتاج تقفيل حساب', 'ok')}
         {tile('all', 'كل الأوامر', '')}
       </div>
       <section className="card">
@@ -98,6 +106,7 @@ export default function AccountsDesk() {
         ) : lists[tab].length ? <div className="work-grid-cards">{cards[tab]()}</div> : <p className="empty">{empty[tab]}</p>}
       </section>
       {dialog?.type === 'job' && <JobDetails jobId={dialog.id} onClose={() => setDialog(null)} />}
+      {dialog?.type === 'profit' && <ProfitModal jobId={dialog.id} onClose={() => setDialog(null)} />}
       {dialog?.type === 'invoice' && <InvoiceForm jobs={[dialog.job]} onClose={() => setDialog(null)} />}
       {dialog?.type === 'collect' && <CollectionDetail jobId={dialog.s.job.id} invKey={dialog.s.key} start={dialog.start} onClose={() => setDialog(null)} />}
       {dialog?.type === 'quote' && <QuoteForm requestId={dialog.id} onClose={() => setDialog(null)} onEditItems={null} />}

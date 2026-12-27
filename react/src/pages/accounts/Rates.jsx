@@ -2,11 +2,12 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Can, useApp } from '../../data/AppContext'
-import { Card, Check, Field, FormModal, Modal, NumberField, Select, Table, Tabs } from '../../components/ui'
+import { Card, Field, FormModal, Modal, NumberField, Select, Table, Tabs } from '../../components/ui'
 import { OPERATING_KINDS, RATE_METHODS, METHOD_SHORT, bookMoney, saveRate } from '../../logic/books'
 import { getMat, matName } from '../../logic/inventory'
+import { MaterialChips, MaterialPicker, VariantsModal, materialGroups, priceRange } from './MaterialGroups'
 import { printCost, printRates } from '../../logic/requests'
-import { check, money, newId } from '../../logic/util'
+import { check, matches, money, newId } from '../../logic/util'
 
 // المصاريف الثابتة والتشغيل (بتتفتح من هنا ومن تكلفة الشغلانة)
 export function FixedCostsModal({ onClose }) {
@@ -84,13 +85,12 @@ function PrintRatesModal({ onClose }) {
 }
 
 function ServiceForm({ service, onClose }) {
-  const { data, commit } = useApp()
+  const { commit } = useApp()
   return (
     <FormModal
-      title="تعريف خدمة"
+      title={service.id ? 'تعديل ' + service.name : 'خدمة جديدة'}
       onClose={onClose}
       onSubmit={(f) => commit((d) => {
-        check(f.mats.length, 'اختار خامة واحدة على الأقل')
         const old = d.services.find((s) => s.id === service.id)
         if (old) Object.assign(old, f)
         else d.services.push({ ...f, id: newId() })
@@ -99,10 +99,7 @@ function ServiceForm({ service, onClose }) {
       <Field label="اسم الخدمة" name="name" required defaultValue={service.name} />
       <NumberField label="تكلفة التشغيل للمنتج الواحد" name="cost" required defaultValue={service.cost || 0} />
       <NumberField label="سعر بيع التشغيل للمنتج الواحد" name="sale" required defaultValue={service.sale || 0} />
-      <fieldset className="full">
-        <legend>الخامات المسموح باختيارها</legend>
-        {data.materials.map((m) => <Check key={m.id} name="mats[]" value={m.id} label={matName(m)} defaultChecked={(service.mats || []).includes(m.id)} />)}
-      </fieldset>
+      <MaterialPicker value={service.mats || []} />
     </FormModal>
   )
 }
@@ -110,6 +107,7 @@ function ServiceForm({ service, onClose }) {
 function Services() {
   const { data } = useApp()
   const [form, setForm] = useState(null)
+  const [group, setGroup] = useState(null)
   const [dialog, setDialog] = useState('')
   return (
     <Card
@@ -122,11 +120,14 @@ function Services() {
         </>
       }
     >
+      <p className="hint">السعر هنا للتشغيل بس. اضغط على أي خامة تشوف شركاتها وأنواعها وأسعارها.</p>
       <Table
-        head={['الخدمة', 'تكلفة التشغيل', 'بيع التشغيل', 'الخامات', '']}
-        rows={data.services.map((s) => [s.name, money(s.cost), money(s.sale), (s.mats || []).map((id) => getMat(data, id)?.name).filter(Boolean).join('، '),
+        head={['الخدمة', 'تكلفة التشغيل', 'بيع التشغيل', 'المكسب', 'الخامات', '']}
+        rows={data.services.map((s) => [<b className="item-name">{s.name}</b>, money(s.cost), money(s.sale), <b className={s.sale < s.cost ? 'text-bad' : 'text-ok'}><bdi dir="ltr">{money(s.sale - s.cost)}</bdi></b>,
+          <MaterialChips items={(s.mats || []).map((id) => getMat(data, id)).filter(Boolean)} onOpen={(g) => setGroup({ name: g.name, ids: s.mats })} />,
           <Can k="svcEdit"><button key="e" className="sm" onClick={() => setForm(s)}>تعديل</button></Can>])}
       />
+      {group && <VariantsModal {...group} onClose={() => setGroup(null)} />}
       {form && <ServiceForm service={form} onClose={() => setForm(null)} />}
       {dialog === 'print' && <PrintRatesModal onClose={() => setDialog('')} />}
       {dialog === 'fixed' && <FixedCostsModal onClose={() => setDialog('')} />}
@@ -137,13 +138,17 @@ function Services() {
 function Materials() {
   const { data } = useApp()
   const navigate = useNavigate()
-  const vendorName = (id) => data.vendorBook.find((v) => v.id === id)?.name
+  const [query, setQuery] = useState('')
+  const [open, setOpen] = useState('')
+  const groups = materialGroups(data.materials).filter((g) => matches([g.name, ...g.brands].join(' '), query))
   return (
-    <Card title="خامات التسعير" actions={<button className="primary" onClick={() => navigate('/accounts/materials')}>فتح شيت الخامات وتعديل الأسعار</button>}>
+    <Card title="أسعار الخامات" actions={<button onClick={() => navigate('/accounts/materials')}>شيت الخامات (Excel)</button>}>
+      <div className="toolbar"><input type="search" placeholder="ابحث باسم الخامة أو الشركة" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="بحث" /></div>
       <Table
-        head={['الخامة', 'تكلفة الوحدة', 'بيع الوحدة', 'الموردون المسجّلون']}
-        rows={data.materials.map((m) => [matName(m), money(m.cost), money(m.sale), data.offers.filter((o) => o.material === m.id).map((o) => vendorName(o.vendor)).join('، ') || m.supplier || '—'])}
+        head={['الخامة', 'الشركات', 'الأنواع', 'التكلفة من – إلى', 'البيع من – إلى', '']}
+        rows={groups.map((g) => [<b className="item-name">{g.name}</b>, g.brands.join('، '), g.items.length, <bdi>{priceRange(g.items, 'cost')}</bdi>, <bdi>{priceRange(g.items, 'sale')}</bdi>, <button className="sm" onClick={() => setOpen(g.name)}>الشركات والأسعار</button>])}
       />
+      {open && <VariantsModal name={open} onClose={() => setOpen('')} />}
     </Card>
   )
 }

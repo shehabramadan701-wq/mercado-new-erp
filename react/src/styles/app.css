@@ -705,3 +705,21 @@ div.job-card { display: grid; }
 
 /* توجيه الطلب */
 .choices.two .choice { flex: 1 1 calc(50% - 10px); min-width: 200px; justify-content: flex-start; }
+
+/* نتيجة الشغلانة والخامات بشركاتها */
+.result { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 16px 20px; border-radius: var(--radius); margin-bottom: 12px; }
+.result strong { font-size: 1.7rem; }
+.result.ok { background: var(--ok-soft); color: var(--ok); }
+.result.bad { background: var(--bad-soft); color: var(--bad); }
+.result.warn { background: var(--warn-soft); color: var(--warn); }
+.mat-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.mat-chips button { flex-direction: column; align-items: flex-start; gap: 0; height: auto; padding: 6px 12px; line-height: 1.5; }
+.mat-chips small { color: var(--muted); font-weight: 400; }
+.mat-brand { margin-top: 18px; }
+.mat-brand h3 { margin-bottom: 8px; }
+.mat-picker details { border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; }
+.mat-picker summary { display: flex; align-items: center; gap: 10px; padding: 10px 14px; cursor: pointer; }
+.mat-picker summary input { width: auto; min-height: 0; }
+.mat-picker .check { padding: 6px 40px 6px 14px; }
+.nowrap { white-space: nowrap; flex-wrap: nowrap; }
+.tile strong { white-space: nowrap; }

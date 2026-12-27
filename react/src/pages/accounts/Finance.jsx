@@ -4,7 +4,9 @@ import { Link } from 'react-router-dom'
 import { Can, useApp } from '../../data/AppContext'
 import { Card, Field, FormModal, NumberField, Select, Table, usePrint } from '../../components/ui'
 import { LEDGER_TYPES, extras, ledgerSum, log, sales } from '../../logic/jobs'
-import { fullCost, jobRevenue } from '../../logic/reports'
+import { openAccount } from '../../logic/books'
+import { cents, jobRevenue } from '../../logic/reports'
+import { expensesOf, jobProfit } from '../../logic/profit'
 import { check, day, money, unique } from '../../logic/util'
 import { downloadWorkbook, sheet } from '../../logic/xlsx'
 import { showroomStore } from '../../data/stores'
@@ -36,6 +38,7 @@ export function PricingForm({ jobId, onClose }) {
       onSubmit={() => commit((d) => {
         check(charges.every((x) => x.name.trim()) && [...items.flatMap((x) => [x.unitCost, x.price]), ...charges.flatMap((x) => [x.cost, x.sale])].every((v) => Number.isFinite(v) && v >= 0) && charges.every((x) => x.qty > 0), 'راجع اسم البند والأسعار')
         const job = d.jobs.find((x) => x.id === jobId)
+        openAccount(job)
         const previous = sales(job)
         job.items.forEach((i, k) => Object.assign(i, items[k]))
         job.charges = charges.map((x) => ({ ...x, name: x.name.trim() }))
@@ -129,6 +132,7 @@ export default function Finance() {
   const byDue = (j, t) => ({ ...t, job: j.id, employee: '', by: '', date: j.due, detail: t.detail + ' · حسب تاريخ تسليم الأوردر' })
   const tx = [
     ...data.ledger,
+    ...jobs.flatMap((j) => expensesOf(data, j, a).map((e) => ({ job: j.id, date: e.date, item: '', type: 'مصروف · ' + e.kind, value: e.value, detail: e.note, employee: e.person, by: e.by }))),
     ...jobs.flatMap((j) => (j.operatingCosts || []).map((r) => ({ job: j.id, date: r.date, item: r.name, type: 'تكلفة تشغيل', value: r.total, detail: r.note, employee: '', by: r.by }))),
     ...jobs.flatMap((j) => [
       ...j.items.filter((i) => i.unitCost).map((i) => byDue(j, { item: i.name, type: 'تكلفة صنف', value: i.qty * i.unitCost, detail: 'الكمية × تكلفة الوحدة' })),
@@ -137,16 +141,16 @@ export default function Finance() {
   ].filter((t) => jobs.some((j) => j.id === t.job) && (!month || String(t.date).startsWith(month)))
   const head = ['التاريخ', 'رقم الأوردر', 'العميل', 'الصنف', 'الحركة', 'المبلغ', 'البيان', 'الموظف', 'سجّلها']
   const rows = tx.map((t) => { const j = jobs.find((x) => x.id === t.job); return [t.date, j.code, j.client, t.item, t.type, t.value, t.detail, t.employee, t.by] })
-  const profitHead = ['الأوردر', 'العميل', 'شهر التسليم', 'قيمة البيع', 'التكلفة المتوقعة', 'تكاليف مسجلة مع المكافآت', 'ربح تقديري بعد التكاليف المسجلة', 'المحصّل', 'المتبقي']
+  const profitHead = ['الأوردر', 'العميل', 'شهر التسليم', 'قيمة البيع', 'الخامات', 'العمالة والتشغيل', 'أوبر ونثريات', 'إعادة تنفيذ', 'إجمالي التكلفة', 'المكسب', 'المحصّل', 'المتبقي']
   const profit = jobs.filter((j) => !month || j.due.startsWith(month)).map((j) => {
     const revenue = jobRevenue(j)
     const paid = ledgerSum(data, j, 'تحصيل')
-    const spent = fullCost(data, j)
-    return [j.code, j.client, j.due.slice(0, 7), revenue, j.items.reduce((s, i) => s + Number(i.budget || 0), 0), spent, revenue - spent, paid, revenue - paid]
+    const p = jobProfit(data, j, a)
+    return [j.code, j.client, j.due.slice(0, 7), revenue, p.materials, cents(p.labor + p.operating), p.spent, p.rework, p.cost, p.profit, paid, revenue - paid]
   })
   const fmt = (list, moneyCols) => list.map((r) => r.map((v, k) => (moneyCols.includes(k) ? money(v) : v)))
   const ledgerTable = <Table head={head} rows={fmt(rows, [5])} />
-  const profitTable = <Table head={profitHead} rows={fmt(profit, [3, 4, 5, 6, 7, 8])} />
+  const profitTable = <Table head={profitHead} rows={fmt(profit, [3, 4, 5, 6, 7, 8, 9, 10, 11])} />
 
   return (
     <>
@@ -180,8 +184,8 @@ export default function Finance() {
               </select>
             </label>
           </div>
-          <Card title={'ربحية الأوردرات · ' + money(profit.reduce((s, r) => s + r[6], 0)) + ' ج.م'}>
-            <p className="muted">الإيراد حسب الفواتير المسجلة عند وجودها، وإلا يستخدم سعر أمر الشغل. التكاليف تشمل البنود المحمّلة على الأمر.</p>
+          <Card title={'ربحية الأوردرات · ' + money(profit.reduce((s, r) => s + r[9], 0)) + ' ج.م'}>
+            <p className="muted">الإيراد حسب الفواتير المسجلة عند وجودها، وإلا يستخدم سعر أمر الشغل. التكاليف فيها الخامات والعمالة والأوبر والنثريات وإعادة التنفيذ.</p>
             {profitTable}
           </Card>
           <ShowroomSales month={month} />

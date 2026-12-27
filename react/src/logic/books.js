@@ -46,6 +46,7 @@ export function addOperatingCost(d, a, jobId, f) {
   const people = peopleCount(rate) ? f.people : 1
   const estimate = operatingCalculation(rate, f.units, people)
   const job = jobOf(d, jobId)
+  openAccount(job)
   job.operatingCosts ??= []
   job.operatingCosts.push({ ...f, people, ...estimate, name: rate.name, kind: rate.kind, method: rate.method, id: newId(), by: a.user })
   log(job, a.user, 'تسجيل تكلفة تشغيل: ' + rate.name)
@@ -323,9 +324,37 @@ export function addExpenseKind(d, a, isPrivate, name) {
   list.push(name)
 }
 
-export function saveExpense(d, a, isPrivate, f) {
-  check((isPrivate ? a.can('privateExpenses') : a.can('dailyExpense')) && expenseKinds(d, isPrivate).includes(f.kind) && f.date && validNumber(f.value), 'راجع البيانات والصلاحية')
-  ensureBooks(d).expenses.push({ ...f, private: isPrivate, id: newId(), by: a.user })
+// بنود جاهزة، وأي بند تاني بيتضاف من الشاشة. الإيجار والكهرباء مش هنا عشان بيتحسبوا مرة في المصاريف الشهرية
+export const JOB_EXPENSES = ['أوبر ومواصلات', 'معاينة', 'يومية صنايعي', 'نقل وشحن', 'ونش وسقالة', 'مستلزمات للشغلانة', 'أكل وضيافة', 'إكرامية']
+export const GENERAL_EXPENSES = ['بنزين وصيانة عربية', 'إنترنت وتليفون', 'أدوات مكتبية', 'نظافة', 'رسوم وضرايب', 'دعاية وإعلان', 'مصاريف تانية']
+
+export const openAccount = (j) => check(!j?.closing, 'حساب الشغلانة متقفل. المدير يقدر يفتحه لو في تعديل')
+// المصروف بيتعدل من اللي سجّله أو المدير
+export const canEditExpense = (a, e) => a.isManager || (a.can(e.private ? 'privateExpenses' : 'dailyExpense') && e.by === a.user)
+const expenseJob = (d, e) => jobOf(d, e.job || d.requests.find((r) => r.id === e.request)?.jobId)
+
+export function saveExpense(d, a, isPrivate, f, id) {
+  const list = ensureBooks(d).expenses
+  const old = list.find((e) => e.id === id)
+  check((isPrivate ? a.can('privateExpenses') : a.can('dailyExpense')) && (!old || canEditExpense(a, old)) && (expenseKinds(d, isPrivate).includes(f.kind) || f.kind === old?.kind) && f.date && validNumber(f.value), 'راجع البيانات والصلاحية')
+  const [type, target] = (f.target || '').split(':')
+  const next = { date: f.date, kind: f.kind, value: cents(f.value), payment: f.payment, person: f.person || '', note: f.note, job: type === 'job' ? target : '', request: type === 'request' ? target : '' }
+  if (old) openAccount(expenseJob(d, old))
+  const job = expenseJob(d, next)
+  openAccount(job)
+  if (old) Object.assign(old, next)
+  else list.push({ ...next, private: isPrivate, id: newId(), by: a.user })
+  if (job && !isPrivate) log(job, a.user, (old ? 'تعديل مصروف: ' : 'تسجيل مصروف: ') + f.kind)
+}
+
+export function deleteExpense(d, a, id) {
+  const list = ensureBooks(d).expenses
+  const e = list.find((x) => x.id === id)
+  check(e && canEditExpense(a, e), 'حذف المصروف للي سجّله أو المدير')
+  const job = expenseJob(d, e)
+  openAccount(job)
+  list.splice(list.indexOf(e), 1)
+  if (job && !e.private) log(job, a.user, 'حذف مصروف: ' + e.kind)
 }
 
 export function saveCash(d, a, period, f) {
@@ -435,5 +464,4 @@ export function kpiRows(d, period) {
   })
 }
 
-export const jobExpenses = (d, j) => total(books(d).expenses.filter((e) => e.job === j.id), (e) => e.value)
 export const employeeHourCost = (p) => (p?.payroll ? p.payroll.salary / (p.payroll.days * p.payroll.hours) : 0)

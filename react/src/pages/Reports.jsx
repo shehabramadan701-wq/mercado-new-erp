@@ -1,15 +1,16 @@
 // لوحة المدير (الربحية والتارجت) — وللموظف المفوّض: المتابعة الإدارية
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useApp } from '../data/AppContext'
 import { Card, Check, Field, FormModal, Modal, NumberField, Select, Table, Tabs } from '../components/ui'
-import { INCIDENT_HEADERS, KPI_HEADERS, REWORK_KINDS, approvedIncidents, bookMoney, incidentCells, incidents, jobExpenses, jobOf, kpiRows, orderRework, savePlan } from '../logic/books'
-import { books, fullCost, jobRevenue, latestPeriod, monthResult, reportRows, timeCost } from '../logic/reports'
+import { INCIDENT_HEADERS, KPI_HEADERS, REWORK_KINDS, approvedIncidents, bookMoney, incidentCells, incidents, jobOf, kpiRows, savePlan } from '../logic/books'
+import { books, latestPeriod, monthResult, monthSpent, reportRows } from '../logic/reports'
 import { REPORT_GROUPS, reportSheets } from '../logic/reportSheets'
 import { day, monthOf } from '../logic/util'
 import { downloadWorkbook } from '../logic/xlsx'
 import { CollectionSummary, ManagerCollections } from './accounts/Collections'
 import { ExpenseForm } from './accounts/Expenses'
+import JobProfits from './accounts/JobProfits'
 import IncidentsPanel from './accounts/Incidents'
 import { MonthControl, usePeriod } from './accounts/period'
 
@@ -52,10 +53,7 @@ export function ExportReports({ period: current, onClose }) {
 // تكاليف الشهر: كل بند بشريط يوضح حجمه من الإيراد
 function MonthTab({ r, plan }) {
   const rows = Object.fromEntries(reportRows(r, plan))
-  const spent = [
-    ['تكلفة الشغل المباشرة', r.direct], ['مرتبات الشهر', r.payroll], ['المصاريف الشهرية', r.recurring], ['الإهلاك', r.depreciation],
-    ['النثريات', r.petty], ['تكاليف المدير', r.privateCost], ['خسائر إعادة التنفيذ', r.rework],
-  ]
+  const spent = monthSpent(r)
   const total = spent.reduce((s, [, v]) => s + v, 0)
   const base = Math.max(r.revenue, total, 1)
   const target = rows['هدف المبيعات للربح المطلوب']
@@ -93,28 +91,7 @@ function MonthTab({ r, plan }) {
   )
 }
 
-function OrdersTab({ r }) {
-  const { data } = useApp()
-  return (
-    <Card title="ربحية كل أمر اتسلّم في الشهر">
-      <Table
-        head={['الأمر', 'العميل', 'الإيراد', 'العمالة', 'تكاليف مرتبطة', 'إعادة تنفيذ', 'الربح', 'النسبة']}
-        empty="مفيش أوامر اتسلّمت في الشهر ده."
-        rows={r.jobs.map((j) => {
-          const revenue = jobRevenue(j)
-          const profit = revenue - fullCost(data, j) - jobExpenses(data, j) - orderRework(data, j)
-          return [
-            j.code, <b className="item-name">{j.client}</b>, bookMoney(revenue), bookMoney(timeCost(j)), bookMoney(jobExpenses(data, j)), bookMoney(orderRework(data, j)),
-            <b className={profit < 0 ? 'text-bad' : 'text-ok'}><bdi dir="ltr">{bookMoney(profit)}</bdi></b>,
-            revenue ? <span className={'badge ' + (profit < 0 ? 'bad' : 'ok')}><bdi dir="ltr">{Math.round((100 * profit) / revenue)}%</bdi></span> : null,
-          ]
-        })}
-      />
-    </Card>
-  )
-}
-
-const REPORT_TABS = [['month', 'ملخص الشهر'], ['orders', 'ربحية الأوامر'], ['collect', 'التحصيل'], ['team', 'الموظفين وإعادة التنفيذ']]
+const REPORT_TABS = [['month', 'ملخص الشهر'], ['orders', 'كل شغلانة كسبانة ولا خسرانة'], ['collect', 'التحصيل'], ['team', 'الموظفين وإعادة التنفيذ']]
 
 function PlanForm({ period, onClose }) {
   const { data, a, commit } = useApp()
@@ -128,9 +105,10 @@ function PlanForm({ period, onClose }) {
 }
 
 function ManagerDashboard() {
+  const [params] = useSearchParams()
   const { data } = useApp()
-  const [period, setPeriod] = useState(() => latestPeriod(data, monthOf(day()))) // آخر شهر فيه تسليمات
-  const [tab, setTab] = useState('month')
+  const [period, setPeriod] = useState(() => params.get('month') || latestPeriod(data, monthOf(day()))) // آخر شهر فيه تسليمات
+  const [tab, setTab] = useState(params.get('tab') || 'month')
   const [dialog, setDialog] = useState('')
   const r = monthResult(data, period)
   const plan = books(data).plans?.[period] || {}
@@ -144,7 +122,7 @@ function ManagerDashboard() {
       </div>
       <Tabs tabs={REPORT_TABS} value={tab} onChange={setTab} />
       {tab === 'month' && <MonthTab r={r} plan={plan} />}
-      {tab === 'orders' && <OrdersTab r={r} />}
+      {tab === 'orders' && <JobProfits period={period} />}
       {tab === 'collect' && <Card actions={<button className="primary" onClick={() => setDialog('collections')}>مراجعة الفواتير</button>} title="التحصيل من العملاء"><CollectionSummary /></Card>}
       {tab === 'team' && (
         <>

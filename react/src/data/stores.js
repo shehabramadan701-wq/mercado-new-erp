@@ -5,6 +5,7 @@ import { BOARD_KEY, sampleBoard, upgradeBoard } from './boardSeed'
 import { ACCOUNT_DEPT, DONE, OFFICE, STAGE_DEPTS, log } from '../logic/jobs'
 import { fullRights } from '../logic/access'
 import { settleOffice } from '../logic/workshop'
+import { GENERAL_EXPENSES, JOB_EXPENSES } from '../logic/books'
 import { mergeBoard } from '../logic/mergeBoard'
 
 const main = createStore(MAIN_KEY, sampleBase, upgradeMain)
@@ -16,6 +17,7 @@ export const mainStore = {
     sampleWaiting()
     officeFlow()
     accountFlow()
+    expenseList()
   },
 }
 export const showroomStore = createStore(SHOWROOM_KEY, sampleShowroom, upgradeShowroom)
@@ -99,6 +101,23 @@ function accountFlow() {
   try { main.replace(d) } catch { /* مفيش مساحة: البيانات زي ما هي */ }
 }
 accountFlow()
+
+// مرة واحدة: بنود المصاريف الجاهزة (أوبر، معاينة، يوميات…)، والبيانات التجريبية بتاخد أمثلة على كام شغلانة
+function expenseList() {
+  if (main.get().expenseList) return
+  const d = structuredClone(main.get())
+  d.expenseList = true
+  const books = (d.companyBooks ??= { assets: [], expenses: [], plans: {}, cash: {} })
+  const kinds = (books.expenseKinds ??= { daily: [], director: [] })
+  kinds.daily = [...new Set([...JOB_EXPENSES, ...(kinds.daily || []), ...GENERAL_EXPENSES])]
+  if (d.demo) {
+    const done = d.jobs.filter((j) => j.stage === DONE && !(j.closing)).sort((x, y) => String(y.closedOn || y.due).localeCompare(String(x.closedOn || x.due)))
+    const samples = [[0, 'أوبر ومواصلات', 180, 'أوبر 2 صنايعية رايح جاي'], [0, 'يومية صنايعي', 400, 'يومية تركيب'], [1, 'معاينة', 150, 'معاينة الموقع قبل الشغل'], [1, 'أوبر ومواصلات', 130, 'أوبر توصيل الشغل'], [2, 'ونش وسقالة', 1500, 'إيجار سقالة يوم'], [3, 'نقل وشحن', 250, 'عربية نقل للموقع']]
+    samples.forEach(([k, kind, value, note], n) => done[k] && books.expenses.push({ id: 'demo-exp-' + n, date: done[k].closedOn || done[k].due, kind, value, payment: 'الخزنة', person: '', job: done[k].id, request: '', note, private: false, by: 'نورا' }))
+  }
+  try { main.replace(d) } catch { /* مفيش مساحة: البيانات زي ما هي */ }
+}
+expenseList()
 export const forgetOldBoard = () => localStorage.removeItem(BOARD_KEY)
 
 // المستخدم الحالي على الجهاز ده

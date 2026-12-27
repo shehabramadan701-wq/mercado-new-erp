@@ -59,6 +59,15 @@ export function monthResult(d, period) {
   }
 }
 
+// تكاليف الشهر كلها بند بند
+export function monthSpent(r) {
+  const onJobs = total(r.expenses.filter((e) => !e.private && (e.job || e.request)), (e) => e.value)
+  return [
+    ['خامات وتنفيذ الشغل', r.direct], ['مرتبات الشهر', r.payroll], ['إيجار وكهرباء ومصاريف شهرية', r.recurring], ['أوبر ومعاينات ونثريات الشغل', onJobs],
+    ['نثريات عامة', cents(r.petty - onJobs)], ['تكاليف المدير', r.privateCost], ['خسائر إعادة التنفيذ', r.rework], ['إهلاك المكن والأصول', r.depreciation],
+  ]
+}
+
 export function reportRows(r, plan = {}) {
   const overhead = r.payroll + r.recurring + r.petty + r.privateCost
   return [

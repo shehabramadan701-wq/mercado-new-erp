@@ -26,7 +26,7 @@ const TITLES = {
   '/accounts/customers': 'ملفات الشركات والعملاء',
   '/accounts/rates': 'التكلفة وسعر البيع',
   '/accounts/materials': 'سجل الخامات',
-  '/accounts/expenses': 'النثريات والخزنة',
+  '/accounts/expenses': 'المصاريف والنثريات والخزنة',
   '/accounts/assets': 'الأصول الثابتة',
   '/accounts/salaries': 'السلف والخصومات',
   '/accounts/finance': 'الحركات المالية',
@@ -41,7 +41,7 @@ export function accountLinks(a) {
   return [
     ['/accounts/rates', 'التكلفة والبيع', a.accounting()],
     ['/accounts/customers', 'الفواتير والعملاء', a.accounting()],
-    ['/accounts/expenses', 'النثريات والخزنة', canExpenses(a)],
+    ['/accounts/expenses', 'المصاريف والنثريات', canExpenses(a)],
     ['/accounts/assets', 'الأصول الثابتة', a.canAssets()],
     ['/accounts/salaries', 'السلف والخصومات', a.canPayroll()],
     ['/accounts/finance', 'الحركات المالية', a.isManager || a.can('cost') || a.can('cash')],
