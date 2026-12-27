@@ -6,8 +6,15 @@ export const DONE = 'تم التسليم'
 export const PRIORITIES = ['عادية', 'عالية', 'عاجلة']
 // القسم المسؤول عن كل مرحلة: أي حد فيه يقدر يسلّم شغلها
 export const STAGE_DEPTS = {
-  'جديد': ['السكرتارية', 'المبيعات', 'الحسابات'], 'تصميم': ['التصميم'], 'موافقة العميل': ['التصميم', 'السكرتارية', 'المبيعات', 'الحسابات'],
+  'جديد': ['الحسابات', 'السكرتارية', 'المبيعات'], 'تصميم': ['التصميم'], 'موافقة العميل': ['الحسابات', 'السكرتارية', 'المبيعات'],
   'إنتاج': ['المطبعة'], 'تركيب': ['التركيبات'],
+}
+export const APPROVAL = 'موافقة العميل'
+// المراحل دي عند المكتب: الشغل بيروح للمسؤول على طول من غير «استلم الشغل»، وكمان الحسابات (موظف واحد) والمدير
+export const OFFICE = ['جديد', APPROVAL]
+export function mustTake(d, stage, name) {
+  const p = d.staff.find((x) => x.name === name)
+  return !OFFICE.includes(stage) && !p?.system && !p?.depts?.includes('الحسابات')
 }
 // الخطوات اللي خلصت، كل مرحلة لوحدها: {المرحلة: {by, at}}
 // الأوامر القديمة مفيهاش j.steps، فبنستنتجها من المرحلة الحالية والسجل
@@ -125,7 +132,7 @@ export function createJob(d, by, f, stage) {
   const size = f.w + ' × ' + f.h + ' سم'
   const spec = [size, f.material, f.notes].filter(Boolean).join(' · ')
   const j = {
-    id: newId(), code: newJobCode(d), title: f.title, client: f.client, contactId: '', owner: f.owner, stage, waiting: f.owner === by ? undefined : 'person',
+    id: newId(), code: newJobCode(d), title: f.title, client: f.client, contactId: '', owner: f.owner, stage, waiting: f.owner !== by && mustTake(d, stage, f.owner) ? 'person' : undefined,
     due: f.due, quantity: f.quantity, size, material: f.material, type: svc?.name || '', priority: f.priority, notes: f.notes, address: f.address,
     releasedOn: day(), history: [], charges: [], ops: { work: [], visits: [], docs: [], designStatus: 'قيد التصميم' },
     items: [{
@@ -143,7 +150,7 @@ export function editJob(d, id, by, f) {
   f = { ...f, owner: f.owner || j.owner } // المسؤول بيتغير من المدير بس
   checkJob(d, f)
   if (f.owner !== j.owner && j.stage !== DONE) {
-    j.waiting = 'person'
+    j.waiting = mustTake(d, j.stage, f.owner) ? 'person' : undefined
     for (const i of j.items) if (i.stage !== DONE) i.owner = f.owner
   }
   Object.assign(j, { title: f.title, client: f.client, owner: f.owner, due: f.due, size: f.w + ' × ' + f.h + ' سم', material: f.material, priority: f.priority, notes: f.notes, address: f.address })

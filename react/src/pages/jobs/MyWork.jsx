@@ -10,10 +10,11 @@ import { JobsTable } from './Jobs'
 import { WorkButton } from './HandOver'
 import JobDetails from './JobDetails'
 import JobForm from './JobForm'
+import AccountsDesk from '../accounts/AccountsDesk'
 
 export const URGENT = { 'عادية': 'plain', 'عالية': 'warn', 'عاجلة': 'bad' }
 
-function WorkCard({ j, onOpen }) {
+export function WorkCard({ j, onOpen }) {
   const missing = openWork([j]).length
   return (
     <article className={'work-card stage-' + STAGES.indexOf(j.stage)}>
@@ -34,17 +35,27 @@ function WorkCard({ j, onOpen }) {
   )
 }
 
+// مستني: شغل قسمه اللي لسه محدش استلمه. شغال عليه: اللي هو استلمه بس، مش شغل زمايله
+export function myJobs(data, a) {
+  const byDue = (x, y) => x.due.localeCompare(y.due)
+  const has = (j) => !j.waiting && (j.owner === a.user || j.items.some((i) => i.owner === a.user && i.stage !== DONE))
+  return { waiting: data.jobs.filter(a.canTake).sort(byDue), mine: data.jobs.filter((j) => j.stage !== DONE && has(j)).sort(byDue) }
+}
+
 export default function MyWork() {
+  return useApp().a.accounting() ? <AccountsDesk /> : <TeamWork />
+}
+
+function TeamWork() {
   const { data, a } = useApp()
   const [open, setOpen] = useState(null)
   const [adding, setAdding] = useState('')
   const [query, setQuery] = useState('')
 
   const byDue = (x, y) => x.due.localeCompare(y.due)
-  const waiting = data.jobs.filter(a.canTake).sort(byDue)
-  const mine = a.visibleJobs().filter((j) => j.stage !== DONE && !a.canTake(j) && (j.owner === a.user || j.items.some((i) => i.owner === a.user && i.stage !== DONE))).sort(byDue)
-  // الحسابات محتاجة تفتح أي أمر عشان التكلفة، والمشرف بيشوف شغل قسمه
-  const others = a.accounting() ? data.jobs : a.can('scope') ? a.visibleJobs().filter((j) => j.stage !== DONE && !waiting.includes(j) && !mine.includes(j)) : []
+  const { waiting, mine } = myJobs(data, a)
+  // شغل الزمايل بيظهر بس للي المدير اداله صلاحية «مشاهدة شغل القسم كله»
+  const others = a.can('scope') ? a.visibleJobs().filter((j) => j.stage !== DONE && !waiting.includes(j) && !mine.includes(j)) : []
   const found = others.filter((j) => matches([j.code, j.client, j.title].join(' '), query)).sort(byDue)
   const box = (title, tone, list, empty) => (
     <section className={'card work-box ' + tone}>
@@ -63,7 +74,7 @@ export default function MyWork() {
       {box('مستني استلام', 'warn', waiting, 'مفيش شغل جديد مستني استلام.')}
       {box('شغال عليه دلوقتي', 'info', mine, 'مفيش شغل عندك دلوقتي. استلم شغل من فوق.')}
       {others.length > 0 && (
-        <Card title={a.accounting() ? 'أوامر الشغل للتكلفة والفواتير' : 'شغل القسم'}>
+        <Card title="شغل القسم كله">
           <div className="toolbar"><input type="search" placeholder="ابحث بالعميل أو رقم الأمر" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="بحث في الأوامر" /></div>
           <JobsTable jobs={found} onOpen={setOpen} />
         </Card>

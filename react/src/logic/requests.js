@@ -1,5 +1,6 @@
 // طلبات العملاء: استلام ← معاينة ← تسعير ← رد العميل ← تحويل للمصمم
 import { check, day, newId, nextCode, round } from './util'
+import { clientCredit, withCredit } from './credit'
 import { log, newJobCode } from './jobs'
 import { estimate, getMat, applyNeeds } from './inventory'
 
@@ -107,9 +108,16 @@ export const quoteTotal = (q) =>
 
 export const componentSnapshot = (r) => JSON.stringify(r.items.map((i) => ({ qty: i.qty, parts: i.parts, dimensions: i.dimensions })))
 
-export function issueQuote(r, by, { rows, fees, valid, terms }) {
+// نسبة الآجل بتدخل في سعر كل بند، والعميل بيشوف السعر النهائي
+export const creditRows = (rows, c) => rows.map((i) => ({ ...i, price: withCredit(i.price, c) }))
+export const creditFees = (fees, c) => fees.map((f) => ({ ...f, sale: withCredit(Number(f.sale) || 0, c) }))
+
+export function issueQuote(d, r, by, { rows, fees, valid, terms }) {
   check(valid >= day(), 'راجع تاريخ العرض')
-  const q = { number: r.code + '-V' + (r.quotes.length + 1), date: day(), valid, terms, by, rows, fees, contactId: r.contactId || '', componentSnapshot: componentSnapshot(r) }
+  const credit = clientCredit(d, r.client)
+  rows = creditRows(rows, credit)
+  fees = creditFees(fees, credit)
+  const q = { number: r.code + '-V' + (r.quotes.length + 1), date: day(), valid, terms, by, rows, fees, credit, contactId: r.contactId || '', componentSnapshot: componentSnapshot(r) }
   q.rows.forEach((row, k) => {
     row.dimensions = structuredClone(r.items[k].dimensions)
     row.parts = structuredClone(r.items[k].parts)
@@ -133,7 +141,7 @@ export function releaseRequest(d, r, by, { person, designer, image }) {
   Object.assign(j, {
     id: newId(), code: newJobCode(d), owner: designer, waiting: 'person', releasedOn: day(), stage: 'تصميم', history: [],
     priority: r.priority || 'عادية', quantity: r.items.reduce((s, i) => s + Number(i.qty), 0),
-    ops: { work: [], visits: [], docs: [], designStatus: 'قيد التصميم' },
+    ops: { work: [], visits: [], docs: [], designStatus: 'قيد التصميم' }, credit: q.credit,
     charges: (q.fees || []).map((f) => ({ ...f, qty: 1 })),
   })
   j.items.forEach((i, k) => Object.assign(i, { owner: designer, stage: 'تصميم', price: q.rows[k].price, unitCost: q.rows[k].unitCost || 0, pic: q.rows[k].pic || i.pic || '', delivered: 0 }))

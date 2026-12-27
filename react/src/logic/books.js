@@ -3,6 +3,7 @@
 import { log, sales } from './jobs'
 import { books, cents } from './reports'
 import { check, day, monthOf, newId, norm } from './util'
+import { jobCredit } from './credit'
 
 export const total = (rows, read) => cents(rows.reduce((s, r) => s + (Number(read(r)) || 0), 0))
 export const bookMoney = (n) => Number(n || 0).toLocaleString('ar-EG-u-nu-latn', { maximumFractionDigits: 2 }) + ' ج.م'
@@ -158,14 +159,16 @@ export function invoiceChoices(j) {
 }
 export const invoiceBase = (j) => (invoiceDocs(j).length ? 0 : cents(sales(j)))
 
-export function invoicePrice(base, selected, mode, increase) {
+// credit: نسبة الآجل. لو سعر الأمر جاي من عرض سعر فيه النسبة، بتتحسب على المصاريف الإضافية بس
+export function invoicePrice(base, selected, mode, increase, credit) {
   check(validNumber(base, true) && validNumber(increase, true), 'راجع قيمة الفاتورة والزيادة')
   const lines = selected.map((c) => ({ id: c.id, name: c.name, value: c.total }))
   const net = cents(base + lines.reduce((s, l) => s + l.value, 0))
   const addition = cents(mode === 'percent' ? (net * increase) / 100 : increase)
-  const value = cents(net + addition)
+  const late = cents(((credit?.included ? net - base : net) * (credit?.percent || 0)) / 100)
+  const value = cents(net + addition + late)
   check(Number.isFinite(value) && value >= 0, 'قيمة الفاتورة غير صالحة')
-  return { base, lines, addition, value }
+  return { base, lines, addition, credit: late, value }
 }
 
 export function saveInvoice(d, a, f) {
@@ -175,7 +178,7 @@ export function saveInvoice(d, a, f) {
   check(!d.jobs.some((j) => invoiceDocs(j).some((doc) => doc.ref === f.ref)), 'رقم الفاتورة مسجل بالفعل')
   const raise = a.can('invoiceIncrease')
   const chosen = invoiceChoices(job).filter((c) => (f.costs || []).includes(c.id))
-  const breakdown = invoicePrice(f.base, chosen, raise ? f.increaseMode : 'amount', raise ? f.increase || 0 : 0)
+  const breakdown = invoicePrice(f.base, chosen, raise ? f.increaseMode : 'amount', raise ? f.increase || 0 : 0, jobCredit(d, job))
   check(breakdown.value > 0, 'أدخل قيمة فاتورة أكبر من صفر')
   const doc = {
     id: newId(), type: f.type, ref: f.ref, date: f.date, due: f.due, contactId: job.contactId || '', value: breakdown.value, breakdown,
@@ -189,7 +192,7 @@ export function saveInvoice(d, a, f) {
 // صفوف ورقة الفاتورة
 export function invoiceLines(doc) {
   const rows = doc.breakdown
-    ? [['قيمة المنتجات والخدمات', doc.breakdown.base], ...doc.breakdown.lines.map((l) => [l.name, l.value]), ...(doc.breakdown.addition ? [['إضافة على البيع', doc.breakdown.addition]] : [])]
+    ? [['قيمة المنتجات والخدمات', cents(doc.breakdown.base + (doc.breakdown.credit || 0))], ...doc.breakdown.lines.map((l) => [l.name, l.value]), ...(doc.breakdown.addition ? [['إضافة على البيع', doc.breakdown.addition]] : [])]
     : [['قيمة الفاتورة', doc.value]]
   if (doc.breakdown && doc.value !== doc.breakdown.value) rows.push(['تعديل قيمة الفاتورة', doc.value - doc.breakdown.value])
   return rows

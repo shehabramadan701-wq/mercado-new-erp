@@ -2,7 +2,8 @@
 import { createStore } from './store'
 import { MAIN_KEY, SHOWROOM_KEY, sampleBase, sampleShowroom, upgradeMain, upgradeShowroom } from './seed'
 import { BOARD_KEY, sampleBoard, upgradeBoard } from './boardSeed'
-import { DONE } from '../logic/jobs'
+import { DONE, OFFICE, STAGE_DEPTS, log } from '../logic/jobs'
+import { settleOffice } from '../logic/workshop'
 import { mergeBoard } from '../logic/mergeBoard'
 
 const main = createStore(MAIN_KEY, sampleBase, upgradeMain)
@@ -12,6 +13,7 @@ export const mainStore = {
     main.replace(next)
     absorbBoard() // نسخة احتياطية من قبل ضم اللوحة
     sampleWaiting()
+    officeFlow()
   },
 }
 export const showroomStore = createStore(SHOWROOM_KEY, sampleShowroom, upgradeShowroom)
@@ -54,6 +56,27 @@ function sampleWaiting() {
   try { main.replace(d) } catch { /* مفيش مساحة: البيانات زي ما هي */ }
 }
 sampleWaiting()
+
+// مرة واحدة: موافقة العميل بقت عند الحسابات مش التصميم. والبيانات التجريبية بتاخد أمثلة نسب وعملاء آجل
+function officeFlow() {
+  if (main.get().officeFlow) return
+  const d = structuredClone(main.get())
+  d.officeFlow = true
+  settleOffice(d)
+  if (d.demo) {
+    for (const j of d.jobs) {
+      if (j.stage === DONE || OFFICE.includes(j.stage) || j.waiting) continue
+      const inDept = d.staff.find((p) => p.name === j.owner)?.depts.some((x) => STAGE_DEPTS[j.stage].includes(x))
+      if (!inDept) j.waiting = 'dept'
+      else if (!j.history.some((h) => h.text === 'استلم الشغل · ' + j.stage)) log(j, j.owner, 'استلم الشغل · ' + j.stage)
+    }
+    d.creditRates ??= { 30: 3, 60: 6, 90: 9, 120: 12, A: 1, B: 2, C: 3, D: 4 }
+    const terms = { 'شركة المدار للكابلات': { type: 'credit', days: 60, rates: ['A', 'B'] }, 'شركة النخبة للصناعات': { type: 'credit', days: 30, rates: ['A'] } }
+    for (const c of d.contacts) c.terms ??= terms[c.name]
+  }
+  try { main.replace(d) } catch { /* مفيش مساحة: البيانات زي ما هي */ }
+}
+officeFlow()
 export const forgetOldBoard = () => localStorage.removeItem(BOARD_KEY)
 
 // المستخدم الحالي على الجهاز ده

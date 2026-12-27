@@ -3,7 +3,9 @@ import { useState } from 'react'
 import { useApp } from '../../data/AppContext'
 import { Field, Modal, NumberField, Thumb } from '../../components/ui'
 import { getMat } from '../../logic/inventory'
-import { FEE_SUGGESTIONS, fullUnits, issueQuote, printOptions, quoteLine } from '../../logic/requests'
+import { FEE_SUGGESTIONS, creditFees, creditRows, fullUnits, issueQuote, printOptions, quoteLine } from '../../logic/requests'
+import { clientCredit, creditLabel } from '../../logic/credit'
+import { CreditPill } from '../accounts/Terms'
 import { day, money, shrinkImage, unique } from '../../logic/util'
 import { staffLabel } from '../../logic/access'
 import { confirmDelete, showError } from '../../components/ErrorAlert'
@@ -25,7 +27,7 @@ export default function QuoteForm({ requestId, onClose, onEditItems }) {
   )
   const [fees, setFees] = useState([])
   const [valid, setValid] = useState(day(14))
-  const [terms, setTerms] = useState(last?.terms || '')
+  const [terms, setTerms] = useState(() => last?.terms || creditLabel({ ...clientCredit(data, r.client), rates: [] }))
   const [labor, setLabor] = useState({ key: '', hours: 1 })
 
   if (!a.can('accountQuote')) {
@@ -33,7 +35,10 @@ export default function QuoteForm({ requestId, onClose, onEditItems }) {
   }
 
   const rows = r.items.map((i, k) => quoteLine(data, i, choices[k]))
-  const total = rows.reduce((s, x) => s + x.price * x.qty, 0) + fees.reduce((s, f) => s + Number(f.sale || 0), 0)
+  const credit = clientCredit(data, r.client)
+  const sum = (list, extra) => list.reduce((s, x) => s + x.price * x.qty, 0) + extra.reduce((s, f) => s + Number(f.sale || 0), 0)
+  const before = sum(rows, fees)
+  const total = sum(creditRows(rows, credit), creditFees(fees, credit))
   const setChoice = (k, patch) => setChoices(choices.map((c, n) => (n === k ? { ...c, ...patch } : c)))
   const setPart = (k, n, patch) => setChoice(k, { parts: choices[k].parts.map((p, x) => (x === n ? { ...p, ...patch } : p)) })
   const setFee = (k, patch) => setFees(fees.map((f, n) => (n === k ? { ...f, ...patch } : f)))
@@ -71,7 +76,7 @@ export default function QuoteForm({ requestId, onClose, onEditItems }) {
       const bad = rows.find((x) => x.error)
       if (bad) throw new Error(bad.error)
       for (const f of fees) if (!f.name) throw new Error('اكتب اسم كل بند إضافي')
-      commit((d) => issueQuote(d.requests.find((x) => x.id === r.id), a.user, {
+      commit((d) => issueQuote(d, d.requests.find((x) => x.id === r.id), a.user, {
         rows: rows.map(({ name, spec, qty, price, unitCost, pic, printRates }) => ({ name, spec, qty, price, unitCost, pic, printRates })),
         fees: fees.map((f) => ({ ...f, cost: Number(f.cost) || 0, sale: Number(f.sale) || 0 })),
         valid, terms,
@@ -173,7 +178,11 @@ export default function QuoteForm({ requestId, onClose, onEditItems }) {
           <Field label="العرض صالح حتى" type="date" required value={valid} onChange={(e) => setValid(e.target.value)} />
           <Field label="شروط الدفع" value={terms} onChange={(e) => setTerms(e.target.value)} />
         </div>
-        <h3 style={{ marginTop: 14 }}>إجمالي عرض العميل {money(total)} جنيه</h3>
+        <div className="notice credit-sum">
+          <CreditPill credit={credit} />
+          {credit.percent > 0 && <span>{money(before)} + نسبة الآجل {money(total - before)}</span>}
+          <b>إجمالي عرض العميل {money(total)} جنيه</b>
+        </div>
         <div className="modal-foot">
           <button className="primary">إصدار عرض السعر</button>
           <button type="button" onClick={onClose}>إلغاء</button>

@@ -1,6 +1,5 @@
 // ملفات الشركات والعملاء: الطلبات، العروض، أوامر الشغل، أوامر الشراء، الفواتير وكشف الحساب
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { Can, useApp } from '../../data/AppContext'
 import { Field, FormModal, Modal, NumberField, Select, Table, Tabs, Thumb, usePrint } from '../../components/ui'
 import {
@@ -17,6 +16,8 @@ import OrderEditor from '../jobs/OrderEditor'
 import OpsFile from '../jobs/OpsFile'
 import { CollectionDetail, InvoiceForm } from './Collections'
 import { PricingForm } from './Finance'
+import { CreditPill, CreditRatesForm, TermsFields, TermsForm } from './Terms'
+import { clientCredit, saveClientTerms } from '../../logic/credit'
 
 const monthName = (m) => (/^\d{4}-(0[1-9]|1[0-2])$/.test(m) ? new Intl.DateTimeFormat('ar-EG-u-nu-latn', { year: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(m + '-01T00:00:00Z')) : 'بدون تاريخ')
 
@@ -62,13 +63,12 @@ export function CustomerJobDetail({ jobId, onClose }) {
 
 export default function Customers() {
   const { data, a, commit, notify } = useApp()
-  const navigate = useNavigate()
   const names = customerNames(data)
   const [selected, setSelected] = useState(names[0] || '')
   const [search, setSearch] = useState('')
   const [month, setMonth] = useState('')
   const [person, setPerson] = useState('')
-  const [tab, setTab] = useState('requests')
+  const [tab, setTab] = useState('jobs')
   const [jobFilter, setJobFilter] = useState('all')
   const [invoiceFilter, setInvoiceFilter] = useState('all')
   const [dialog, setDialog] = useState(null)
@@ -123,16 +123,16 @@ export default function Customers() {
 
   return (
     <>
-      <div className="actions">
-        <Can k="clientAdd"><button className="primary" onClick={() => setDialog({ type: 'company' })}>+ شركة جديدة</button></Can>
-        <button onClick={() => navigate('/accounts/finance')}>المعاملات والتحصيل</button>
-      </div>
       <div className="split">
         <section className="card">
-          <label className="field">بحث في الشركات<input type="search" placeholder="الاسم أو رقم التليفون" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
+          <div className="actions">
+            <Can k="clientAdd"><button className="primary" onClick={() => setDialog({ type: 'company' })}>+ عميل جديد</button></Can>
+            {a.isManager && <button onClick={() => setDialog({ type: 'rates' })}>نسب الآجل</button>}
+          </div>
+          <input type="search" placeholder="الاسم أو رقم التليفون" aria-label="بحث في العملاء" value={search} onChange={(e) => setSearch(e.target.value)} />
           <div className="picklist" style={{ marginTop: 12 }}>
             {names.filter((n) => matches(n, search) || String(companyCard(data, n)?.phone || '').includes(search.trim())).map((n) => (
-              <button key={n} aria-pressed={n === name} onClick={() => pick(n)}>{n}</button>
+              <button key={n} aria-pressed={n === name} onClick={() => pick(n)}>{n} <CreditPill credit={clientCredit(data, n)} /></button>
             ))}
             {!names.length && <p className="muted">مفيش شركات مطابقة.</p>}
           </div>
@@ -142,26 +142,26 @@ export default function Customers() {
             <>
               <div className="card-head">
                 <h2>{name}</h2>
-                <Can k="clientEdit"><button onClick={() => setDialog({ type: 'company', name })}>تعديل بيانات الشركة</button></Can>
+                <CreditPill credit={clientCredit(data, name)} />
+                <Can k="clientTerms"><button className="sm" onClick={() => setDialog({ type: 'terms' })}>كاش / آجل</button></Can>
               </div>
               <p className="muted">{[card?.phone, card?.email, card?.address].filter(Boolean).join(' · ')}</p>
-              <div className="actions">
-                {a.canReceive() && <button onClick={() => setDialog({ type: 'newRequest' })}>+ طلب جديد للشركة</button>}
-                <Can k="personAdd"><button onClick={() => setDialog({ type: 'person' })}>+ مسؤول تواصل</button></Can>
-                <Can k="monthAdd"><button onClick={() => setDialog({ type: 'month' })}>+ شهر</button></Can>
-                <Can k="poAdd"><button onClick={() => (data.jobs.some((j) => j.client === name) ? setDialog({ type: 'newPo' }) : notify('سجّل أمر شغل للشركة الأول', 'bad'))}>+ أمر شراء PO</button></Can>
-                <Can k="invoiceAdd"><button onClick={() => (groups.jobs.some((x) => !who || x.person === who) ? setDialog({ type: 'newInvoice' }) : notify('اختار أمر شغل للعميل', 'bad'))}>+ فاتورة</button></Can>
-              </div>
-
               <div className="tiles">
-                {Object.entries(CLIENT_TABS).map(([key, label]) => <div className="tile" key={key}><span>{label}</span><strong>{filtered(key).length}</strong></div>)}
+                {[['الفواتير', total(invoices, (r) => r.value), 'all', 'brand'], ['المحصّل', total(invoices, (r) => r.paid), 'settled', 'ok'], ['المتبقي', total(invoices, (r) => r.balance), 'unpaid', 'warn'], ['المتأخر', total(invoices.filter((r) => r.late), (r) => r.balance), 'late', 'bad']]
+                  .map(([label, value, mode, tone]) => <button className={'tile ' + tone} key={label} onClick={() => { setTab('invoices'); setInvoiceFilter(mode) }}><span>{label}</span><strong>{bookMoney(value)}</strong></button>)}
               </div>
-              <div className="form">
-                <Select label="الشهر" placeholder="كل الشهور" options={months.map((x) => ({ value: x, label: monthName(x) }))} value={m} onChange={(e) => setMonth(e.target.value)} />
-                <Select label="مسؤول التواصل" placeholder="كل مسؤولي التواصل" options={people.map((p) => ({ value: p.id, label: p.name }))} value={who} onChange={(e) => setPerson(e.target.value)} />
+              <div className="actions">
+                <Can k="invoiceAdd"><button className="primary" onClick={() => (groups.jobs.some((x) => !who || x.person === who) ? setDialog({ type: 'newInvoice' }) : notify('اختار أمر شغل للعميل', 'bad'))}>+ فاتورة</button></Can>
+                {a.canReceive() && <button onClick={() => setDialog({ type: 'newRequest' })}>+ طلب جديد</button>}
+                <Can k="statementExport"><button onClick={exportStatement}>كشف حساب Excel</button></Can>
               </div>
-              <details className="card" style={{ marginTop: 14 }}>
-                <summary>مسؤولو التواصل ({people.length})</summary>
+              <details>
+                <summary>بيانات العميل ومسؤولي التواصل ({people.length})</summary>
+                <div className="actions">
+                  <Can k="clientEdit"><button onClick={() => setDialog({ type: 'company', name })}>تعديل البيانات</button></Can>
+                  <Can k="personAdd"><button onClick={() => setDialog({ type: 'person' })}>+ مسؤول تواصل</button></Can>
+                  <Can k="monthAdd"><button onClick={() => setDialog({ type: 'month' })}>+ شهر</button></Can>
+                </div>
                 {people.map((p) => (
                   <div className="list-item" key={p.id}>
                     <div className="grow"><b>{p.name}</b><p className="muted">{[p.position, p.phone, p.email].filter(Boolean).join(' · ')}</p></div>
@@ -171,19 +171,14 @@ export default function Customers() {
                 ))}
               </details>
 
-              <Tabs tabs={Object.entries(CLIENT_TABS)} value={tab} onChange={setTab} />
-              <div className="tiles">
-                {[['الفواتير', total(invoices, (r) => r.value)], ['المحصّل', total(invoices, (r) => r.paid)], ['المتبقي', total(invoices, (r) => r.balance)], ['المتأخر', total(invoices.filter((r) => r.late), (r) => r.balance)]]
-                  .map(([label, value]) => <div className="tile" key={label}><span>{label}</span><strong>{bookMoney(value)}</strong></div>)}
+              <Tabs tabs={Object.entries(CLIENT_TABS).map(([key, label]) => [key, label + ' (' + filtered(key).length + ')'])} value={tab} onChange={setTab} />
+              <div className="toolbar">
+                <select aria-label="الشهر" value={m} onChange={(e) => setMonth(e.target.value)}><option value="">كل الشهور</option>{months.map((x) => <option key={x} value={x}>{monthName(x)}</option>)}</select>
+                <select aria-label="مسؤول التواصل" value={who} onChange={(e) => setPerson(e.target.value)}><option value="">كل مسؤولي التواصل</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+                {tab === 'jobs' && <select aria-label="حالة أمر الشغل" value={jobFilter} onChange={(e) => setJobFilter(e.target.value)}>{Object.entries(JOB_FILTERS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select>}
+                {tab === 'invoices' && <select aria-label="حالة التحصيل" value={invoiceFilter} onChange={(e) => setInvoiceFilter(e.target.value)}>{Object.entries(COLLECTION_MODES).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select>}
+                {tab === 'orders' && <Can k="poAdd"><button onClick={() => (data.jobs.some((j) => j.client === name) ? setDialog({ type: 'newPo' }) : notify('سجّل أمر شغل للشركة الأول', 'bad'))}>+ أمر شراء PO</button></Can>}
               </div>
-              <div className="actions">
-                <button onClick={() => { setTab('invoices'); setInvoiceFilter('unpaid'); setMonth('') }}>الفواتير غير المسددة</button>
-                <button onClick={() => { setTab('invoices'); setInvoiceFilter('late'); setMonth('') }}>الفواتير المتأخرة</button>
-                <Can k="statementExport"><button onClick={exportStatement}>تصدير كشف الحساب</button></Can>
-              </div>
-              {tab === 'jobs' && <Select label="حالة أمر الشغل" options={Object.entries(JOB_FILTERS).map(([value, label]) => ({ value, label }))} value={jobFilter} onChange={(e) => setJobFilter(e.target.value)} />}
-              {tab === 'invoices' && <Select label="حالة التحصيل" options={Object.entries(COLLECTION_MODES).map(([value, label]) => ({ value, label }))} value={invoiceFilter} onChange={(e) => setInvoiceFilter(e.target.value)} />}
-
               {rows.length ? (
                 <Table
                   head={['الرقم', 'البيان', 'مسؤول التواصل', 'التاريخ', 'الحالة / القيمة', '']}
@@ -201,13 +196,16 @@ export default function Customers() {
       </div>
 
       {dialog?.type === 'company' && (
-        <FormModal title="بطاقة العميل" onClose={() => setDialog(null)} onSubmit={(f) => { commit((d) => saveCustomer(d, a, dialog.name, f), 'تم حفظ بيانات العميل'); pick(dialog.name || f.name) }}>
+        <FormModal title="بطاقة العميل" onClose={() => setDialog(null)} onSubmit={(f) => { commit((d) => { saveCustomer(d, a, dialog.name, f); if (!dialog.name && f.type) saveClientTerms(d, a, f.name, f) }, 'تم حفظ بيانات العميل'); pick(dialog.name || f.name) }}>
           <Field label="اسم العميل" name="name" required readOnly={!!dialog.name} defaultValue={dialog.name || ''} />
           <Field label="الهاتف" name="phone" defaultValue={card && dialog.name ? card.phone : ''} />
           <Field label="عنوان العميل" name="address" defaultValue={card && dialog.name ? card.address : ''} />
           <Field label="البريد الإلكتروني" name="email" type="email" defaultValue={card && dialog.name ? card.email : ''} />
+          {!dialog.name && <Can k="clientTerms"><TermsFields /></Can>}
         </FormModal>
       )}
+      {dialog?.type === 'terms' && <TermsForm name={name} terms={card?.terms} onClose={() => setDialog(null)} />}
+      {dialog?.type === 'rates' && <CreditRatesForm onClose={() => setDialog(null)} />}
       {dialog?.type === 'person' && (
         <FormModal title={dialog.person ? 'تعديل مسؤول التواصل' : 'إضافة مسؤول تواصل · ' + name} onClose={() => setDialog(null)} onSubmit={(f) => commit((d) => savePerson(d, a, name, dialog.person?.id, f), 'تم حفظ مسؤول التواصل')}>
           <Field label="الاسم" name="name" required defaultValue={dialog.person?.name} />

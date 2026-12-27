@@ -6,7 +6,9 @@ import {
   COLLECTION_MODES, adjustInvoice, bookMoney, collectionMatches, collectionRows, contactName, invoiceBase, invoiceChoices, invoiceDocs,
   invoiceKey, invoiceLines, invoicePrice, invoiceSnapshot, jobOf, matchPayment, payInvoice, reviewInvoice, saveInvoice, staffName, total, unappliedPayment,
 } from '../../logic/books'
+import { dueDate, jobCredit } from '../../logic/credit'
 import { day, money } from '../../logic/util'
+import { CreditPill } from './Terms'
 
 export function InvoicePaper({ job, doc }) {
   return (
@@ -21,7 +23,7 @@ export function InvoicePaper({ job, doc }) {
 
 // إعداد فاتورة العميل (من ملف الشركة أو من تكلفة الشغلانة)
 export function InvoiceForm({ jobs, onClose }) {
-  const { a, commit } = useApp()
+  const { data, a, commit } = useApp()
   const raise = a.can('invoiceIncrease')
   const [jobId, setJobId] = useState(jobs[0]?.id)
   const job = jobs.find((j) => j.id === jobId)
@@ -31,9 +33,13 @@ export function InvoiceForm({ jobs, onClose }) {
   const [increase, setIncrease] = useState(0)
   const [saved, setSaved] = useState(null)
   const available = invoiceChoices(job)
+  const credit = jobCredit(data, job)
+  const [date, setDate] = useState(day())
+  const [due, setDue] = useState('') // فاضي = يتحسب من مدة العميل
   let preview
   try {
-    preview = 'إجمالي الفاتورة ' + money(invoicePrice(base, available.filter((c) => picked.includes(c.id)), raise ? mode : 'amount', raise ? increase || 0 : 0).value) + ' ج.م'
+    const p = invoicePrice(base, available.filter((c) => picked.includes(c.id)), raise ? mode : 'amount', raise ? increase || 0 : 0, credit)
+    preview = [p.credit > 0 && 'نسبة الآجل ' + money(p.credit) + ' ج.م', credit.percent > 0 && credit.included && 'سعر الأمر فيه نسبة الآجل', 'إجمالي الفاتورة ' + money(p.value) + ' ج.م'].filter(Boolean).join(' · ')
   } catch (e) {
     preview = e.message
   }
@@ -52,11 +58,12 @@ export function InvoiceForm({ jobs, onClose }) {
         }}
       >
         <Select label="أمر الشغل" name="job" options={jobs.map((j) => ({ value: j.id, label: j.code + ' · ' + j.title }))} value={jobId}
-          onChange={(e) => { const j = jobs.find((x) => x.id === e.target.value); setJobId(j.id); setBase(invoiceBase(j)); setPicked([]) }} />
-        <Select label="نوع الفاتورة" name="type" options={['فاتورة آجلة', 'فاتورة فورية']} />
+          onChange={(e) => { const j = jobs.find((x) => x.id === e.target.value); setJobId(j.id); setBase(invoiceBase(j)); setPicked([]); setDue('') }} />
+        <div className="field"><span>دفع العميل</span><div><CreditPill credit={credit} /></div></div>
+        <Select key={jobId} label="نوع الفاتورة" name="type" options={['فاتورة آجلة', 'فاتورة فورية']} defaultValue={credit.type === 'cash' ? 'فاتورة فورية' : 'فاتورة آجلة'} />
         <Field label="رقم الفاتورة" name="ref" required />
-        <Field label="تاريخ الإصدار" name="date" type="date" required defaultValue={day()} />
-        <Field label="تاريخ الاستحقاق" name="due" type="date" />
+        <Field label="تاريخ الإصدار" name="date" type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
+        <Field label="تاريخ الاستحقاق" name="due" type="date" value={due || dueDate(date, credit.days)} onChange={(e) => setDue(e.target.value)} />
         <NumberField label="قيمة المنتجات والخدمات قبل الإضافات" name="base" required value={Number.isFinite(base) ? base : ''} onChange={(e) => setBase(e.target.value === '' ? NaN : +e.target.value)} />
         {raise && (
           <>
@@ -99,9 +106,9 @@ function SavedInvoice({ saved, onClose }) {
   )
 }
 
-export function CollectionDetail({ jobId, invKey, onClose }) {
+export function CollectionDetail({ jobId, invKey, start = '', onClose }) {
   const { data, a, commit, save } = useApp()
-  const [form, setForm] = useState('')
+  const [form, setForm] = useState(start)
   const [print, sheet] = usePrint()
   const job = jobOf(data, jobId)
   const doc = job && invoiceDocs(job).find((x) => invoiceKey(x) === invKey)

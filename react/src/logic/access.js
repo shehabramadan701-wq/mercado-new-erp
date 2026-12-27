@@ -72,6 +72,7 @@ export const GRANT_GROUPS = [
   { id: 'invoices', title: 'الحسابات · الفواتير والعملاء', hint: 'ملفات الشركات · الفواتير · التحصيل', open: 'accountsAccess', rights: {
     clientAdd: 'إضافة شركة أو عميل',
     clientEdit: 'تعديل بيانات الشركة',
+    clientTerms: 'تحديد العميل كاش ولا آجل ومدته ونسبه',
     personAdd: 'إضافة مسؤول تواصل',
     personEdit: 'تعديل مسؤول تواصل',
     monthAdd: 'إضافة شهر في ملف الشركة',
@@ -222,7 +223,7 @@ export function fullRights(depts = [], old = []) {
     when('accountReceive', 'createOrder')
     when('accountQuote', 'reqEdit')
     when('payrollManage', ...keysOf('salaries'))
-    give('reqView', 'quotePrint', ...keysOf('costs').filter((k) => !k.startsWith('fixed')), ...keysOf('invoices').filter((k) => k !== 'invoiceIncrease'), ...keysOf('ledger'))
+    give('reqView', 'quotePrint', ...keysOf('costs').filter((k) => !k.startsWith('fixed')), ...keysOf('invoices').filter((k) => !['invoiceIncrease', 'clientTerms'].includes(k)), ...keysOf('ledger'))
     give('stockExport', 'stockExportCost', ...keysOf('showroom'))
   } else {
     for (const k of ['accountQuote', 'payrollManage', 'invoiceIncrease', 'fixedEdit']) out.delete(k)

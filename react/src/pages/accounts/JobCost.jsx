@@ -2,9 +2,11 @@
 import { useState } from 'react'
 import { Can, useApp } from '../../data/AppContext'
 import { Field, FormModal, NumberField, Select, Table } from '../../components/ui'
-import { METHOD_UNIT, OPERATING_KINDS, addOperatingCost, operatingCalculation, peopleCount, total } from '../../logic/books'
+import { METHOD_UNIT, addOperatingCost, invoiceDocs, invoiceSnapshot, operatingCalculation, peopleCount, total } from '../../logic/books'
 import { costs } from '../../logic/jobs'
-import { fullCost } from '../../logic/reports'
+import { fullCost, jobRevenue } from '../../logic/reports'
+import { jobCredit } from '../../logic/credit'
+import { CreditPill } from './Terms'
 import { day, money } from '../../logic/util'
 import { FixedCostsModal } from './Rates'
 import { InvoiceForm } from './Collections'
@@ -44,21 +46,29 @@ export default function JobCost({ j }) {
   const operating = total(rows, (r) => r.total)
   const prior = costs(data, j) - operating
   const moves = data.inventory.moves.filter((m) => m.job === j.id && m.kind === 'استهلاك')
+  const invoices = invoiceDocs(j).map((doc) => invoiceSnapshot(data, j, doc))
+  const cost = fullCost(data, j)
   const hasRates = (data.operatingRates || []).length > 0
   return (
     <>
-      <p>الخامات والخدمات والمصاريف المسجلة سابقًا <strong>{money(prior)} ج.م</strong></p>
-      {moves.length > 0 && <p>قيمة الخامات المصروفة فعليًا بحسب سجل المخزن <strong>{money(total(moves, (m) => m.value || 0))} ج.م</strong></p>}
-      <Table head={['نوع تكلفة التشغيل', 'التكلفة الداخلية ج.م']} rows={OPERATING_KINDS.map((k) => [k, money(total(rows.filter((r) => r.kind === k), (r) => r.total))])} />
-      <p style={{ marginTop: 12 }}><strong>إجمالي التكلفة المحسوبة {money(fullCost(data, j))} ج.م</strong></p>
-      <p className="muted">الإجمالي يجمع تسعير البنود والمصاريف المسجلة. لو العمالة أو الكهرباء محسوبة ضمن تكلفة تشغيل الخدمة، حمّل فقط الجزء الإضافي هنا حتى ما تتكررش التكلفة.</p>
+      <div className="details-grid">
+        <div><span>دفع العميل</span><CreditPill credit={jobCredit(data, j)} /></div>
+        {[['سعر البيع', jobRevenue(j)], ['التكلفة', cost], ['الربح', jobRevenue(j) - cost], ['المفوتر', total(invoices, (s) => s.value)], ['المتبقي على العميل', total(invoices, (s) => s.balance)]].map(([k, v]) => (
+          <div key={k}><span>{k}</span><b>{money(v)} ج.م</b></div>
+        ))}
+      </div>
       <div className="actions">
         <Can k="operatingAdd"><button className="primary" onClick={() => setDialog(hasRates ? 'add' : 'settings')}>+ سجّل تكلفة تشغيل</button></Can>
         {a.any(['fixedAdd', 'fixedEdit']) && <button onClick={() => setDialog('settings')}>إعداد بنود المصاريف</button>}
         <Can k="invoiceAdd"><button onClick={() => setDialog('invoice')}>إعداد فاتورة العميل</button></Can>
         <Can k="orderPricing"><button onClick={() => setDialog('pricing')}>حساب الأوردر</button></Can>
       </div>
-      <Table head={['البند', 'الوقت / الكمية', 'الأفراد', 'التكلفة', 'التاريخ', 'البيان']} rows={rows.map((r) => [r.name, r.units, r.multiplier, money(r.total), r.date, r.note])} />
+      <details>
+        <summary>تفاصيل التكلفة</summary>
+        <p>الخامات والخدمات والمصاريف <strong>{money(prior)} ج.م</strong> · تكاليف التشغيل <strong>{money(operating)} ج.م</strong></p>
+        {moves.length > 0 && <p>الخامات اللي اتصرفت فعليًا من المخزن <strong>{money(total(moves, (m) => m.value || 0))} ج.م</strong></p>}
+        <Table empty="مفيش تكاليف تشغيل مسجلة." head={['البند', 'الوقت / الكمية', 'الأفراد', 'التكلفة', 'التاريخ', 'البيان']} rows={rows.map((r) => [r.name, r.units, r.multiplier, money(r.total), r.date, r.note])} />
+      </details>
       {dialog === 'add' && <AddCost j={j} onClose={() => setDialog('')} />}
       {dialog === 'settings' && <FixedCostsModal onClose={() => setDialog('')} />}
       {dialog === 'invoice' && <InvoiceForm jobs={[j]} onClose={() => setDialog('')} />}
