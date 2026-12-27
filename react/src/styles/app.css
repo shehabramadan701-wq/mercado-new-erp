@@ -66,6 +66,7 @@ button, .btn {
 }
 button:hover, .btn:hover { border-color: var(--muted); }
 button:disabled { opacity: .5; cursor: not-allowed; }
+input:disabled, select:disabled { background: color-mix(in srgb, var(--line) 55%, var(--card)); color: var(--muted); opacity: 1; cursor: not-allowed; }
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible {
   outline: 3px solid color-mix(in srgb, var(--brand) 45%, transparent);
   outline-offset: 2px;

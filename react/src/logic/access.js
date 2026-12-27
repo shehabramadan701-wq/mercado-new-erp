@@ -155,7 +155,8 @@ export const GRANT_GROUPS = [
   { id: 'showroom', title: 'المعرض', hint: 'مخزن المعرض وعروض أسعاره', open: 'showroom', rights: {
     showroom: 'الدخول على المعرض',
     gItemAdd: 'إضافة صنف',
-    gItemEdit: 'تعديل صنف وأسعاره',
+    gItemEdit: 'تعديل كل بيانات الصنف وأسعاره',
+    gPrice: 'تعديل أسعار الأصناف بس',
     gName: 'إضافة نوع أو قسم أو مورد',
     gIn: 'إضافة كمية للمخزن',
     gOut: 'سحب كمية من المخزن',
@@ -246,6 +247,7 @@ export function fullRights(depts = [], old = []) {
   when('stockCount', 'lotCount')
   when('stockDetail', ...keysOf('detail'))
   when('showroom', ...keysOf('showroom'))
+  if (money) out.delete('gItemEdit') // الحسابات بتعدّل الأسعار بس
   return [...out]
 }
 

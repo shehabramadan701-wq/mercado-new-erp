@@ -41,6 +41,7 @@ function addMove(d, a, v, type, qty, note, extra = {}) {
 
 // إضافة أو تعديل صنف بألوانه
 export function saveItem(d, a, old, f, variants) {
+  check(a.can(old ? 'gItemEdit' : 'gItemAdd'), 'مش من صلاحياتك')
   const name = f.name.trim()
   check(name, 'اكتب اسم الصنف')
   // اللون أو المقاس اختياري: الفاضي بيتسجل "موحد"
@@ -68,6 +69,17 @@ export function saveItem(d, a, old, f, variants) {
   check(item.variants.every((v) => kept.includes(v) || (v.qty === 0 && !d.moves.some((m) => m.variant === v.id))), 'مينفعش تحذف اختيار ليه رصيد أو حركات')
   item.variants = kept
   if (!old) d.items.unshift(item)
+}
+
+// أسعار الصنف واختياراته بس (للحسابات)
+export function savePrices(d, a, id, f, rows) {
+  check(a.can('gPrice'), 'مش من صلاحياتك')
+  const item = d.items.find((p) => p.id === id)
+  Object.assign(item, { cost: num(f.cost), sale: num(f.sale) })
+  for (const v of item.variants) {
+    const row = rows.find((r) => r.id === v.id)
+    if (row) Object.assign(v, { cost: num(row.cost), sale: num(row.sale) })
+  }
 }
 
 // صور الصنف وألوانه بس (للمصمم)

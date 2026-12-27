@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Download, Eye, FilePlus, ImagePlus } from 'lucide-react'
 import { Can, useApp } from '../data/AppContext'
 import { Card, Field, FormModal, Img, Modal, NumberField, Select, Table } from '../components/ui'
-import { LOW_STOCK, addName, available, costPrice, itemQty, moveStock, optionLabel, reserved, salePrice, saveItem, savePhotos } from '../logic/gifts'
+import { LOW_STOCK, addName, available, costPrice, itemQty, moveStock, optionLabel, reserved, salePrice, saveItem, savePhotos, savePrices } from '../logic/gifts'
 import { matches, money, shrinkImage } from '../logic/util'
 import { addToQuote } from './Quotes'
 import { confirmDelete } from '../components/ErrorAlert'
@@ -12,8 +12,9 @@ import { confirmDelete } from '../components/ErrorAlert'
 const num = (n) => Number(n || 0).toLocaleString('ar-EG-u-nu-latn')
 const price = (v) => (v == null ? null : money(v) + ' ج.م')
 
-function Photo({ value, onChange, label }) {
+function Photo({ value, onChange, label, disabled }) {
   const { notify } = useApp()
+  if (disabled) return value ? <div className="field">{label}<Img className="thumb" src={value} /></div> : null
   return (
     <label className="field">
       {label}
@@ -26,18 +27,18 @@ function Photo({ value, onChange, label }) {
 }
 
 // قائمة فيها زرار "+ جديد" (نوع / قسم)
-function NamedSelect({ label, name, list, value, onChange, placeholder }) {
+function NamedSelect({ label, name, list, value, onChange, placeholder, disabled }) {
   const { commit } = useApp()
   return (
     <div className="field">
       <span className="field-head">
         {label}
-        <Can k="gName"><button type="button" className="link" onClick={() => {
+        {!disabled && <Can k="gName"><button type="button" className="link" onClick={() => {
           const n = prompt(label + ' جديد')
           if (n) onChange(commit((d) => addName(d, name === 'category' ? 'categories' : 'departments', n), 'تمت الإضافة'))
-        }}>+ جديد</button></Can>
+        }}>+ جديد</button></Can>}
       </span>
-      <select aria-label={label} name={name} value={value} onChange={(e) => onChange(e.target.value)}>
+      <select aria-label={label} name={name} disabled={disabled} value={value} onChange={(e) => onChange(e.target.value)}>
         {placeholder !== undefined && <option value="">{placeholder}</option>}
         {list.map((o) => <option key={o}>{o}</option>)}
       </select>
@@ -52,38 +53,40 @@ function ItemForm({ item, onClose }) {
   const [department, setDepartment] = useState(item?.department || '')
   const [image, setImage] = useState(item?.image || '')
   const [rows, setRows] = useState(item ? item.variants.map((v) => ({ ...v })) : [{ color: '', qty: 0 }])
+  const locked = !!item && !a.can('gItemEdit') // الحسابات: الأسعار بس
   const word = kind === 'size' ? 'المقاس' : 'اللون'
   const put = (i, k, val) => setRows(rows.map((r, j) => (j === i ? { ...r, [k]: val } : r)))
   return (
-    <FormModal title={item ? 'تعديل الصنف' : 'إضافة صنف'} narrow={false} onClose={onClose} onSubmit={(f) => {
+    <FormModal title={locked ? 'تعديل أسعار الصنف' : item ? 'تعديل الصنف' : 'إضافة صنف'} narrow={false} onClose={onClose} onSubmit={(f) => {
+      const prices = rows.map((r) => ({ ...r, qty: Number(r.qty), cost: r.cost ?? '', sale: r.sale ?? '' }))
+      if (locked) return void commit((d) => savePrices(d, a, item.id, f, prices), 'تم حفظ الأسعار')
       if (!category) throw new Error('اختار النوع')
-      commit((d) => saveItem(d, a, item, { ...f, category, department, image, option_kind: kind },
-        rows.map((r) => ({ ...r, qty: Number(r.qty), cost: r.cost ?? '', sale: r.sale ?? '' }))), 'تم حفظ الكود والقسم والصور والألوان.')
+      commit((d) => saveItem(d, a, item, { ...f, category, department, image, option_kind: kind }, prices), 'تم حفظ الكود والقسم والصور والألوان.')
     }}>
-      <Field label="كود الصنف" name="code" defaultValue={item?.code} dir="ltr" />
-      <Field label="اسم الصنف" name="name" required defaultValue={item?.name} />
-      <NamedSelect label="النوع" name="category" list={data.categories} value={category} onChange={setCategory} />
-      <NamedSelect label="القسم" name="department" list={data.departments} value={department} onChange={setDepartment} placeholder="غير مصنف" />
-      <Field label="مكان التخزين" name="location" defaultValue={item?.location} />
-      <NumberField label="الطول (سم) · اختياري" name="length" step=".1" defaultValue={item?.length ?? ''} />
-      <NumberField label="العرض (سم) · اختياري" name="width" step=".1" defaultValue={item?.width ?? ''} />
-      <Photo label="صورة الصنف" value={image} onChange={setImage} />
+      <Field label="كود الصنف" name="code" disabled={locked} defaultValue={item?.code} dir="ltr" />
+      <Field label="اسم الصنف" name="name" required disabled={locked} defaultValue={item?.name} />
+      <NamedSelect label="النوع" name="category" list={data.categories} value={category} onChange={setCategory} disabled={locked} />
+      <NamedSelect label="القسم" name="department" list={data.departments} value={department} onChange={setDepartment} placeholder="غير مصنف" disabled={locked} />
+      <Field label="مكان التخزين" name="location" disabled={locked} defaultValue={item?.location} />
+      <NumberField label="الطول (سم) · اختياري" name="length" disabled={locked} step=".1" defaultValue={item?.length ?? ''} />
+      <NumberField label="العرض (سم) · اختياري" name="width" disabled={locked} step=".1" defaultValue={item?.width ?? ''} />
+      <Photo label="صورة الصنف" value={image} onChange={setImage} disabled={locked} />
       <NumberField label="سعر التكلفة" name="cost" step=".01" defaultValue={item?.cost ?? ''} />
       <NumberField label="سعر البيع" name="sale" step=".01" defaultValue={item?.sale ?? ''} />
-      <Select label="الاختيارات" options={[{ value: 'color', label: 'ألوان' }, { value: 'size', label: 'مقاسات' }]} value={kind} onChange={(e) => setKind(e.target.value)} />
+      <Select label="الاختيارات" disabled={locked} options={[{ value: 'color', label: 'ألوان' }, { value: 'size', label: 'مقاسات' }]} value={kind} onChange={(e) => setKind(e.target.value)} />
       <fieldset className="full">
         <legend>{kind === 'size' ? 'المقاسات والكميات والأسعار' : 'الألوان والكميات والأسعار'}</legend>
         {rows.map((r, i) => (
           <div className="form variant-row" key={r.id || i}>
-            <Field label={word + ' · اختياري'} placeholder="موحد" value={r.color} onChange={(e) => put(i, 'color', e.target.value)} />
-            <NumberField label={r.id ? 'الموجود' : 'العدد'} step="1" required readOnly={!!r.id} value={r.qty} onChange={(e) => put(i, 'qty', e.target.value)} />
+            <Field label={word + ' · اختياري'} placeholder="موحد" disabled={locked} value={r.color} onChange={(e) => put(i, 'color', e.target.value)} />
+            <NumberField label={r.id ? 'الموجود' : 'العدد'} step="1" required disabled={locked} readOnly={!!r.id} value={r.qty} onChange={(e) => put(i, 'qty', e.target.value)} />
             <NumberField label="تكلفة هذا الاختيار" step=".01" placeholder="سعر الصنف" value={r.cost ?? ''} onChange={(e) => put(i, 'cost', e.target.value)} />
             <NumberField label="بيع هذا الاختيار" step=".01" placeholder="سعر الصنف" value={r.sale ?? ''} onChange={(e) => put(i, 'sale', e.target.value)} />
-            <Photo label={'صورة ' + word + ' (اختياري)'} value={r.image} onChange={(v) => put(i, 'image', v)} />
-            {rows.length > 1 && <button type="button" className="remove" disabled={!!(r.id && r.qty > 0)} title={r.id && r.qty > 0 ? 'لا يمكن حذف اختيار عليه كمية' : ''} onClick={async () => (await confirmDelete('الاختيار ده')) && setRows(rows.filter((_, j) => j !== i))}>× حذف</button>}
+            <Photo label={'صورة ' + word + ' (اختياري)'} value={r.image} onChange={(v) => put(i, 'image', v)} disabled={locked} />
+            {rows.length > 1 && !locked && <button type="button" className="remove" disabled={!!(r.id && r.qty > 0)} title={r.id && r.qty > 0 ? 'لا يمكن حذف اختيار عليه كمية' : ''} onClick={async () => (await confirmDelete('الاختيار ده')) && setRows(rows.filter((_, j) => j !== i))}>× حذف</button>}
           </div>
         ))}
-        <button type="button" onClick={() => setRows([...rows, { color: '', qty: 0 }])}>+ إضافة {word}</button>
+        {!locked && <button type="button" onClick={() => setRows([...rows, { color: '', qty: 0 }])}>+ إضافة {word}</button>}
       </fieldset>
     </FormModal>
   )
@@ -121,7 +124,7 @@ function Detail({ item, onClose, onEdit }) {
           price(salePrice(item, v)) || 'غير محدد', price(costPrice(item, v)) || 'غير محددة',
         ])}
       />
-      <div className="actions"><Can k="gItemEdit"><button className="primary" onClick={onEdit}>تعديل الصنف</button></Can></div>
+      <div className="actions">{a.any(['gItemEdit', 'gPrice']) && <button className="primary" onClick={onEdit}>{a.can('gItemEdit') ? 'تعديل الصنف' : 'تعديل الأسعار'}</button>}</div>
       {move && (
         <FormModal title={move.type === 'out' ? 'سحب من المخزن' : 'إضافة للمخزن'} onClose={() => setMove(null)}
           onSubmit={(f) => { commit((d) => moveStock(d, a, move.v.id, move.type, f.qty, f.note), 'تم تسجيل الحركة باسمك وتحديث الرصيد.'); onClose() }}>

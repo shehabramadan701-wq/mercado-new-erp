@@ -20,6 +20,7 @@ export function emptyMain() {
     staffDepartments: [SHOWROOM_DEPT, MODERATOR_DEPT],
     tabRights: true,
     fineRights: true,
+    priceRights: true,
     boardMerged: true,
     ledger: [],
     materials: [],
@@ -70,12 +71,23 @@ function addFineRights(d) {
   for (const p of d.staff) if (!p.system) p.rights = fullRights(p.depts, p.rights)
 }
 
+// مرة واحدة: الحسابات بتعدّل أسعار أصناف المعرض بس، وتفاصيل الصنف اتقفلت عليهم
+function addPriceRights(d) {
+  if (d.priceRights) return
+  d.priceRights = true
+  for (const p of d.staff) {
+    if (p.system || !p.rights.includes('gItemEdit')) continue
+    p.rights = p.rights.filter((r) => r !== 'gPrice' && (r !== 'gItemEdit' || !p.depts.includes('الحسابات')))
+    p.rights.push('gPrice')
+  }
+}
+
 // يكمّل أي خانات ناقصة في نسخة قديمة
 export function upgradeMain(d) {
   // البيانات التجريبية القديمة (أوامرها ليها أرقام ثابتة زي job-101) بتتحدث لوحدها لآخر نسخة
   if ((d.demo || 0) < MAIN_DEMO && d.jobs?.some((j) => j.id === 'job-101')) return sampleBase()
   const base = emptyMain()
-  for (const k of Object.keys(base)) if (!['tabRights', 'fineRights', 'boardMerged'].includes(k)) d[k] ??= base[k]
+  for (const k of Object.keys(base)) if (!['tabRights', 'fineRights', 'priceRights', 'boardMerged'].includes(k)) d[k] ??= base[k]
   d.inventory.lots ??= []
   d.inventory.moves ??= []
   d.inventory.needs ??= []
@@ -84,6 +96,7 @@ export function upgradeMain(d) {
   if (!d.staff.some((p) => p.name === MANAGER)) d.staff.unshift(base.staff[0])
   addTabRights(d)
   addFineRights(d)
+  addPriceRights(d)
   for (const j of d.jobs) {
     for (const k of ['approval', 'approvalNote', 'progress']) delete j[k] // كانت لاعتماد المدير وشريط الإنجاز اليدوي
     j.items ??= []
