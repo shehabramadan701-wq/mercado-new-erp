@@ -1,5 +1,5 @@
 // متابعة الورشة على أمر الشغل: النواقص، تسليم الوردية، إعادة التنفيذ، شنطة التركيب، الصور، ودفعات التسليم
-import { APPROVAL, DONE, STAGES, STAGE_DEPTS, lineStage, log, mustTake, stepsOf } from './jobs'
+import { APPROVAL, DONE, OFFICE, STAGES, STAGE_DEPTS, coordinator, lineStage, log, mustTake, stepsOf } from './jobs'
 import { MANAGER } from './access'
 import { check, day, newId } from './util'
 
@@ -39,13 +39,13 @@ export function finishWork(j, by, id) {
 }
 
 // ---------- الشغل واقف عند مين ----------
-// الموظف بيسلّم شغله بس، والسيستم بيوديه للمرحلة اللي بعدها. التحويل من حد لحد للمدير بس.
+// الموظف بيسلّم شغله، فبيرجع للأكاونت مانجر، وهو أو المدير بس اللي يحددوا رايح لمين بعد كده.
 const at = (stage) => STAGES.indexOf(stage)
 export const goesBack = (j, to) => at(to) < at(j.stage)
 export const needsClientOk = (j, to) => j.stage === APPROVAL && !goesBack(j, to) && j.ops?.designStatus !== 'اعتمد العميل التصميم'
 const DESIGN_STATUS = { 'تصميم': 'قيد التصميم', 'موافقة العميل': 'بانتظار موافقة العميل', 'إنتاج': 'استلمت المطبعة', 'تركيب': 'استلمت المطبعة' }
 
-// أول مرحلة بعد الحالية لسه ما خلصتش (اللي خلصت قبل كده بتتعدّى)
+// المرحلة المقترحة بعد الحالية: أول واحدة لسه ما خلصتش
 export function nextStage(j) {
   const steps = stepsOf(j)
   return STAGES.slice(at(j.stage) + 1).find((s) => s === DONE || !steps[s]) || DONE
@@ -53,13 +53,13 @@ export function nextStage(j) {
 
 // مين هيستلم المرحلة: اللي كان ماسكها قبل كده لو لسه في القسم، أو المسؤول الحالي لو من نفس القسم، أو أقل واحد في القسم عليه شغل، ولو القسم فاضي المدير يوزّعها
 export function receiverFor(d, j, stage) {
+  if (OFFICE.includes(stage)) return coordinator(d)
   const team = d.staff.filter((p) => !p.system && p.depts?.some((x) => STAGE_DEPTS[stage]?.includes(x)))
   const before = j.holders?.[stage]
   if (team.some((p) => p.name === before)) return before
   if (team.some((p) => p.name === j.owner)) return j.owner
   const load = (p) => d.jobs.filter((x) => x.owner === p.name && x.stage !== DONE).length
-  const rank = (p) => STAGE_DEPTS[stage].findIndex((x) => p.depts.includes(x)) // الحسابات قبل السكرتارية والمبيعات
-  return team.sort((x, y) => rank(x) - rank(y) || load(x) - load(y))[0]?.name || MANAGER
+  return team.sort((x, y) => load(x) - load(y))[0]?.name || MANAGER
 }
 
 // اللي بيستلم بيتسجل اسمه في السجل، وبيختفي الشغل من عند باقي القسم
@@ -74,65 +74,69 @@ export function takeWork(j, a) {
 }
 
 // اسم اللي عنده الشغل، أو إنه لسه مستني حد يستلمه
-export const holderOf = (j, name = j.owner) => (j.stage === DONE || !j.waiting ? name : j.waiting === 'dept' ? 'مستني استلام القسم' : name + ' · لسه ما استلمش')
+export const holderOf = (j, name = j.owner) => (j.stage === DONE || !j.waiting ? name : j.waiting === 'route' ? name + ' · لتوجيه الشغل' : j.waiting === 'dept' ? 'مستني استلام القسم' : name + ' · لسه ما استلمش')
 
-// الموظف خلّص شغله: خطوته بتبقى خضرا والشغل بيروح للي بعده
-export function deliverWork(d, j, by, { note, clientOk, receiver, proof }) {
-  check(j.owner === by && !j.waiting && j.stage !== DONE, 'الشغل مش واقف عندك دلوقتي')
-  const to = nextStage(j)
-  const person = to === DONE ? '' : receiverFor(d, j, to)
-  const waits = person !== by && mustTake(d, to, person)
-  if (needsClientOk(j, to)) check(clientOk, 'لازم تأكيد موافقة العميل على التصميم')
-  j.steps = { ...stepsOf(j), [j.stage]: { by, at: day() } }
-  const text = to === DONE ? 'سلّم الشغل للعميل · استلمه ' + receiver : 'خلّص ' + j.stage + ' وراح الشغل إلى ' + to + (waits ? ' · مستني استلام' : person === by ? '' : ' · ' + person)
-  if (proof) (j.ops ??= { work: [], visits: [], docs: [] }).proof = proof
-  place(j, by, { to, person, waiting: waits && 'dept', receiver, text, note, clientOk })
-  return { to, person, waits }
+// الموظف خلّص شغله: خطوته بتبقى خضرا والشغل بيرجع للأكاونت مانجر يوجّهه. وآخر مرحلة بتتقفل على طول
+const LAST = 'تركيب'
+export const closesJob = (j) => j.stage === LAST
+export function deliverWork(d, j, a, { note, receiver, mockup }) {
+  check(a.canDeliver(j), 'الشغل مش واقف عندك دلوقتي')
+  j.steps = { ...stepsOf(j), [j.stage]: { by: a.user, at: day() } }
+  if (closesJob(j)) return place(j, a.user, { to: DONE, receiver, text: 'سلّم الشغل للعميل · استلمه ' + receiver, note })
+  const person = coordinator(d)
+  if (mockup) (j.ops ??= { work: [], visits: [], docs: [] }).mockup = mockup
+  Object.assign(j, { holders: { ...j.holders, [j.stage]: a.user }, owner: person, waiting: 'route', since: day() })
+  for (const i of j.items) if (i.stage !== DONE) { i.owner = person; delete i.pending }
+  log(j, a.user, ['خلّص ' + j.stage + ' والشغل رجع إلى ' + person + ' يوجّهه', note].filter(Boolean).join(' · '))
 }
 
 // العميل طلب تعديل: الشغل بيرجع لنفس المصمم، ولو مش موجود لأي حد في التصميم
-export function sendBack(d, j, by, note) {
-  check(j.owner === by && !j.waiting && j.stage === APPROVAL, 'الشغل مش واقف عندك دلوقتي')
+export function sendBack(d, j, a, note) {
+  check(a.can('route') && j.stage === APPROVAL, 'تحويل الشغل للأكاونت مانجر أو المدير بس')
   check(note, 'اكتب التعديل المطلوب')
   const to = 'تصميم'
   const person = receiverFor(d, j, to)
   j.steps = { ...stepsOf(j) }
   delete j.steps[to]
-  place(j, by, { to, person, waiting: mustTake(d, to, person) && (person === j.holders?.[to] ? 'person' : 'dept'), text: 'العميل طلب تعديل، ورجع الشغل إلى تصميم · ' + person, note })
+  place(j, a.user, { to, person, waiting: mustTake(d, to, person) && (person === j.holders?.[to] ? 'person' : 'dept'), text: 'العميل طلب تعديل، ورجع الشغل إلى تصميم · ' + person, note })
 }
 
-// المدير بيحوّل الشغل لأي حد وأي مرحلة. لو رجع لمرحلة كانت خلصت بتطفي هي بس، واللي بعدها يفضل منوّر
+// الأكاونت مانجر أو المدير بيحوّل الشغل لأي حد وأي مرحلة، وممكن يعدّي مراحل. لو رجع لمرحلة كانت خلصت بتطفي هي بس، واللي بعدها يفضل منوّر
 // ANYONE: أي حد في قسم المرحلة، وأول واحد يستلمه بيبقى بتاعه
 export const ANYONE = '*'
-export function transferWork(d, j, a, { to, person, note, clientOk, receiver }) {
-  check(a.isManager, 'تحويل الشغل للمدير بس')
-  check(STAGES.includes(to), 'اختار الشغل رايح فين')
+export function transferWork(d, j, a, { to, person, note, clientOk, receiver, proof }) {
+  check(a.can('route'), 'تحويل الشغل للأكاونت مانجر أو المدير بس')
+  check(STAGES.includes(to) && to !== 'جديد', 'اختار الشغل رايح فين')
   const from = j.stage
   const back = goesBack(j, to)
+  const routing = j.waiting === 'route'
+  if (OFFICE.includes(to)) person = coordinator(d)
   const pool = person === ANYONE
   if (pool) {
     check(d.staff.some((p) => p.depts?.some((x) => STAGE_DEPTS[to]?.includes(x))), 'مفيش موظفين في قسم المرحلة دي. اختار موظف بالاسم')
     person = receiverFor(d, j, to)
   }
-  if (to === from) check(to !== DONE && (pool ? j.waiting !== 'dept' : j.waiting === 'dept' || person !== j.owner), 'الشغل عند نفس الموظف. اختار حد تاني أو مرحلة تانية')
+  if (to === from && !routing) check(to !== DONE && (pool ? j.waiting !== 'dept' : j.waiting === 'dept' || person !== j.owner), 'الشغل عند نفس الموظف. اختار حد تاني أو مرحلة تانية')
   if (needsClientOk(j, to) && to !== from) check(clientOk, 'لازم تأكيد موافقة العميل على التصميم')
   if (back) check(note, 'اكتب سبب الرجوع')
   const steps = { ...stepsOf(j) }
   if (from === DONE && to !== DONE) { delete steps[DONE]; delete j.closedOn }
-  for (const s of STAGES.slice(at(from), at(to))) steps[s] ??= { by: a.user, at: day() } // اتعدّت لقدام
+  for (const s of STAGES.slice(at(from), at(to))) steps[s] ??= { by: a.user, at: day(), ...(s !== from && { skipped: true }) } // اتعدّت لقدام
   delete steps[to]
   j.steps = steps
+  if (proof) (j.ops ??= { work: [], visits: [], docs: [] }).proof = proof
   const target = pool ? 'أول واحد يستلمه من القسم' : person
   const text = to === DONE ? 'سلّم الشغل للعميل · استلمه ' + receiver
+    : to === from && routing ? 'رجّع الشغل تاني إلى ' + to + ' · ' + target
     : to === from ? 'حوّل شغل ' + from + ' من ' + j.owner + ' إلى ' + target
       : back ? 'رجّع الشغل من ' + from + ' إلى ' + to + ' · ' + target : 'حوّل الشغل من ' + from + ' إلى ' + to + ' · ' + target
   place(j, a.user, { to, person, waiting: mustTake(d, to, person) && (pool ? 'dept' : 'person'), receiver, text, note, clientOk })
 }
 
-// أوامر قديمة كانت بتستنى حد يستلمها في مراحل المكتب: بتروح للمسؤول على طول
+// أوامر مراحل المكتب كلها عند الأكاونت مانجر
 export function settleOffice(d) {
   for (const j of d.jobs) {
-    if (j.stage !== APPROVAL && !(j.stage === 'جديد' && j.waiting === 'dept')) continue
+    if (!OFFICE.includes(j.stage)) continue
     j.owner = receiverFor(d, j, j.stage)
     delete j.waiting
     for (const i of j.items) if (i.stage !== DONE) i.owner = j.owner

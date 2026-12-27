@@ -1,13 +1,14 @@
 // طلبات العملاء والمعاينات
 import { useState } from 'react'
-import { Can, useApp } from '../../data/AppContext'
-import { Card, Field, FormModal, Modal, Pill, Select, Table, Thumb, usePrint } from '../../components/ui'
-import { bookSurvey, finishSurvey, phaseTone, quoteTotal, releaseRequest, repeatRequest, setPhase } from '../../logic/requests'
-import { staffLabel } from '../../logic/access'
-import { day, matches, money, shrinkImage } from '../../logic/util'
+import { useApp } from '../../data/AppContext'
+import { Card, Field, FormModal, Modal, Pill, Table, Thumb, usePrint } from '../../components/ui'
+import { askPrice, finishSurvey, jobOf, phaseTone, priced, quoteTotal, repeatRequest, setPhase } from '../../logic/requests'
+import { ASK_CLIENT, ASK_PRICE, NEW, NO_PRICE, REJECTED, SURVEY, SURVEYED } from '../../logic/phases'
+import { matches, money } from '../../logic/util'
 import OrderEditor from '../jobs/OrderEditor'
 import JobDetails from '../jobs/JobDetails'
 import QuoteForm from './QuoteForm'
+import { AcceptForm, RouteForm } from './RouteForm'
 import TeamVisits from '../TeamVisits'
 
 export function QuoteSheet({ r, q, contacts }) {
@@ -29,28 +30,6 @@ export function QuoteSheet({ r, q, contacts }) {
   )
 }
 
-function ConfirmForm({ r, onClose }) {
-  const { data, a, commit, notify } = useApp()
-  const [image, setImage] = useState('')
-  const designers = data.staff.filter((p) => p.depts.includes('التصميم'))
-  return (
-    <FormModal
-      title="تسجيل موافقة العميل"
-      onClose={onClose}
-      submitLabel="تأكيد وتحويل"
-      onSubmit={(f) => commit((d) => releaseRequest(d, d.requests.find((x) => x.id === r.id), a.user, { ...f, image }), 'تم تحويل الطلب للمصمم')}
-    >
-      <label className="field full">صورة موافقة العميل
-        <input type="file" required accept="image/png,image/jpeg,image/webp" onChange={async (e) => {
-          try { setImage(await shrinkImage(e.target.files[0])) } catch (err) { notify(err.message, 'bad') }
-        }} />
-      </label>
-      <Field label="اسم الشخص الذي وافق عن العميل" name="person" required />
-      <Select label="تحويل للمصمم" name="designer" options={designers.map((p) => ({ value: p.name, label: staffLabel(p) }))} hint={designers.length ? '' : 'مفيش موظف في قسم التصميم — أضفه من الموارد البشرية'} />
-    </FormModal>
-  )
-}
-
 export function RequestDetail({ id, onClose }) {
   const { data, a, save, commit } = useApp()
   const [dialog, setDialog] = useState(null)
@@ -58,7 +37,9 @@ export function RequestDetail({ id, onClose }) {
   const r = data.requests.find((x) => x.id === id)
   if (!r || !a.intakeAccess(r)) return null
   const q = r.quotes.at(-1)
-  const phase = (to, text) => save((d) => setPhase(d.requests.find((x) => x.id === r.id), a.user, to, text), 'تم الحفظ')
+  const route = a.can('route')
+  const job = jobOf(data, r)
+  const fresh = [NEW, SURVEYED].includes(r.phase)
   const s = r.survey
 
   return (
@@ -69,30 +50,27 @@ export function RequestDetail({ id, onClose }) {
       </div>
 
       <div className="actions">
-        {r.phase === 'استلام' && a.can('surveyBook') && (
+        {route && fresh && <button className="primary" onClick={() => setDialog('route')}>وجّه الطلب</button>}
+        {route && r.phase === NO_PRICE && <button className="primary" onClick={() => save((d) => askPrice(d.requests.find((x) => x.id === r.id), a), 'اتبعت للحسابات')}>ابعت للحسابات لعرض السعر</button>}
+        {r.phase === SURVEY && (s?.owner === a.user || route) && a.can('surveyResult') && <button className="primary" onClick={() => setDialog('result')}>تسجيل نتيجة المعاينة</button>}
+        {r.phase === ASK_PRICE && a.can('accountQuote') && <button className="primary" onClick={() => setDialog('quote')}>إعداد عرض سعر</button>}
+        {r.phase === ASK_CLIENT && route && (
           <>
-            <button className="primary" onClick={() => setDialog('survey')}>طلب معاينة</button>
-            <button onClick={() => phase('للتسعير', 'طلب تسعير بدون معاينة')}>إحالة للحسابات بدون معاينة</button>
+            <button className="primary" onClick={() => setDialog('confirm')}>العميل وافق على العرض</button>
+            <button onClick={() => save((d) => askPrice(d.requests.find((x) => x.id === r.id), a, 'العميل طلب تعديل عرض السعر'), 'رجع للحسابات')}>طلب تعديل العرض</button>
+            {!job && <button className="danger" onClick={() => save((d) => setPhase(d.requests.find((x) => x.id === r.id), a.user, REJECTED, 'رفض العميل عرض السعر'), 'تم الحفظ')}>العميل رفض العرض</button>}
           </>
         )}
-        {r.phase === 'بانتظار المعاينة' && (s?.owner === a.user || a.isManager) && a.can('surveyResult') && <button className="primary" onClick={() => setDialog('result')}>تسجيل نتيجة المعاينة</button>}
-        {r.phase === 'للتسعير' && a.can('accountQuote') && <button className="primary" onClick={() => setDialog('quote')}>إعداد عرض سعر</button>}
-        {r.phase === 'بانتظار رد العميل' && (
-          <>
-            <Can k="clientApprove"><button className="primary" onClick={() => setDialog('confirm')}>تسجيل الموافقة وتحويل للمصمم</button></Can>
-            <Can k="clientChange"><button onClick={() => phase('للتسعير', 'طلب تعديل عرض السعر')}>طلب تعديل العرض</button></Can>
-            <Can k="clientReject"><button className="danger" onClick={() => phase('مرفوض', 'رفض العميل عرض السعر')}>العميل رفض العرض</button></Can>
-          </>
-        )}
+        {route && !job && [ASK_PRICE, ASK_CLIENT].includes(r.phase) && <button onClick={() => setDialog('route')}>ابدأ الشغل من غير ما تستنى السعر</button>}
         {q && a.can('quotePrint') && <button onClick={() => setDialog('sheet')}>معاينة وطباعة عرض العميل</button>}
         {!r.jobId && a.can('reqEdit') && <button onClick={() => setDialog('edit')}>تعديل البنود واختيار الماركة والتشطيب</button>}
         {a.can('reqRepeat') && (
           <button onClick={() => { commit((d) => repeatRequest(d, a, d.requests.find((x) => x.id === r.id)), 'تم إنشاء طلب جديد'); onClose() }}>تكرار كطلب جديد</button>
         )}
-        {r.jobId && a.accounting() && <button onClick={() => setDialog('job')}>ملف التنفيذ والمستندات</button>}
+        {job && (route || a.accounting()) && <button onClick={() => setDialog('job')}>فتح أمر الشغل {job.code}</button>}
       </div>
 
-      <Table head={['الصنف', 'الكمية', 'المواصفات']} rows={r.items.map((i) => [i.name, i.qty, i.spec])} />
+      <Table head={['الصنف', 'الكمية', 'المواصفات']} rows={priced(data, r).items.map((i) => [i.name, i.qty, i.spec])} />
       {s && <p style={{ marginTop: 12 }}>معاينة {[s.date, s.owner, s.address, s.contact, s.dimensions, s.surface, s.photos, s.notes].filter(Boolean).join(' · ')}</p>}
       {q && <p>آخر عرض {q.number} · صالح حتى {q.valid}</p>}
       {r.acceptanceImage && a.intakeAccess(r) && <p>موافقة العميل على عرض السعر <Thumb src={r.acceptanceImage} /></p>}
@@ -101,17 +79,8 @@ export function RequestDetail({ id, onClose }) {
         <ul className="history">{[...(r.history || [])].reverse().map((h, k) => <li key={k}><b>{h.by}</b> · {h.text}<small>{new Date(h.at).toLocaleString('ar-EG-u-nu-latn')}</small></li>)}</ul>
       </details>
 
-      {dialog === 'survey' && (
-        <FormModal title={'طلب معاينة · ' + r.code} submitLabel="حجز المعاينة" onClose={() => setDialog(null)}
-          onSubmit={(f) => commit((d) => bookSurvey(d.requests.find((x) => x.id === r.id), a.user, f), 'تم حجز المعاينة')}>
-          <Field label="عنوان الموقع" name="address" required defaultValue={s?.address || r.address} />
-          <Field label="مسؤول الموقع ورقمه" name="contact" required defaultValue={s?.contact} />
-          <Field label="موعد المعاينة" name="date" type="date" required defaultValue={s?.date || day()} />
-          <Select label="المكلّف بالمعاينة" name="owner" options={data.staff.map((p) => ({ value: p.name, label: staffLabel(p) }))} defaultValue={s?.owner || a.user} />
-        </FormModal>
-      )}
       {dialog === 'result' && (
-        <FormModal title={'تقرير المعاينة · ' + r.code} submitLabel="إنهاء المعاينة وإحالة للحسابات" onClose={() => setDialog(null)}
+        <FormModal title={'تقرير المعاينة · ' + r.code} submitLabel="إنهاء المعاينة" onClose={() => setDialog(null)}
           onSubmit={(f) => commit((d) => finishSurvey(d.requests.find((x) => x.id === r.id), a.user, f), 'تم تسجيل المعاينة')}>
           <p className="full muted">{s.address} · {s.contact}</p>
           <Field label="المقاسات والمواقع لكل صنف" name="dimensions" required full />
@@ -120,11 +89,12 @@ export function RequestDetail({ id, onClose }) {
           <Field label="ملاحظات التركيب والكهرباء" name="notes" full />
         </FormModal>
       )}
-      {dialog === 'quote' && <QuoteForm requestId={r.id} onClose={() => setDialog(null)} onEditItems={() => setDialog('edit-quote')} />}
+      {dialog === 'quote' && <QuoteForm requestId={r.id} onClose={() => setDialog(null)} onEditItems={job ? null : () => setDialog('edit-quote')} />}
       {dialog === 'edit-quote' && <OrderEditor recordId={r.id} onClose={() => setDialog('quote')} />}
       {dialog === 'edit' && <OrderEditor recordId={r.id} onClose={() => setDialog(null)} />}
-      {dialog === 'confirm' && <ConfirmForm r={r} onClose={() => setDialog(null)} />}
-      {dialog === 'job' && <JobDetails jobId={r.jobId} onClose={() => setDialog(null)} />}
+      {dialog === 'route' && <RouteForm r={r} onClose={() => setDialog(null)} />}
+      {dialog === 'confirm' && <AcceptForm r={r} onClose={() => setDialog(null)} />}
+      {dialog === 'job' && <JobDetails jobId={job.id} onClose={() => setDialog(null)} />}
       {dialog === 'sheet' && (
         <Modal title="عرض سعر" onClose={() => setDialog(null)}>
           <QuoteSheet r={r} q={q} contacts={data.contacts} />

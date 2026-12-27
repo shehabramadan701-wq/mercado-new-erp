@@ -1,4 +1,4 @@
-// أوامر الشغل عند الحسابات: اللي عليها دلوقتي، اللي اتسلّم ومحتاج فاتورة، واللي مستني تحصيل
+// أوامر الشغل عند الحسابات: اللي محتاج عرض سعر، اللي اتسلّم ومحتاج فاتورة، واللي مستني تحصيل
 import { useState } from 'react'
 import { useApp } from '../../data/AppContext'
 import { Table } from '../../components/ui'
@@ -7,6 +7,11 @@ import { bookMoney, collectionRows, invoiceDocs, total } from '../../logic/books
 import { jobRevenue } from '../../logic/reports'
 import { clientCredit, jobCredit } from '../../logic/credit'
 import { matches } from '../../logic/util'
+import { jobOf } from '../../logic/requests'
+import { ASK_PRICE } from '../../logic/phases'
+import { RequestCard } from '../Desk'
+import QuoteForm from '../requests/QuoteForm'
+import { RequestDetail } from '../requests/Requests'
 import { WorkCard, myJobs } from '../jobs/MyWork'
 import JobDetails from '../jobs/JobDetails'
 import JobForm from '../jobs/JobForm'
@@ -30,7 +35,7 @@ function MoneyCard({ tone, code, title, client, credit, value, note, late, child
 
 export default function AccountsDesk() {
   const { data, a } = useApp()
-  const [tab, setTab] = useState('mine')
+  const [tab, setTab] = useState('price')
   const [query, setQuery] = useState('')
   const [dialog, setDialog] = useState(null)
   const found = (...text) => matches(text.join(' '), query)
@@ -38,7 +43,7 @@ export default function AccountsDesk() {
   const { waiting, mine } = myJobs(data, a)
   const collections = collectionRows(data)
   const lists = {
-    mine: [...waiting, ...mine].filter((j) => found(j.code, j.client, j.title)),
+    price: [...data.requests.filter((r) => r.phase === ASK_PRICE), ...waiting, ...mine].filter((x) => found(x.code, x.client, x.title)),
     invoice: data.jobs.filter((j) => j.stage === DONE && !invoiceDocs(j).length && found(j.code, j.client, j.title)),
     collect: collections.filter((s) => s.balance > 0 && found(s.doc.ref, s.job.code, s.job.client, s.job.title)).sort((x, y) => y.overdue - x.overdue || String(x.due || '9').localeCompare(String(y.due || '9'))),
     all: data.jobs.filter((j) => found(j.code, j.client, j.title)).sort((x, y) => y.due.localeCompare(x.due)),
@@ -47,7 +52,13 @@ export default function AccountsDesk() {
   const tile = (key, label, tone) => <button className={'tile ' + tone} aria-pressed={tab === key} onClick={() => setTab(key)}><span>{label}</span><strong>{lists[key].length}</strong></button>
   const job = (id) => setDialog({ type: 'job', id })
   const cards = {
-    mine: () => lists.mine.map((j) => <WorkCard key={j.id} j={j} onOpen={() => job(j.id)} />),
+    price: () => lists.price.map((x) => (data.requests.includes(x)
+      ? (
+        <RequestCard key={x.id} r={x} code={jobOf(data, x)?.code}>
+          {a.can('accountQuote') && <button className="primary" onClick={() => setDialog({ type: 'quote', id: x.id })}>اعمل عرض سعر</button>}
+          <button onClick={() => setDialog({ type: 'request', id: x.id })}>فتح الطلب</button>
+        </RequestCard>
+      ) : <WorkCard key={x.id} j={x} onOpen={() => job(x.id)} />)),
     invoice: () => lists.invoice.map((j) => (
       <MoneyCard key={j.id} tone="info" code={j.code} title={j.title} client={j.client} credit={jobCredit(data, j)} value={jobRevenue(j)} note={'اتسلّم للعميل ' + (j.closedOn || j.due)}>
         {a.can('invoiceAdd') && <button className="primary" onClick={() => setDialog({ type: 'invoice', job: j })}>اعمل فاتورة</button>}
@@ -62,12 +73,12 @@ export default function AccountsDesk() {
       </MoneyCard>
     )),
   }
-  const empty = { mine: 'مفيش شغل واقف عليك دلوقتي.', invoice: 'كل الشغل المتسلّم ليه فواتير.', collect: 'مفيش فلوس مستنية تحصيل.' }
+  const empty = { price: 'مفيش طلبات محتاجة عرض سعر.', invoice: 'كل الشغل المتسلّم ليه فواتير.', collect: 'مفيش فلوس مستنية تحصيل.' }
 
   return (
     <>
       <div className="tiles">
-        {tile('mine', 'شغل عندك دلوقتي', 'brand')}
+        {tile('price', 'محتاج عرض سعر', 'brand')}
         {tile('invoice', 'اتسلّم ومحتاج فاتورة', 'info')}
         {tile('collect', 'مستني تحصيل', 'warn')}
         {tile('all', 'كل الأوامر', '')}
@@ -89,6 +100,8 @@ export default function AccountsDesk() {
       {dialog?.type === 'job' && <JobDetails jobId={dialog.id} onClose={() => setDialog(null)} />}
       {dialog?.type === 'invoice' && <InvoiceForm jobs={[dialog.job]} onClose={() => setDialog(null)} />}
       {dialog?.type === 'collect' && <CollectionDetail jobId={dialog.s.job.id} invKey={dialog.s.key} start={dialog.start} onClose={() => setDialog(null)} />}
+      {dialog?.type === 'quote' && <QuoteForm requestId={dialog.id} onClose={() => setDialog(null)} onEditItems={null} />}
+      {dialog?.type === 'request' && <RequestDetail id={dialog.id} onClose={() => setDialog(null)} />}
       {dialog?.type === 'new' && <JobForm onClose={() => setDialog(null)} />}
     </>
   )

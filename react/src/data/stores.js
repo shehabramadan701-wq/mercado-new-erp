@@ -2,7 +2,8 @@
 import { createStore } from './store'
 import { MAIN_KEY, SHOWROOM_KEY, sampleBase, sampleShowroom, upgradeMain, upgradeShowroom } from './seed'
 import { BOARD_KEY, sampleBoard, upgradeBoard } from './boardSeed'
-import { DONE, OFFICE, STAGE_DEPTS, log } from '../logic/jobs'
+import { ACCOUNT_DEPT, DONE, OFFICE, STAGE_DEPTS, log } from '../logic/jobs'
+import { fullRights } from '../logic/access'
 import { settleOffice } from '../logic/workshop'
 import { mergeBoard } from '../logic/mergeBoard'
 
@@ -14,6 +15,7 @@ export const mainStore = {
     absorbBoard() // نسخة احتياطية من قبل ضم اللوحة
     sampleWaiting()
     officeFlow()
+    accountFlow()
   },
 }
 export const showroomStore = createStore(SHOWROOM_KEY, sampleShowroom, upgradeShowroom)
@@ -77,6 +79,26 @@ function officeFlow() {
   try { main.replace(d) } catch { /* مفيش مساحة: البيانات زي ما هي */ }
 }
 officeFlow()
+
+// مرة واحدة: يوزر أسماء (أكاونت مانجر)، وكل اللي كان مستني توجيه أو رد عميل بقى عندها. توجيه الشغل اتشال من الباقي
+function accountFlow() {
+  if (main.get().accountFlow) return
+  const d = structuredClone(main.get())
+  d.accountFlow = true
+  if (!d.staffDepartments.includes(ACCOUNT_DEPT)) d.staffDepartments.unshift(ACCOUNT_DEPT)
+  for (const p of d.staff) {
+    if (p.system) continue
+    const office = p.depts.some((x) => ['الحسابات', 'المبيعات', 'السكرتارية'].includes(x))
+    p.rights = p.rights.filter((r) => r !== 'designProof' && !(office && r === 'reqView'))
+  }
+  if (!d.staff.some((p) => p.depts.includes(ACCOUNT_DEPT))) {
+    const taken = d.staff.some((p) => p.name === 'أسماء')
+    d.staff.splice(1, 0, { name: taken ? 'أسماء [أكاونت]' : 'أسماء', displayName: 'أسماء', depts: [ACCOUNT_DEPT], rights: fullRights([ACCOUNT_DEPT]), payroll: { salary: 0, hours: 8, days: 26 } })
+  }
+  settleOffice(d)
+  try { main.replace(d) } catch { /* مفيش مساحة: البيانات زي ما هي */ }
+}
+accountFlow()
 export const forgetOldBoard = () => localStorage.removeItem(BOARD_KEY)
 
 // المستخدم الحالي على الجهاز ده

@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useApp } from '../../data/AppContext'
 import { Field, Modal, NumberField, Thumb } from '../../components/ui'
 import { getMat } from '../../logic/inventory'
-import { FEE_SUGGESTIONS, creditFees, creditRows, fullUnits, issueQuote, printOptions, quoteLine } from '../../logic/requests'
+import { priced, FEE_SUGGESTIONS, creditFees, creditRows, fullUnits, issueQuote, printOptions, quoteLine } from '../../logic/requests'
 import { clientCredit, creditLabel } from '../../logic/credit'
 import { CreditPill } from '../accounts/Terms'
 import { day, money, shrinkImage, unique } from '../../logic/util'
@@ -12,7 +12,7 @@ import { confirmDelete, showError } from '../../components/ErrorAlert'
 
 export default function QuoteForm({ requestId, onClose, onEditItems }) {
   const { data, a, commit, notify } = useApp()
-  const r = data.requests.find((x) => x.id === requestId)
+  const r = priced(data, data.requests.find((x) => x.id === requestId))
   const last = r.quotes.at(-1)
   const [choices, setChoices] = useState(() =>
     r.items.map((i, k) => ({
@@ -92,7 +92,7 @@ export default function QuoteForm({ requestId, onClose, onEditItems }) {
       <form onSubmit={submit}>
         <div className="notice">
           تختار الماركة والعرض والتشطيب من الدليل؛ لا يوجد صرف مخزن أثناء التسعير.
-          <button type="button" className="sm" style={{ marginInlineStart: 12 }} onClick={onEditItems}>اختيار / تعديل خامات ومقاسات البنود</button>
+          {onEditItems && <button type="button" className="sm" style={{ marginInlineStart: 12 }} onClick={onEditItems}>اختيار / تعديل خامات ومقاسات البنود</button>}
         </div>
         {r.items.map((i, k) => (
           <section className="card" key={k}>

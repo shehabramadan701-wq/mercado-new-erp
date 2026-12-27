@@ -1,26 +1,25 @@
 // الصلاحيات: مين يشوف إيه ومين يعدّل إيه
 // كل زرار إضافة أو تعديل أو حذف في السيستم ليه صلاحية لوحده هنا، والشاشات بتسأل a.can('المفتاح')
-import { DONE, STAGE_DEPTS } from './jobs'
+import { ACCOUNT_DEPT, DONE, OFFICE, STAGE_DEPTS } from './jobs'
+import { ASK_PRICE } from './phases'
 
+export { ACCOUNT_DEPT }
 export const MANAGER = 'محمود' // حساب المدير الأساسي
 
 // الصلاحيات متقسمة حسب تابات السيستم (بنفس الشكل اللي بتظهر بيه في بطاقة الموظف)
 // open: الصلاحية اللي بتفتح التاب، وباقي صلاحيات القسم محتاجاها
 export const GRANT_GROUPS = [
-  { id: 'requests', title: 'الطلبات والمعاينات', hint: 'استلام الطلب · المعاينة · عرض السعر · رد العميل', rights: {
+  { id: 'requests', title: 'الطلبات والمعاينات', hint: 'استلام الطلب · المعاينة · عرض السعر', rights: {
     reqView: 'مشاهدة كل الطلبات (من غيرها بيشوف طلباته بس)',
     intake: 'إضافة طلب عميل جديد',
     reqEdit: 'تعديل بنود الطلب والماركة والتشطيب',
     reqRepeat: 'تكرار طلب قديم كطلب جديد',
-    surveyBook: 'حجز معاينة أو إحالة للتسعير من غيرها',
     surveyResult: 'تسجيل نتيجة المعاينة المكلّف بيها',
     accountQuote: 'إعداد وإصدار عرض السعر',
     quotePrint: 'معاينة وطباعة عرض العميل',
-    clientApprove: 'تسجيل موافقة العميل وتحويل للمصمم',
-    clientChange: 'تسجيل طلب تعديل العرض',
-    clientReject: 'تسجيل رفض العميل',
   } },
   { id: 'jobs', title: 'أوامر الشغل', hint: 'اللوحة وتفاصيل أمر الشغل', rights: {
+    route: 'توجيه الطلبات وتحويل الشغل ورد العميل (الأكاونت مانجر)',
     scope: 'مشاهدة شغل القسم كله مش شغله بس',
     createOrder: 'إضافة أمر شغل جديد',
     jobEdit: 'تعديل بيانات الأمر (العميل والميعاد والأولوية)',
@@ -180,7 +179,8 @@ export const MODERATOR_DEPT = 'موديريتور'
 
 // صلاحيات بتيجي لوحدها مع القسم
 export const DEPT_RIGHTS = {
-  'الحسابات': ['accountsAccess', 'reqView'], 'المبيعات': ['intake', 'reqView'], 'السكرتارية': ['intake', 'reqView'], 'التصميم': ['designAccess', 'gPhoto'],
+  [ACCOUNT_DEPT]: ['route', 'intake', 'reqView'],
+  'الحسابات': ['accountsAccess'], 'المبيعات': ['intake'], 'السكرتارية': ['intake'], 'التصميم': ['designAccess', 'gPhoto'],
   [SHOWROOM_DEPT]: ['showroom'], [MODERATOR_DEPT]: ['stockDetail'],
 }
 // أقسام المصنع: المطبعة والتركيبات والليزر وأي قسم جديد، ما عدا المكتب والمخازن
@@ -217,23 +217,23 @@ export function fullRights(depts = [], old = []) {
   const when = (old, ...keys) => had.has(old) && give(...keys)
   const dept = (d) => depts.includes(d)
   const money = had.has('accountsAccess')
-  const answer = ['reqRepeat', 'surveyBook', 'clientApprove', 'clientChange', 'clientReject']
 
   give('surveyResult', 'jobPrint', 'clientCopy', 'jobNote', 'wDone')
-  if (money ? had.has('accountReceive') : had.has('intake')) give('intake', 'reqView', 'reqEdit', ...answer)
+  if (money ? had.has('accountReceive') : had.has('intake')) give('intake', 'reqEdit', 'reqRepeat')
+  when('route', 'reqView', 'quotePrint', 'createOrder', 'jobEdit', 'editOrder', 'jobCopy', 'designProof', 'visitBook')
   if (money) {
     out.delete('createOrder')
     when('accountReceive', 'createOrder')
     when('accountQuote', 'reqEdit')
     when('payrollManage', ...keysOf('salaries'))
-    give('reqView', 'quotePrint', ...keysOf('costs').filter((k) => !k.startsWith('fixed')), ...keysOf('invoices').filter((k) => !['invoiceIncrease', 'clientTerms'].includes(k)), ...keysOf('ledger'))
+    give('quotePrint', ...keysOf('costs').filter((k) => !k.startsWith('fixed')), ...keysOf('invoices').filter((k) => !['invoiceIncrease', 'clientTerms'].includes(k)), ...keysOf('ledger'))
     give('stockExport', 'stockExportCost', ...keysOf('showroom'))
   } else {
     for (const k of ['accountQuote', 'payrollManage', 'invoiceIncrease', 'fixedEdit']) out.delete(k)
-    when('createOrder', 'intake', ...answer)
+    when('createOrder', 'intake', 'reqRepeat')
   }
   if (had.has('designAccess') && had.has('createOrder')) give('designNew')
-  if (had.has('designAccess') || had.has('intake')) give('designTime', 'designProof', 'wBlock', 'wPhoto')
+  if (had.has('designAccess') || had.has('intake')) give('designTime', 'wBlock', 'wPhoto')
   when('trackLabor', 'incidentAdd')
   if (dept('المطبعة')) give('wBlock', 'wShift', 'wRedo', 'wTime')
   if (dept('التركيبات')) give('wBlock', 'wShift', 'wPack', 'wPhoto', 'wDeliver', 'visitBook')
@@ -277,22 +277,22 @@ export function makeAccess(data, userName) {
   const can = (k) => (['pricing', 'cost', 'cash'].includes(k) ? accounting() : has(k))
 
   const ownLine = (i) => {
-    if (isManager || i.owner === userName) return true
+    if (has('route') || i.owner === userName) return true
     if (!can('scope')) return false
     const owner = data.staff.find((p) => p.name === i.owner)
     return !!owner?.depts?.some((d) => me?.depts?.includes(d))
   }
   // شغل مستني استلام — j.waiting: 'dept' لأي حد في قسم المرحلة، أو 'person' للموظف اللي المدير اختاره
   const canTake = (j) => j.stage !== DONE && (j.waiting === 'dept' ? !!STAGE_DEPTS[j.stage]?.some(inDept) : j.waiting === 'person' && j.owner === userName)
-  const isVisible = (j) => isManager || canTake(j) || (j.waiting !== 'dept' && (j.owner === userName || !!j.items?.some(ownLine)))
+  const isVisible = (j) => has('route') || canTake(j) || (j.waiting !== 'dept' && (j.owner === userName || !!j.items?.some(ownLine)))
   const visibleJobs = () => data.jobs.filter(isVisible)
   const myLines = (j) => (isVisible(j) ? (j.items || []).filter((i) => canTake(j) || ownLine(i)) : [])
-  // تسليم الشغل: للي الشغل واقف عنده بس. المدير بيحوّل، مش بيسلّم
-  const canDeliver = (j) => !isManager && !j.waiting && j.stage !== DONE && j.owner === userName
+  // تسليم الشغل: للي الشغل واقف عنده بس. المدير والأكاونت مانجر بيحوّلوا، مش بيسلّموا
+  const canDeliver = (j) => !isManager && !j.waiting && j.stage !== DONE && !OFFICE.includes(j.stage) && j.owner === userName
   // له علاقة بالمرحلة الحالية: المسؤول أو أي حد في قسمها
   const inStage = (j) => isManager || (j.stage !== DONE && (j.owner === userName || !!STAGE_DEPTS[j.stage]?.some(inDept)))
   const editableOrder = (j) => isManager || (can('editOrder') && isVisible(j) && (j.items || []).every(ownLine))
-  const intakeAccess = (r) => has('reqView') || r.owner === userName || r.survey?.owner === userName
+  const intakeAccess = (r) => has('reqView') || r.owner === userName || r.survey?.owner === userName || (accounting() && (r.phase === ASK_PRICE || !!r.quotes?.length)) // الحسابات: اللي محتاج تسعير أو اتسعّر
   const canReceive = () => has('intake')
 
   // المخزن
@@ -335,6 +335,7 @@ export function makeAccess(data, userName) {
   // الصفحة اللي الموظف بيبدأ بيها
   const home = () => {
     if (isManager) return '/overview'
+    if (has('route')) return '/desk'
     if (inFactory) return '/today'
     if (has('reqView') || accounting()) return '/requests'
     if (canCount()) return '/warehouse/count'

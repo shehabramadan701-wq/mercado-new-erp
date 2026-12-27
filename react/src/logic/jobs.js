@@ -4,14 +4,19 @@ import { check, day, newId, nextCode, nowISO } from './util'
 export const STAGES = ['جديد', 'تصميم', 'موافقة العميل', 'إنتاج', 'تركيب', 'تم التسليم']
 export const DONE = 'تم التسليم'
 export const PRIORITIES = ['عادية', 'عالية', 'عاجلة']
+// الأكاونت مانجر: بيستلم كل طلب ويوجّه الشغل بين الأقسام، هو والمدير بس
+export const ACCOUNT_DEPT = 'أكاونت مانجر'
 // القسم المسؤول عن كل مرحلة: أي حد فيه يقدر يسلّم شغلها
 export const STAGE_DEPTS = {
-  'جديد': ['الحسابات', 'السكرتارية', 'المبيعات'], 'تصميم': ['التصميم'], 'موافقة العميل': ['الحسابات', 'السكرتارية', 'المبيعات'],
+  'جديد': [ACCOUNT_DEPT], 'تصميم': ['التصميم'], 'موافقة العميل': [ACCOUNT_DEPT],
   'إنتاج': ['المطبعة'], 'تركيب': ['التركيبات'],
 }
 export const APPROVAL = 'موافقة العميل'
-// المراحل دي عند المكتب: الشغل بيروح للمسؤول على طول من غير «استلم الشغل»، وكمان الحسابات (موظف واحد) والمدير
+// المراحل دي عند الأكاونت مانجر على طول من غير «استلم الشغل»
 export const OFFICE = ['جديد', APPROVAL]
+export const coordinator = (d) => (d.staff.find((p) => !p.system && p.depts?.includes(ACCOUNT_DEPT)) || d.staff.find((p) => !p.system && p.rights?.includes('route')) || d.staff.find((p) => p.system)).name
+// قسم خلّص شغله أو أمر جديد: مستني الأكاونت مانجر يحدد رايح فين
+export const needsRoute = (j) => j.stage !== DONE && (j.waiting === 'route' || OFFICE.includes(j.stage))
 export function mustTake(d, stage, name) {
   const p = d.staff.find((x) => x.name === name)
   return !OFFICE.includes(stage) && !p?.system && !p?.depts?.includes('الحسابات')
@@ -31,7 +36,7 @@ export function stepsOf(j) {
 export function progressOf(j) {
   if (j.stage === DONE) return 100
   const steps = stepsOf(j)
-  return Math.round((100 * STAGES.filter((s) => s !== DONE && s !== j.stage && steps[s]).length) / (STAGES.length - 1))
+  return Math.round((100 * STAGES.filter((s) => s !== DONE && (s !== j.stage || j.waiting === 'route') && steps[s]).length) / (STAGES.length - 1))
 }
 export const newJobCode = (d) => nextCode(d.jobs, 'MC-')
 export const LEDGER_TYPES = ['تحصيل', 'مصروف', 'مكافأة', 'جزاء']
@@ -99,10 +104,10 @@ export function receiveLine(j, index, by) {
 export function cloneJob(data, j, by) {
   const n = structuredClone(j)
   Object.assign(n, {
-    id: newId(), code: newJobCode(data), stage: 'جديد', history: [], due: day(3), steps: undefined, holders: undefined, since: undefined, waiting: undefined,
+    id: newId(), code: newJobCode(data), stage: 'جديد', owner: coordinator(data), history: [], due: day(3), steps: undefined, holders: undefined, since: undefined, waiting: undefined,
     ops: { work: [], visits: [], docs: [], designStatus: 'قيد التصميم' }, closedOn: undefined, releasedOn: undefined,
   })
-  n.items = n.items.map((i) => ({ ...i, delivered: 0, stage: 'جديد', block: '', pending: undefined, lineId: newId(), due: n.due }))
+  n.items = n.items.map((i) => ({ ...i, owner: n.owner, delivered: 0, stage: 'جديد', block: '', pending: undefined, lineId: newId(), due: n.due }))
   log(n, by, 'إنشاء نسخة من ' + j.code)
   return n
 }
@@ -125,14 +130,16 @@ export function recordDiff(record, items, by) {
   }
 }
 
-// أمر شغل مباشر (من لوحة المتابعة أو قسم التصميم) من غير ما يعدّي على طلب وعرض سعر
-export function createJob(d, by, f, stage) {
+// أمر شغل مباشر من غير طلب وعرض سعر: بيروح للأكاونت مانجر يوجّهه
+export function createJob(d, by, f) {
+  const stage = 'جديد'
+  f = { ...f, owner: coordinator(d) }
   checkJob(d, f)
   const svc = d.services.find((s) => s.id === f.svc)
   const size = f.w + ' × ' + f.h + ' سم'
   const spec = [size, f.material, f.notes].filter(Boolean).join(' · ')
   const j = {
-    id: newId(), code: newJobCode(d), title: f.title, client: f.client, contactId: '', owner: f.owner, stage, waiting: f.owner !== by && mustTake(d, stage, f.owner) ? 'person' : undefined,
+    id: newId(), code: newJobCode(d), title: f.title, client: f.client, contactId: '', owner: f.owner, stage,
     due: f.due, quantity: f.quantity, size, material: f.material, type: svc?.name || '', priority: f.priority, notes: f.notes, address: f.address,
     releasedOn: day(), history: [], charges: [], ops: { work: [], visits: [], docs: [], designStatus: 'قيد التصميم' },
     items: [{
@@ -147,7 +154,7 @@ export function createJob(d, by, f, stage) {
 
 export function editJob(d, id, by, f) {
   const j = d.jobs.find((x) => x.id === id)
-  f = { ...f, owner: f.owner || j.owner } // المسؤول بيتغير من المدير بس
+  f = { ...f, owner: f.owner || j.owner }
   checkJob(d, f)
   if (f.owner !== j.owner && j.stage !== DONE) {
     j.waiting = mustTake(d, j.stage, f.owner) ? 'person' : undefined

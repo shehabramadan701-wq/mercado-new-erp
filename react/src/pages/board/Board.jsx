@@ -1,4 +1,4 @@
-// متابعة الشغل عند المدير: كل الأوامر على لوحة بمراحل الشغل (الموظف بيشوف شغله بس في MyWork)
+// متابعة الشغل عند المدير والأكاونت مانجر: كل الأوامر على لوحة بمراحل الشغل (الموظف بيشوف شغله بس في MyWork)
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { CalendarDays, Columns3, Rows3, UserRound } from 'lucide-react'
@@ -32,7 +32,7 @@ function JobCard({ j, ownerName, onOpen }) {
 }
 
 export default function Board() {
-  return useApp().a.isManager ? <ManagerBoard /> : <MyWork />
+  return useApp().a.can('route') ? <ManagerBoard /> : <MyWork />
 }
 
 function ManagerBoard() {

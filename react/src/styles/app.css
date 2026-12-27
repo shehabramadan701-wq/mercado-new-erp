@@ -702,3 +702,6 @@ div.job-card { display: grid; }
 .split .tile strong { font-size: 1.15rem; white-space: nowrap; }
 .picklist button { flex: none; flex-wrap: wrap; gap: 4px 10px; padding-block: 8px; }
 .picklist button .pill { font-weight: 500; }
+
+/* توجيه الطلب */
+.choices.two .choice { flex: 1 1 calc(50% - 10px); min-width: 200px; justify-content: flex-start; }

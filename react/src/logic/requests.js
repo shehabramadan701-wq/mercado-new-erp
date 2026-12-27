@@ -1,21 +1,24 @@
-// طلبات العملاء: استلام ← معاينة ← تسعير ← رد العميل ← تحويل للمصمم
+// طلبات العملاء: كل طلب بيوصل للأكاونت مانجر، وهو أو المدير بيحددوا مساره:
+// معاينة، أو عرض سعر الأول، أو بروفة من المصمم، أو الشغل يبدأ والسعر بعدين
 import { check, day, newId, nextCode, round } from './util'
 import { clientCredit, withCredit } from './credit'
-import { log, newJobCode } from './jobs'
+import { DONE, coordinator, log, newJobCode } from './jobs'
+import { transferWork } from './workshop'
+import { AGREED, ASK_CLIENT, ASK_PRICE, NEW, NO_PRICE, REJECTED, SURVEY, SURVEYED } from './phases'
 import { estimate, getMat, applyNeeds } from './inventory'
 
 export const FEE_SUGGESTIONS = ['معاينة', 'أوبر', 'نثريات', 'نصيب الإيجار', 'وقت التصميم']
 
 export function phaseTone(phase) {
-  if (phase === 'محول للتصميم') return 'ok'
-  if (phase === 'مرفوض') return 'bad'
-  if (phase === 'بانتظار رد العميل' || phase === 'بانتظار المعاينة') return 'warn'
+  if (phase === AGREED) return 'ok'
+  if (phase === REJECTED) return 'bad'
+  if ([ASK_CLIENT, SURVEY, NO_PRICE].includes(phase)) return 'warn'
   return ''
 }
 
 export function newRequest(d, a, r) {
   check(a.can('intake') || a.can('reqRepeat'), 'استلام الطلبات يحتاج صلاحية من المدير')
-  Object.assign(r, { id: newId(), code: nextCode(d.requests, 'RQ-'), owner: a.user, receivedOn: day(), phase: 'استلام', quotes: [], history: [] })
+  Object.assign(r, { id: newId(), code: nextCode(d.requests, 'RQ-'), owner: a.user, receivedOn: day(), phase: NEW, quotes: [], history: [] })
   log(r, a.user, 'استلام طلب عميل')
   d.requests.unshift(r)
   return r
@@ -24,14 +27,14 @@ export function newRequest(d, a, r) {
 export function bookSurvey(r, by, f) {
   check(f.address && f.contact && f.date, 'اكتب العنوان والمسؤول والموعد')
   r.survey = { address: f.address, contact: f.contact, date: f.date, owner: f.owner }
-  r.phase = 'بانتظار المعاينة'
+  r.phase = SURVEY
   log(r, by, 'حجز معاينة مع ' + f.owner)
 }
 
 export function finishSurvey(r, by, f) {
   check(f.dimensions, 'اكتب المقاسات والمواقع')
   Object.assign(r.survey, f, { by })
-  r.phase = 'للتسعير'
+  r.phase = SURVEYED
   log(r, by, 'اكتمال المعاينة')
 }
 
@@ -112,46 +115,88 @@ export const componentSnapshot = (r) => JSON.stringify(r.items.map((i) => ({ qty
 export const creditRows = (rows, c) => rows.map((i) => ({ ...i, price: withCredit(i.price, c) }))
 export const creditFees = (fees, c) => fees.map((f) => ({ ...f, sale: withCredit(Number(f.sale) || 0, c) }))
 
+// لو الشغل بدأ قبل السعر، البنود بتتاخد من أمر الشغل نفسه (ممكن تكون اتعدّلت فيه)
+export const jobOf = (d, r) => r.jobId && d.jobs.find((j) => j.id === r.jobId)
+export const priced = (d, r) => ({ ...r, items: jobOf(d, r)?.items || r.items })
+
 export function issueQuote(d, r, by, { rows, fees, valid, terms }) {
   check(valid >= day(), 'راجع تاريخ العرض')
   const credit = clientCredit(d, r.client)
   rows = creditRows(rows, credit)
   fees = creditFees(fees, credit)
-  const q = { number: r.code + '-V' + (r.quotes.length + 1), date: day(), valid, terms, by, rows, fees, credit, contactId: r.contactId || '', componentSnapshot: componentSnapshot(r) }
+  const q = { number: r.code + '-V' + (r.quotes.length + 1), date: day(), valid, terms, by, rows, fees, credit, contactId: r.contactId || '', componentSnapshot: componentSnapshot(priced(d, r)) }
+  const { items } = priced(d, r)
   q.rows.forEach((row, k) => {
-    row.dimensions = structuredClone(r.items[k].dimensions)
-    row.parts = structuredClone(r.items[k].parts)
+    row.lineId = items[k].lineId
+    row.dimensions = structuredClone(items[k].dimensions)
+    row.parts = structuredClone(items[k].parts)
   })
   r.quotes.push(q)
-  r.phase = 'بانتظار رد العميل'
+  r.phase = ASK_CLIENT
   log(r, by, 'إصدار عرض السعر')
 }
 
-// موافقة العميل: إنشاء أمر شغل وتحويله للمصمم
-export function releaseRequest(d, r, by, { person, designer, image }) {
-  check(r.phase === 'بانتظار رد العميل' && !r.jobId, 'الطلب مش بانتظار رد العميل')
-  check(person && designer, 'اكتب اسم اللي وافق واختار المصمم')
-  check(image, 'ارفع صورة موافقة العميل')
+// أمر شغل من الطلب، ورايح على طول للقسم اللي الأكاونت مانجر اختاره
+const ONLY_ROUTE = 'توجيه الشغل للأكاونت مانجر أو المدير بس'
+function openJob(d, r, a, { to, person, note }) {
+  check(a.can('route'), ONLY_ROUTE)
+  check(!r.jobId, 'الطلب ليه أمر شغل بالفعل')
+  const { quotes, phase, ...copy } = structuredClone(r)
+  const owner = coordinator(d)
+  const j = {
+    ...copy, id: newId(), code: newJobCode(d), owner, releasedOn: day(), stage: 'جديد', history: [],
+    priority: r.priority || 'عادية', quantity: r.items.reduce((s, i) => s + Number(i.qty), 0),
+    ops: { work: [], visits: [], docs: [], designStatus: 'قيد التصميم' }, charges: [],
+  }
+  for (const i of j.items) Object.assign(i, { owner, stage: 'جديد', price: 0, unitCost: 0, delivered: 0 })
+  log(j, a.user, 'أمر شغل من الطلب ' + r.code)
+  transferWork(d, j, a, { to, person, note })
+  r.jobId = j.id
+  d.jobs.unshift(j)
+  return j
+}
+
+const setNeeds = (d, j, by) => {
+  if (j.stage !== DONE && j.items.every((i) => i.parts?.length && i.parts.every((p) => getMat(d, p.id)?.inv))) applyNeeds(d, j, by)
+}
+
+// الشغل يبدأ قبل عرض السعر: بروفة من المصمم، أو شركة قالت خلّصوا وبعدين السعر
+export function startWork(d, r, a, { to, person, note, price }) {
+  const j = openJob(d, r, a, { to, person, note })
+  if (to !== 'تصميم') setNeeds(d, j, a.user)
+  if (![ASK_PRICE, ASK_CLIENT].includes(r.phase)) r.phase = price ? ASK_PRICE : NO_PRICE
+  log(r, a.user, 'بدأ الشغل قبل عرض السعر · ' + j.code + ' · ' + to)
+  return j
+}
+
+export function askPrice(r, a, text = 'اتبعت للحسابات لعرض السعر') {
+  check(a.can('route'), ONLY_ROUTE)
+  setPhase(r, a.user, ASK_PRICE, text)
+}
+
+// العميل وافق على عرض السعر: بيتفتح أمر الشغل، أو السعر بينزل على الأمر اللي شغال
+export function acceptQuote(d, r, a, { client, image, to, person, note }) {
+  check(a.can('route'), ONLY_ROUTE)
+  check(r.phase === ASK_CLIENT, 'الطلب مش بانتظار رد العميل')
+  check(client, 'اكتب اسم اللي وافق')
+  const running = jobOf(d, r)
+  check(image || running, 'ارفع صورة موافقة العميل')
   const q = r.quotes.at(-1)
   check(q && q.valid >= day(), 'راجع صلاحية العرض')
-  if (q.componentSnapshot) check(q.componentSnapshot === componentSnapshot(r), 'المواصفات اتغيرت بعد التسعير؛ أصدر عرضًا محدثًا قبل الاعتماد')
-  r.acceptanceImage = image
-  const j = structuredClone(r)
-  delete j.quotes
-  Object.assign(j, {
-    id: newId(), code: newJobCode(d), owner: designer, waiting: 'person', releasedOn: day(), stage: 'تصميم', history: [],
-    priority: r.priority || 'عادية', quantity: r.items.reduce((s, i) => s + Number(i.qty), 0),
-    ops: { work: [], visits: [], docs: [], designStatus: 'قيد التصميم' }, credit: q.credit,
-    charges: (q.fees || []).map((f) => ({ ...f, qty: 1 })),
+  if (q.componentSnapshot) check(q.componentSnapshot === componentSnapshot(priced(d, r)), 'المواصفات اتغيرت بعد التسعير؛ أصدر عرضًا محدثًا قبل الاعتماد')
+  const j = running || openJob(d, r, a, { to, person, note })
+  if (image) r.acceptanceImage = image
+  j.items.forEach((i, k) => {
+    const row = q.rows.find((x) => x.lineId && x.lineId === i.lineId) || q.rows[k]
+    if (row) Object.assign(i, { price: row.price, unitCost: row.unitCost || 0, pic: row.pic || i.pic || '' })
   })
-  j.items.forEach((i, k) => Object.assign(i, { owner: designer, stage: 'تصميم', price: q.rows[k].price, unitCost: q.rows[k].unitCost || 0, pic: q.rows[k].pic || i.pic || '', delivered: 0 }))
-  r.jobId = j.id
-  r.phase = 'محول للتصميم'
-  r.acceptedBy = person
-  log(j, by, 'اعتماد ' + q.number + ' بواسطة العميل ' + person)
-  log(r, by, 'تسجيل موافقة ' + person + ' وتحويل للمصمم ' + designer)
-  d.jobs.unshift(j)
-  if (j.items.every((i) => i.parts?.length && i.parts.every((p) => getMat(d, p.id)?.inv))) applyNeeds(d, j, by)
+  j.credit = q.credit
+  j.charges = [...(j.charges || []), ...(q.fees || []).map((f) => ({ ...f, qty: 1 }))]
+  log(j, a.user, 'اعتماد ' + q.number + ' بواسطة العميل ' + client)
+  r.phase = AGREED
+  r.acceptedBy = client
+  log(r, a.user, 'تسجيل موافقة ' + client + ' على عرض السعر')
+  setNeeds(d, j, a.user)
   return j
 }
 

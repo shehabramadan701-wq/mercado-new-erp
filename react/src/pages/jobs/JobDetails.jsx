@@ -14,7 +14,10 @@ import JobCost from '../accounts/JobCost'
 import Workshop, { Shortages } from '../board/Workshop'
 import JobForm from './JobForm'
 import HandOver from './HandOver'
+import { RequestDetail } from '../requests/Requests'
 import { holderOf } from '../../logic/workshop'
+import { phaseTone } from '../../logic/requests'
+import { AGREED } from '../../logic/phases'
 
 function Brief({ j }) {
   return (
@@ -45,7 +48,7 @@ function History({ j }) {
         </form>
       )}
       <ul className="history">
-        {[...j.history].reverse().map((h, k) => (
+        {j.history.filter((h) => a.can('route') || h.by === a.user).reverse().map((h, k) => (
           <li key={k}><b>{h.by}</b> · {h.text}<small>{dateTime(h.at)}</small></li>
         ))}
       </ul>
@@ -151,10 +154,10 @@ function Items({ j, onEdit, onClose }) {
         </details>
       )}
 
-      <details className="card">
+      {a.can('route') && <details className="card">
         <summary>التسليم والتحويل بين الموظفين</summary>
         <Table head={['الصنف', 'عنوان التسليم', 'المستلم', 'التحويل']} rows={items.map((i) => [i.name, i.address || j.address || '—', i.receiver || '—', i.pending ? 'بانتظار ' + i.pending : '—'])} />
-        {a.isManager && items.length > 0 && (
+        {items.length > 0 && (
           <div className="form" style={{ marginTop: 12 }}>
             <Select label="الصنف" options={items.map((i, k) => ({ value: k, label: i.name }))} value={handoff.index} onChange={(e) => setHandoff({ ...handoff, index: +e.target.value })} />
             <Select label="الموظف المستلِم" placeholder="اختار…" options={data.staff.map((p) => ({ value: p.name, label: staffLabel(p) }))} value={handoff.to} onChange={(e) => setHandoff({ ...handoff, to: e.target.value })} />
@@ -171,7 +174,7 @@ function Items({ j, onEdit, onClose }) {
             </div>
           </div>
         )}
-      </details>
+      </details>}
 
       {sheet}
     </>
@@ -253,6 +256,21 @@ function Panel({ j, part }) {
 }
 
 const PARTS = { design: 'التصميم', print: 'المطبعة', install: 'التركيبات', accounts: 'الحسابات' }
+// عرض السعر ماشي لوحده، فممكن يتأخر عن الشغل
+function QuoteLine({ j }) {
+  const { data } = useApp()
+  const [open, setOpen] = useState(false)
+  const r = data.requests.find((x) => x.jobId === j.id)
+  if (!r) return null
+  return (
+    <div className="notice row">
+      <span>عرض السعر</span> <Pill tone={phaseTone(r.phase)}>{r.phase === AGREED ? 'العميل وافق عليه' : r.phase}</Pill>
+      <span className="grow" /><button className="sm" onClick={() => setOpen(true)}>فتح الطلب {r.code}</button>
+      {open && <RequestDetail id={r.id} onClose={() => setOpen(false)} />}
+    </div>
+  )
+}
+
 const STAGE_PART = { 'تصميم': 'design', 'موافقة العميل': 'design', 'إنتاج': 'print', 'تركيب': 'install' }
 
 // المدير بيشوف تاب لكل قسم؛ والموظف بيشوف شغل قسمه على طول من غير تابات
@@ -267,13 +285,15 @@ export default function JobDetails({ jobId, onClose }) {
   if (!visible) return null
 
   // شاشة القسم بتظهر لأهله، وللي المدير اداله حركة من حركاتها
-  const mine = { design: a.canDesign(), print: a.inDept('المطبعة') || a.any(['wRedo', 'wTime']), install: a.inDept('التركيبات') || a.any(['wPack', 'wDeliver', 'visitBook']), accounts: a.accounting() }
+  const route = a.can('route')
+  const mine = { design: route || a.canDesign(), print: route || a.inDept('المطبعة') || a.any(['wRedo', 'wTime']), install: route || a.inDept('التركيبات') || a.any(['wPack', 'wDeliver', 'visitBook']), accounts: a.accounting() }
   let parts = Object.keys(PARTS).filter((k) => mine[k])
   if (!parts.length && a.inStage(j) && STAGE_PART[j.stage]) parts = [STAGE_PART[j.stage]] // قسم جديد مالوش شاشة: بياخد شاشة المرحلة اللي هو فيها
   const tabbed = parts.length > 1
 
-  const items = <Items j={j} onEdit={() => setEditing(true)} onClose={onClose} />
-  const more = (
+  const seen = a.isVisible(j) // الحسابات بتشوف الجزء المالي بس من شغل غيرها
+  const items = seen && <Items j={j} onEdit={() => setEditing(true)} onClose={onClose} />
+  const more = seen && (
     <>
       {(a.isManager || a.can('trackLabor')) && <details className="card"><summary>ساعات التنفيذ</summary><Hours j={j} /></details>}
       {(a.canPerformance() || (a.can('incidentAdd') && a.isVisible(j))) && <details className="card"><summary>إعادة التنفيذ / الخسائر</summary><IncidentsPanel j={j} /></details>}
@@ -289,7 +309,8 @@ export default function JobDetails({ jobId, onClose }) {
         <span className="grow" />
         {a.can('jobEdit') && a.isVisible(j) && <button className="sm" onClick={() => setChanging(true)}>تعديل بيانات الأمر</button>}
       </div>
-      <HandOver j={j} />
+      {seen && <HandOver j={j} />}
+      {route && <QuoteLine j={j} />}
       <Shortages j={j} />
       {tabbed && <Tabs tabs={[['follow', 'ملخص الأمر'], ...parts.map((k) => [k, PARTS[k]])]} value={tab} onChange={setTab} />}
       {tabbed && tab !== 'follow'

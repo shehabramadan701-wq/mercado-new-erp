@@ -1,5 +1,6 @@
 // طريقة دفع العميل: كاش، أو آجل (30 / 60 / 90 / 120 يوم) بنسبة = نسبة المدة + النسب المختارة (A, B, C, D)
 import { check, norm } from './util'
+import { AGREED } from './phases'
 
 export const CREDIT_DAYS = [30, 60, 90, 120]
 export const CREDIT_RATES = ['A', 'B', 'C', 'D']
@@ -17,7 +18,7 @@ export const clientCredit = (d, name) => creditFor(d, d.contacts.find((c) => nor
 
 // السعر المتفق عليه في عرض السعر فيه النسبة خلاص، فالفاتورة متضيفهاش تاني (included)
 export function jobCredit(d, j) {
-  const quoted = !!j.credit || d.requests.some((r) => r.jobId === j.id)
+  const quoted = !!j.credit || d.requests.some((r) => r.jobId === j.id && r.phase === AGREED)
   return { ...(j.credit || clientCredit(d, j.client)), included: quoted }
 }
 

@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
-  LayoutDashboard, Clock, Inbox, Wallet, PenTool, Package, Columns3,
+  ArrowLeftRight, LayoutDashboard, Clock, Inbox, Wallet, PenTool, Package, Columns3,
   Users, TrendingUp, Download, Store, Plus, Menu, Moon, Sun, LogOut, ChevronDown, ChevronLeft, Lock,
 } from 'lucide-react'
 import { useApp } from '../data/AppContext'
@@ -12,6 +12,7 @@ import OrderEditor from '../pages/jobs/OrderEditor'
 
 const TITLES = {
   '/overview': 'لوحة المدير',
+  '/desk': 'توجيه الشغل',
   '/today': 'شغل اليوم',
   '/requests': 'الطلبات والمعاينات',
   '/design': 'قسم التصميم',
@@ -31,8 +32,8 @@ const TITLES = {
   '/accounts/finance': 'الحركات المالية',
 }
 
-// نفس التاب: اسمه «متابعة الشغل» عند المدير و«أوامر الشغل» عند الباقي
-export const jobsLabel = (a) => (a.isManager ? 'متابعة الشغل' : 'أوامر الشغل')
+// نفس التاب: اسمه «متابعة الشغل» عند المدير والأكاونت مانجر و«أوامر الشغل» عند الباقي
+export const jobsLabel = (a) => (a.can('route') ? 'متابعة الشغل' : 'أوامر الشغل')
 
 export const canExpenses = (a) => a.can('dailyExpense') || a.canPrivateExpenses() || a.can('cashReview')
 
@@ -107,8 +108,9 @@ export default function Layout({ onSignOut }) {
       <aside className={'side' + (menuOpen ? ' open' : '')}>
         <div className="logo">MER<span>C</span>ADO</div>
         {a.isManager && item('/overview', 'لوحة المدير', LayoutDashboard)}
+        {a.can('route') && item('/desk', 'توجيه الشغل', ArrowLeftRight)}
         {item('/today', 'شغل اليوم', Clock)}
-        {(a.can('reqView') || a.canReceive() || data.requests.some(a.intakeAccess)) && item('/requests', 'الطلبات والمعاينات', Inbox)}
+        {(a.can('reqView') || a.canReceive() || a.accounting() || data.requests.some(a.intakeAccess)) && item('/requests', 'الطلبات والمعاينات', Inbox)}
         {item('/jobs', jobsLabel(a), Columns3)}
 
         {(a.isManager || accounts.length > 0 || warehouse.length > 0) && <small>الأقسام</small>}

@@ -49,7 +49,7 @@ export default function MyWork() {
 function TeamWork() {
   const { data, a } = useApp()
   const [open, setOpen] = useState(null)
-  const [adding, setAdding] = useState('')
+  const [adding, setAdding] = useState(false)
   const [query, setQuery] = useState('')
 
   const byDue = (x, y) => x.due.localeCompare(y.due)
@@ -68,7 +68,7 @@ function TeamWork() {
     <>
       {(a.can('designNew') || a.can('createOrder')) && (
         <div className="actions">
-          <button className="primary" onClick={() => setAdding(a.can('designNew') ? 'تصميم' : 'جديد')}>+ أمر شغل جديد</button>
+          <button className="primary" onClick={() => setAdding(true)}>+ أمر شغل جديد</button>
         </div>
       )}
       {box('مستني استلام', 'warn', waiting, 'مفيش شغل جديد مستني استلام.')}
@@ -80,7 +80,7 @@ function TeamWork() {
         </Card>
       )}
       {open && <JobDetails jobId={open} onClose={() => setOpen(null)} />}
-      {adding && <JobForm stage={adding} onClose={() => setAdding('')} />}
+      {adding && <JobForm onClose={() => setAdding(false)} />}
     </>
   )
 }

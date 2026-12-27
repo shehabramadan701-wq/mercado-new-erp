@@ -1,6 +1,7 @@
 // البيانات الأولية
 // emptyMain: نظام فاضي فيه المدير بس.  sampleMain: بيانات تجريبية للتجربة (نفس أمثلة النسخة القديمة).
-import { MANAGER, MODERATOR_DEPT, SHOWROOM_DEPT, fullRights } from '../logic/access'
+import { ACCOUNT_DEPT, MANAGER, MODERATOR_DEPT, SHOWROOM_DEPT, fullRights } from '../logic/access'
+import { AGREED } from '../logic/phases'
 import { mergeBoard } from '../logic/mergeBoard'
 import { sampleBoard } from './boardSeed'
 
@@ -17,11 +18,12 @@ export function emptyMain() {
     jobs: [],
     requests: [],
     staff: [{ name: MANAGER, displayName: 'مدير النظام', depts: [], rights: [], system: true }],
-    staffDepartments: [SHOWROOM_DEPT, MODERATOR_DEPT],
+    staffDepartments: [ACCOUNT_DEPT, SHOWROOM_DEPT, MODERATOR_DEPT],
     tabRights: true,
     fineRights: true,
     priceRights: true,
     itemAddRights: true,
+    accountFlow: true,
     boardMerged: true,
     ledger: [],
     materials: [],
@@ -95,7 +97,7 @@ export function upgradeMain(d) {
   // البيانات التجريبية القديمة (أوامرها ليها أرقام ثابتة زي job-101) بتتحدث لوحدها لآخر نسخة
   if ((d.demo || 0) < MAIN_DEMO && d.jobs?.some((j) => j.id === 'job-101')) return sampleBase()
   const base = emptyMain()
-  for (const k of Object.keys(base)) if (!['tabRights', 'fineRights', 'priceRights', 'itemAddRights', 'boardMerged'].includes(k)) d[k] ??= base[k]
+  for (const k of Object.keys(base)) if (!['tabRights', 'fineRights', 'priceRights', 'itemAddRights', 'accountFlow', 'boardMerged'].includes(k)) d[k] ??= base[k]
   d.inventory.lots ??= []
   d.inventory.moves ??= []
   d.inventory.needs ??= []
@@ -106,6 +108,7 @@ export function upgradeMain(d) {
   addFineRights(d)
   addPriceRights(d)
   dropItemAdd(d)
+  for (const r of d.requests) if (r.phase === 'محول للتصميم') r.phase = AGREED
   for (const j of d.jobs) {
     for (const k of ['approval', 'approvalNote', 'progress']) delete j[k] // كانت لاعتماد المدير وشريط الإنجاز اليدوي
     j.items ??= []
@@ -235,7 +238,7 @@ export function sampleBase() {
     if (i === '103') j.valueChanges = [{ before: 34100, after: 36700, date: nov + '08', note: 'زيادة عدد لوحات الأكريليك بعد اعتماد المقاسات', by: 'نورا' }]
     j.timeEntries = [{ employee: owner, hours: 4, task: 'تشغيل وتجهيز', date: opened, rate: 40 }]
     d.requests.push({
-      id: 'req-' + i, code: 'RQ-' + i, title, client, owner: 'نورا', contactId: person, receivedOn: opened, due: closed, jobId: id, phase: 'محول للتصميم',
+      id: 'req-' + i, code: 'RQ-' + i, title, client, owner: 'نورا', contactId: person, receivedOn: opened, due: closed, jobId: id, phase: AGREED,
       history: j.history, items: [item],
       quotes: [{ number: 'RQ-' + i + '-V1', date: opened, valid: closed, contactId: person, terms: 'حسب أمر الشراء', by: 'نورا', rows: [{ name: title, qty: quantity, price: value / quantity, spec: item.spec }], fees: [] }],
     })
@@ -349,7 +352,7 @@ export function sampleBase() {
   )
   books.incidents.push({ id: 'i2', job: 'job-105', kind: 'employee', employee: 'كريم', date: dec + '02', cost: 220, note: 'إعادة طباعة بسبب خطأ في المقاس', points: -2, approved: true, by: MANAGER })
   books.salaryItems.push({ id: 's3', employee: 'سارة', kind: 'advance', date: dec + '07', start: M3, amount: 1000, note: 'سلفة على المرتب', deductions: [] })
-  d.tabRights = d.fineRights = d.boardMerged = false
+  d.tabRights = d.fineRights = d.boardMerged = d.accountFlow = false
   addTabRights(d)
   addFineRights(d)
   return d

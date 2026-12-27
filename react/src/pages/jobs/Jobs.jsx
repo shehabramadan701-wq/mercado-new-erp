@@ -42,7 +42,7 @@ export default function Design() {
       </div>
       <JobsTable jobs={jobs} onOpen={setOpen} />
       {open && <JobDetails jobId={open} onClose={() => setOpen(null)} />}
-      {adding && <JobForm stage="تصميم" onClose={() => setAdding(false)} />}
+      {adding && <JobForm onClose={() => setAdding(false)} />}
     </Card>
   )
 }
