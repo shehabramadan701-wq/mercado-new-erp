@@ -100,7 +100,7 @@ export default function Layout({ onSignOut }) {
 
   const route = a.can('route')
   const fresh = route ? data.requests.filter((r) => [NEW, SURVEYED].includes(r.phase)).length : 0
-  const unread = data.jobs.reduce((n, j) => n + unreadOf(j, a), 0)
+  const unread = data.jobs.filter((j) => unreadOf(j, a)).length // عدد الشغل اللي فيه جديد، مش عدد الرسايل
   const item = (to, label, Icon, count, hint) => (
     <NavLink to={to}>
       <Icon size={20} /> {label}
@@ -115,7 +115,7 @@ export default function Layout({ onSignOut }) {
         {a.isManager && item('/overview', 'لوحة المدير', LayoutDashboard)}
         {!a.can('route') && item('/today', 'شغل اليوم', Clock)}
         {(a.can('reqView') || a.canReceive() || a.accounting() || data.requests.some(a.intakeAccess)) && item('/requests', 'الطلبات والمعاينات', Inbox, fresh, 'طلبات جديدة')}
-        {item('/jobs', jobsLabel(a), Columns3, unread, 'رسايل جديدة')}
+        {item('/jobs', jobsLabel(a), Columns3, unread, 'شغل فيه رسايل جديدة')}
 
         {(a.isManager || accounts.length > 0 || warehouse.length > 0) && <small>الأقسام</small>}
         <NavGroup label="الحسابات" Icon={Wallet} base="/accounts" links={accounts} />

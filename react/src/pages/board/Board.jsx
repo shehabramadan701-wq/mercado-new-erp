@@ -11,6 +11,7 @@ import { matches } from '../../logic/util'
 import JobForm from '../jobs/JobForm'
 import JobDetails from '../jobs/JobDetails'
 import MyWork, { URGENT } from '../jobs/MyWork'
+import NewMessages from '../jobs/NewMessages'
 
 const stageClass = (stage) => 'stage-' + STAGES.indexOf(stage)
 
@@ -43,13 +44,13 @@ function ManagerBoard() {
   const [query, setQuery] = useState('')
   const [stage, setStage] = useState('')
   const [priority, setPriority] = useState('')
-  const [show, setShow] = useState(['route', 'chat', 'open', 'late', 'done'].find((x) => x === params.get('show')) || 'all') // all | open | late | done
+  const [show, setShow] = useState(['route', 'open', 'late', 'done'].find((x) => x === params.get('show')) || 'all') // all | open | late | done
   const [view, setView] = useState('board')
   const [open, setOpen] = useState(null)
   const [adding, setAdding] = useState(false)
 
   const all = data.jobs
-  const groups = { all, route: all.filter(needsRoute), chat: all.filter((j) => unreadOf(j, a)), open: all.filter((j) => j.stage !== DONE), late: all.filter(overdue), done: all.filter((j) => j.stage === DONE) }
+  const groups = { all, route: all.filter(needsRoute), open: all.filter((j) => j.stage !== DONE), late: all.filter(overdue), done: all.filter((j) => j.stage === DONE) }
   const jobs = groups[show]
     .filter((j) => (!stage || j.stage === stage) && (!priority || j.priority === priority) && matches([j.title, j.client, j.code, j.owner, ...j.items.map((i) => i.name)].join(' '), query))
     .sort((x, y) => x.due.localeCompare(y.due))
@@ -62,10 +63,10 @@ function ManagerBoard() {
 
   return (
     <>
+      <NewMessages onOpen={(id) => setOpen({ id, start: 'design' })} />
       <div className="tiles">
         {tile('all', 'كل أوامر الشغل', 'brand')}
         {tile('route', 'مستني توجيه', 'warn')}
-        {!a.isManager && tile('chat', 'رسايل من المصممين', 'info')}
         {tile('open', 'تحت التنفيذ', 'info')}
         {tile('late', 'متأخر عن التسليم', 'bad')}
         {tile('done', 'تم التسليم', 'ok')}
@@ -79,7 +80,7 @@ function ManagerBoard() {
               j.code, <b>{e.note}</b>, nameOf(e.person), e.when,
               <div className="row tight">
                 <Can k="wDone"><button className="sm add-service" onClick={() => finish(j, e.id)}>تم</button></Can>
-                <button className="sm" onClick={() => setOpen(j.id)}>فتح الأمر</button>
+                <button className="sm" onClick={() => setOpen({ id: j.id })}>فتح الأمر</button>
               </div>,
             ])} />
         </details>
@@ -98,7 +99,7 @@ function ManagerBoard() {
             empty="مفيش أوامر مطابقة."
             rows={jobs.map((j) => [
               j.code, <b className="item-name">{j.title}</b>, j.client, holderOf(j, nameOf(j.owner)), <span className={'stage-pill ' + stageClass(j.stage)}>{j.stage}</span>,
-              <Pill tone={URGENT[j.priority]}>{j.priority}</Pill>, <Due j={j} />, <Progress value={progressOf(j)} />, <button className="sm" onClick={() => setOpen(j.id)}>فتح</button>,
+              <Pill tone={URGENT[j.priority]}>{j.priority}</Pill>, <Due j={j} />, <Progress value={progressOf(j)} />, <button className="sm" onClick={() => setOpen({ id: j.id })}>فتح</button>,
             ])}
           />
         ) : (
@@ -109,7 +110,7 @@ function ManagerBoard() {
                 <section key={s} className={'board-col ' + stageClass(s)}>
                   <h3>{s} <span>{list.length}</span></h3>
                   <div>
-                    {list.map((j) => <JobCard key={j.id} j={j} ownerName={holderOf(j, nameOf(j.owner))} onOpen={() => setOpen(j.id)} />)}
+                    {list.map((j) => <JobCard key={j.id} j={j} ownerName={holderOf(j, nameOf(j.owner))} onOpen={() => setOpen({ id: j.id })} />)}
                     {!list.length && <p className="empty">مفيش شغل هنا دلوقتي</p>}
                   </div>
                 </section>
@@ -118,7 +119,7 @@ function ManagerBoard() {
           </div>
         )}
       </Card>
-      {open && <JobDetails jobId={open} onClose={() => setOpen(null)} />}
+      {open && <JobDetails jobId={open.id} start={open.start} onClose={() => setOpen(null)} />}
       {adding && <JobForm onClose={() => setAdding(false)} />}
     </>
   )

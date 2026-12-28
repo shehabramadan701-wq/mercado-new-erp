@@ -3,7 +3,7 @@
 import { check, day, newId, nextCode, round } from './util'
 import { clientCredit, withCredit } from './credit'
 import { DONE, coordinator, log, newJobCode } from './jobs'
-import { transferWork } from './workshop'
+import { holdWork, transferWork } from './workshop'
 import { AGREED, ASK_CLIENT, ASK_PRICE, NEW, NO_PRICE, REJECTED, SURVEY, SURVEYED } from './phases'
 import { estimate, getMat, applyNeeds } from './inventory'
 
@@ -26,16 +26,20 @@ export function newRequest(d, a, r) {
 
 export function bookSurvey(r, by, f) {
   check(f.address && f.contact && f.date, 'اكتب العنوان والمسؤول والموعد')
+  if (r.jobId && r.phase !== SURVEY) r.beforeSurvey = r.phase // المعاينة والشغل شغال: السعر بيكمّل من مكانه بعدها
   r.survey = { address: f.address, contact: f.contact, date: f.date, owner: f.owner }
   r.phase = SURVEY
-  log(r, by, 'حجز معاينة مع ' + f.owner)
+  log(r, by, ['حجز معاينة مع ' + f.owner, f.note].filter(Boolean).join(' · '))
 }
 
-export function finishSurvey(r, by, f) {
+export function finishSurvey(d, r, by, f) {
   check(f.dimensions, 'اكتب المقاسات والمواقع')
   Object.assign(r.survey, f, { by })
-  r.phase = SURVEYED
+  const j = jobOf(d, r)
+  r.phase = j ? r.beforeSurvey || NO_PRICE : SURVEYED
+  delete r.beforeSurvey
   log(r, by, 'اكتمال المعاينة')
+  if (j) log(j, by, ['رجع من المعاينة', f.dimensions, f.surface, f.notes].filter(Boolean).join(' · '))
 }
 
 export function setPhase(r, by, phase, text) {
@@ -174,6 +178,37 @@ export function askPrice(r, a, text = 'اتبعت للحسابات لعرض ال
   setPhase(r, a.user, ASK_PRICE, text)
 }
 
+// ---------- توجيه شغلانة شغالة بالفعل (في التصميم أو موافقة العميل) ----------
+// الأمر اللي اتفتح من غير طلب بيتعمله طلب عشان يمشي عليه عرض السعر والمعاينة
+function requestFor(d, j, a) {
+  const found = d.requests.find((r) => r.jobId === j.id)
+  if (found) return found
+  const r = {
+    id: newId(), code: nextCode(d.requests, 'RQ-'), jobId: j.id, owner: a.user, receivedOn: day(), due: j.due, title: j.title, client: j.client, contactId: j.contactId || '',
+    address: j.address || '', priority: j.priority, items: structuredClone(j.items), phase: NO_PRICE, quotes: [], history: [],
+  }
+  log(r, a.user, 'طلب من أمر الشغل ' + j.code)
+  d.requests.unshift(r)
+  return r
+}
+const withNote = (text, note) => [text, note].filter(Boolean).join(' · ')
+
+export function priceJob(d, j, a, note, hold = true) {
+  const r = requestFor(d, j, a)
+  check(r.phase !== ASK_PRICE, 'الحسابات بتجهّز عرض السعر بالفعل')
+  check(!j.closing, 'حساب الشغلانة متقفل')
+  askPrice(r, a, withNote('اتبعت للحسابات لعرض السعر', note))
+  if (hold) holdWork(d, j)
+  log(j, a.user, withNote(hold ? 'اتبعت للحسابات لعرض السعر، والشغل واقف لحد موافقة العميل' : 'اتبعت للحسابات لعرض السعر والشغل مكمّل', note))
+}
+
+export function surveyJob(d, j, a, f) {
+  check(a.can('route'), ONLY_ROUTE)
+  bookSurvey(requestFor(d, j, a), a.user, f)
+  holdWork(d, j)
+  log(j, a.user, withNote('معاينة مع ' + f.owner + ' يوم ' + f.date, f.note))
+}
+
 // العميل وافق على عرض السعر: بيتفتح أمر الشغل، أو السعر بينزل على الأمر اللي شغال
 export function acceptQuote(d, r, a, { client, image, to, person, note }) {
   check(a.can('route'), ONLY_ROUTE)
@@ -191,7 +226,10 @@ export function acceptQuote(d, r, a, { client, image, to, person, note }) {
     if (row) Object.assign(i, { price: row.price, unitCost: row.unitCost || 0, pic: row.pic || i.pic || '' })
   })
   j.credit = q.credit
-  j.charges = [...(j.charges || []), ...(q.fees || []).map((f) => ({ ...f, qty: 1 }))]
+  // عرض معدّل بعد عرض اتوافق عليه: رسوم القديم بتتشال عشان متتحسبش مرتين
+  const old = r.quotes.slice(0, -1).flatMap((x) => x.fees || [])
+  const kept = r.acceptedBy ? (j.charges || []).filter((c) => !old.some((x) => x.name === c.name && x.sale === c.sale && x.cost === c.cost)) : j.charges || []
+  j.charges = [...kept, ...(q.fees || []).map((f) => ({ ...f, qty: 1 }))]
   log(j, a.user, 'اعتماد ' + q.number + ' بواسطة العميل ' + client)
   r.phase = AGREED
   r.acceptedBy = client

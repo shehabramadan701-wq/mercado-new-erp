@@ -83,7 +83,7 @@ export function RequestDetail({ id, onClose }) {
 
       {dialog === 'result' && (
         <FormModal title={'تقرير المعاينة · ' + r.code} submitLabel="إنهاء المعاينة" onClose={() => setDialog(null)}
-          onSubmit={(f) => commit((d) => finishSurvey(d.requests.find((x) => x.id === r.id), a.user, f), 'تم تسجيل المعاينة')}>
+          onSubmit={(f) => commit((d) => finishSurvey(d, d.requests.find((x) => x.id === r.id), a.user, f), 'تم تسجيل المعاينة')}>
           <p className="full muted">{s.address} · {s.contact}</p>
           <Field label="المقاسات والمواقع لكل صنف" name="dimensions" required full />
           <Field label="سطح التثبيت وطريقة الوصول" name="surface" />

@@ -1,7 +1,7 @@
 // الشغل واقف فين: خطوات المراحل والتوجيه عند الأكاونت مانجر والمدير بس
 // الموظف بيشوف «استلم الشغل»، ولما يستلم بيتقلب «تسليم الشغل»، والشغل بيرجع للأكاونت مانجر يوجّهه
 import { useState } from 'react'
-import { Check as Tick, MessageCircle, PackageCheck, Paperclip, PenTool, Printer, Send, Undo2, Wrench } from 'lucide-react'
+import { ArrowLeftRight, Check as Tick, MessageCircle, PackageCheck, PenTool, Printer, Send, Undo2, Wrench } from 'lucide-react'
 import { useApp } from '../../data/AppContext'
 import { Check, Field, FormModal, Progress, Select, Thumb } from '../../components/ui'
 import { APPROVAL, DONE, OFFICE, STAGES, STAGE_DEPTS, coordinator, needsRoute, progressOf, stepsOf } from '../../logic/jobs'
@@ -12,16 +12,24 @@ import { removeFiles, saveFiles } from '../../data/files'
 import { showError } from '../../components/ErrorAlert'
 import { shrinkImage } from '../../logic/util'
 import { PickedFiles } from './DesignChat'
+import { RouteForm } from '../requests/RouteForm'
 
 const nameIn = (data, name) => data.staff.find((p) => p.name === name)?.displayName || name
 
 export function PhotoField({ label, required, onChange }) {
   const { notify } = useApp()
+  const [pic, setPic] = useState('')
   return (
     <label className="field full">{label}
       <input type="file" required={required} accept="image/png,image/jpeg,image/webp" onChange={async (e) => {
-        try { onChange(e.target.files[0] ? await shrinkImage(e.target.files[0]) : '') } catch (err) { notify(err.message, 'bad') }
+        const input = e.target
+        try {
+          const next = input.files[0] ? await shrinkImage(input.files[0]) : ''
+          setPic(next)
+          onChange(next)
+        } catch (err) { input.value = ''; setPic(''); onChange(''); notify(err.message, 'bad') }
       }} />
+      {pic && <img className="photo-preview" src={pic} alt="معاينة الصورة قبل الحفظ" />}
     </label>
   )
 }
@@ -73,10 +81,8 @@ function DeliverForm({ j, onClose }) {
       {design && (
         <>
           <Select label="هتسلّم إيه" name="kind" options={WORK_KINDS.map((k) => ({ value: k, label: KINDS[k] }))} />
-          <div className="field">ملفات التصميم
-            <label className="btn"><Paperclip size={18} /> اختار الملفات<input type="file" multiple hidden onChange={(e) => { setFiles([...files, ...e.target.files]); e.target.value = '' }} /></label>
-          </div>
-          {files.length > 0 ? <div className="full"><PickedFiles files={files} onChange={setFiles} /></div> : <p className="full hint">لو رفعت التصميم في الشات خلاص، سلّم على طول.</p>}
+          <div className="full"><PickedFiles files={files} onChange={setFiles} add /></div>
+          {!files.length && <p className="full hint">لو رفعت التصميم في الشغلانة خلاص، سلّم على طول.</p>}
         </>
       )}
       <Field full label="ملاحظة (اختياري)" name="note" />
@@ -143,6 +149,9 @@ function RouteRow({ j, onDesign }) {
   const approval = j.stage === APPROVAL
   const routing = needsRoute(j)
   const next = nextStage(j)
+  const early = ['جديد', 'تصميم'].includes(j.stage)
+  const teams = Object.entries(TEAMS).filter(([s]) => !early || [APPROVAL, DONE].includes(s)) // أول الشغل: المصمم والتنفيذ والسعر والمعاينة من نافذة التوجيه
+  const guide = (main) => <button className={main ? 'primary' : ''} onClick={() => setOpen({ type: 'guide' })}><ArrowLeftRight size={18} /> توجيه الشغل</button>
   const close = () => setOpen(null)
   return (
     <div className="route-row">
@@ -152,14 +161,19 @@ function RouteRow({ j, onDesign }) {
           <>
             <button className="primary" onClick={() => setOpen({ type: 'approve' })}><Tick size={18} /> وافق</button>
             <button onClick={() => setOpen({ type: 'back' })}><Undo2 size={18} /> عايز تعديل</button>
+            {guide(false)}
           </>
         ) : j.stage === DONE ? <button onClick={() => setOpen({ type: 'route' })}><Undo2 size={18} /> رجّعه للتنفيذ</button>
-          : Object.entries(TEAMS).map(([stage, [label, Icon]]) => (
-            <button key={stage} className={routing && stage === next ? 'primary' : ''} onClick={() => setOpen({ type: 'route', stage })}>
-              <Icon size={18} /> {label}{stage === j.stage && (routing ? ' تاني' : ' · حد تاني')}
-            </button>
-          ))}
+          : <>
+            {early && guide(!(routing && next === APPROVAL))}
+            {teams.map(([stage, [label, Icon]]) => (
+              <button key={stage} className={routing && stage === next ? 'primary' : ''} onClick={() => setOpen({ type: 'route', stage })}>
+                <Icon size={18} /> {label}{stage === j.stage && (routing ? ' تاني' : ' · حد تاني')}
+              </button>
+            ))}
+          </>}
       </div>
+      {open?.type === 'guide' && <RouteForm j={j} onClose={close} onDesign={onDesign} />}
       {open?.type === 'back' && <SendBackForm j={j} onClose={close} />}
       {['route', 'approve'].includes(open?.type) && <TransferForm j={j} approve={open.type === 'approve'} stage={open.stage} onDesign={onDesign} onClose={close} />}
     </div>

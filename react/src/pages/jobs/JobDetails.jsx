@@ -20,7 +20,7 @@ import { unreadOf } from '../../logic/chat'
 import { RequestDetail } from '../requests/Requests'
 import { holderOf } from '../../logic/workshop'
 import { phaseTone } from '../../logic/requests'
-import { AGREED } from '../../logic/phases'
+import { AGREED, SURVEY } from '../../logic/phases'
 
 const isLate = (due) => due && due < day()
 
@@ -248,7 +248,7 @@ function Hours({ j }) {
 }
 
 // شاشة كل قسم: اللي يخصه بس
-function Panel({ j, part, chat = true }) {
+function Panel({ j, part, chat = true, focus }) {
   const { a } = useApp()
   const canStock = a.canSeeWarehouse() && a.jobAccessible(j.id)
   if (part === 'accounts') {
@@ -276,7 +276,7 @@ function Panel({ j, part, chat = true }) {
   )
   return (
     <>
-      {chat && part === 'design' && <DesignChat j={j} />}
+      {chat && part === 'design' && <DesignChat j={j} focus={focus} />}
       {part === 'design' ? (
         <details className="card">
           <summary>وقت التصميم والنواقص وصور الموقع</summary>
@@ -296,10 +296,12 @@ function QuoteLine({ j }) {
   const [open, setOpen] = useState(false)
   const r = data.requests.find((x) => x.jobId === j.id)
   if (!r) return null
+  const s = r.survey
   return (
     <div className="notice row">
-      <span>عرض السعر</span> <Pill tone={phaseTone(r.phase)}>{r.phase === AGREED ? 'العميل وافق عليه' : r.phase}</Pill>
+      <span>{r.phase === SURVEY ? 'المعاينة مع ' + s.owner + ' يوم ' + s.date : 'عرض السعر'}</span> <Pill tone={phaseTone(r.phase)}>{r.phase === AGREED ? 'العميل وافق عليه' : r.phase}</Pill>
       <span className="grow" /><button className="sm" onClick={() => setOpen(true)}>فتح الطلب {r.code}</button>
+      {s?.dimensions && <span className="full-row">نتيجة المعاينة: {[s.dimensions, s.surface, s.notes].filter(Boolean).join(' · ')}</span>}
       {open && <RequestDetail id={r.id} onClose={() => setOpen(false)} />}
     </div>
   )
@@ -350,8 +352,8 @@ export default function JobDetails({ jobId, start, onClose }) {
       <Shortages j={j} />
       {tabbed && <Tabs tabs={[['follow', 'ملخص الأمر'], ...parts.map((k) => [k, k === 'design' && unread ? <>{PARTS[k]} <span className="count">{unread}</span></> : PARTS[k]])]} value={tab} onChange={setTab} />}
       {tabbed && tab !== 'follow'
-        ? <Panel j={j} part={tab} />
-        : <><Brief j={j} />{!tabbed && parts[0] === 'design' && <DesignChat j={j} />}{items}{!tabbed && parts[0] && <Panel j={j} part={parts[0]} chat={false} />}{more}</>}
+        ? <Panel j={j} part={tab} focus={start === 'design'} />
+        : <><Brief j={j} />{!tabbed && parts[0] === 'design' && <DesignChat j={j} focus={start === 'design'} />}{items}{!tabbed && parts[0] && <Panel j={j} part={parts[0]} chat={false} />}{more}</>}
       {changing && <JobForm job={j} onClose={() => setChanging(false)} />}
       {editing && <OrderEditor kind="job" recordId={j.id} onClose={() => setEditing(false)} />}
     </Modal>

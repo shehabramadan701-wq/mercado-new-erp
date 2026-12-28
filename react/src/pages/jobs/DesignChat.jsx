@@ -1,151 +1,190 @@
-// شات التصميم جوّه أمر الشغل: أسماء والمصمم اللي ماسك الشغل، بالصور والملفات والريكوردات
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Download, FileText, Lock, Mic, Paperclip, Send, Square, Trash2, X } from 'lucide-react'
+// تاب التصميم: المطلوب من العميل وشغل المصمم بيترفعوا لوحدهم، والشات للاستفسارات بس
+// كله بين الأكاونت مانجر والمصمم اللي ماسك الشغل، والمدير بيتفرج
+import { useEffect, useRef, useState } from 'react'
+import { Check as Tick, CheckCheck, Download, FileText, Image, Lightbulb, Lock, Mic, Paperclip, PenTool, Plus, Send, Sparkles, StickyNote, Trash2, X } from 'lucide-react'
 import { useApp } from '../../data/AppContext'
-import { Modal, Tabs } from '../../components/ui'
+import { FormModal, Modal, Tabs, TextArea } from '../../components/ui'
 import { showError } from '../../components/ErrorAlert'
 import { getFile, removeFiles, saveFiles } from '../../data/files'
-import { CLIENT_KINDS, KINDS, WORK_KINDS, clientBrief, designerOf, forwardBrief, kindsFor, markSeen, messagesOf, sendMessage, threadsOf, unreadOf } from '../../logic/chat'
+import { CLIENT_KINDS, KINDS, WORK_KINDS, clientBrief, designerOf, forwardBrief, markSeen, messagesOf, seenBy, sendMessage, threadsOf, unreadOf } from '../../logic/chat'
 import { coordinator } from '../../logic/jobs'
+import { day } from '../../logic/util'
+import VoiceNote, { clock, useRecorder } from './VoiceNote'
 
-const HINTS = {
-  msg: 'اكتب رسالة…', photos: 'ضيف صور العميل، ولو عايز اكتب عليها حاجة…', ref: 'ضيف صورة الريفرنس أو حط اللينك…',
-  notes: 'اكتب ملاحظات العميل زي ما بعتها على الواتساب…', ask: 'العميل عايز يشوف بروفة؟ اكتب المطلوب فيها…',
-  proof: 'ضيف صورة البروفة، ولو في ملاحظة اكتبها…', final: 'ضيف ملف التصميم النهائي…',
-}
-const timeOf = (iso) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+const LOOK = { photos: [Image, 'info'], ref: [Lightbulb, 'warn'], notes: [StickyNote, 'ok'], ask: [PenTool, 'bad'], proof: [Image, 'warn'], final: [Sparkles, 'ok'] }
+const PICK_FIRST = ['photos', 'proof', 'final'] // دول ملفات، فبيفتح اختيار الملفات على طول
 const isPicture = (f) => /^image\/(png|jpeg|webp|gif)$/.test(f.type)
 const isSound = (f) => /^audio\//.test(f.type)
 const sizeOf = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB')
+const format = (iso, options) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', options)
+const hour = (iso) => format(iso, { hour: 'numeric', minute: '2-digit' })
+const localDay = (iso) => new Date(iso).toLocaleDateString('en-CA')
+const dayName = (d) => (d === day() ? 'النهارده' : d === day(-1) ? 'امبارح' : format(d + 'T12:00', { day: 'numeric', month: 'long' }))
+const when = (iso) => dayName(localDay(iso)) + ' ' + hour(iso)
 
 function ChatFile({ file }) {
-  const [url, setUrl] = useState()
+  const [got, setGot] = useState() // {url, blob}
   const [big, setBig] = useState(false)
   useEffect(() => {
     let made
     let off = false
-    getFile(file.id).then((blob) => { if (!off) setUrl(blob ? (made = URL.createObjectURL(blob)) : '') }, () => !off && setUrl(''))
+    getFile(file.id).then((blob) => { if (!off) setGot(blob ? { blob, url: (made = URL.createObjectURL(blob)) } : null) }, () => !off && setGot(null))
     return () => { off = true; if (made) URL.revokeObjectURL(made) }
   }, [file.id])
-  if (url === undefined) return <span className="chat-file muted">بيحمّل…</span>
-  if (!url) return <span className="chat-file muted"><FileText size={18} /> {file.name} · الملف مش على الجهاز ده</span>
-  const save = <a className="btn sm" href={url} download={file.name}><Download size={16} /> تنزيل</a>
-  if (isSound(file)) return <span className="chat-sound"><audio controls src={url} />{save}</span>
-  if (!isPicture(file)) return <span className="chat-file"><FileText size={20} /><span className="grow"><b>{file.name}</b><small>{sizeOf(file.size)}</small></span>{save}</span>
+  if (got === undefined) return <span className="chat-file muted">بيحمّل…</span>
+  if (!got) return <span className="chat-file muted"><FileText size={18} /> الملف مش على الجهاز ده</span>
+  if (isSound(file)) return <VoiceNote {...got} />
+  const save = (text) => <a className={text ? 'btn' : 'chat-save'} href={got.url} download={file.name} title="تنزيل" aria-label={'تنزيل ' + file.name}><Download size={18} />{text}</a>
+  if (!isPicture(file)) return <span className="chat-file"><FileText size={20} /><span className="grow"><b>{file.name}</b><small>{sizeOf(file.size)}</small></span>{save()}</span>
   return (
     <figure className="chat-pic">
-      <button type="button" onClick={() => setBig(true)} aria-label={'تكبير ' + file.name}><img src={url} alt={file.name} /></button>
-      {save}
-      {big && <Modal title={file.name} onClose={() => setBig(false)}><img className="chat-big" src={url} alt={file.name} /><div className="actions">{save}</div></Modal>}
+      <button type="button" onClick={() => setBig(true)} aria-label={'تكبير ' + file.name}><img src={got.url} alt={file.name} /></button>
+      {save()}
+      {big && <Modal title={file.name} onClose={() => setBig(false)}><img className="chat-big" src={got.url} alt={file.name} /><div className="actions">{save(' تنزيل')}</div></Modal>}
     </figure>
   )
 }
 
-// تسجيل صوت من المايك
-function useRecorder(onDone) {
-  const [seconds, setSeconds] = useState(-1) // -1 = مش بيسجّل
-  const live = useRef(null)
-  const stop = useCallback((keep) => { if (live.current) { live.current.keep = keep; live.current.recorder.stop() } }, [])
-  useEffect(() => () => stop(false), [stop])
-  async function start() {
-    let stream
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }) } catch { return showError('المايك مقفول. اسمح للموقع باستخدام المايك من المتصفح وجرّب تاني.') }
-    const recorder = new MediaRecorder(stream)
-    const parts = []
-    const timer = setInterval(() => setSeconds((s) => s + 1), 1000)
-    live.current = { recorder, keep: false }
-    recorder.ondataavailable = (e) => parts.push(e.data)
-    recorder.onstop = () => {
-      clearInterval(timer)
-      stream.getTracks().forEach((t) => t.stop())
-      const type = recorder.mimeType.split(';')[0] || 'audio/webm'
-      if (live.current.keep && parts.length) onDone(new File(parts, 'ريكورد-' + new Date().toTimeString().slice(0, 5).replace(':', '-') + '.' + type.split('/')[1], { type }))
-      live.current = null
-      setSeconds(-1)
-    }
-    recorder.start()
-    setSeconds(0)
-  }
-  return { seconds, start, stop }
+function Preview({ file, onRemove }) {
+  const [url, setUrl] = useState('')
+  useEffect(() => {
+    if (!isPicture(file)) return
+    const made = URL.createObjectURL(file)
+    setUrl(made)
+    return () => URL.revokeObjectURL(made)
+  }, [file])
+  return (
+    <span className="pick">
+      {url ? <img src={url} alt={file.name} /> : <span className="pick-file"><FileText size={24} /><small>{file.name}</small></span>}
+      <button type="button" aria-label={'شيل ' + file.name} onClick={onRemove}><X size={16} /></button>
+    </span>
+  )
 }
 
-export function PickedFiles({ files, onChange }) {
-  if (!files.length) return null
-  return <div className="chat-picked">{files.map((f, k) => <span key={k}>{f.name} <small>{sizeOf(f.size)}</small><button type="button" aria-label={'شيل ' + f.name} onClick={() => onChange(files.filter((x) => x !== f))}><X size={14} /></button></span>)}</div>
+// الملفات اللي اختارها قبل ما تترفع: الصورة بتظهر صورة. add: مربع «ضيف» جنبهم
+export function PickedFiles({ files, onChange, add }) {
+  if (!files.length && !add) return null
+  return (
+    <div className="picks">
+      {files.map((f) => <Preview key={f.name + f.size + f.lastModified} file={f} onRemove={() => onChange(files.filter((x) => x !== f))} />)}
+      {add && <label className="pick pick-add"><Plus size={24} /><small>ضيف صور أو ملفات</small><input type="file" multiple hidden onChange={(e) => { onChange([...files, ...e.target.files]); e.target.value = '' }} /></label>}
+    </div>
+  )
 }
 
-function Composer({ j, role, to }) {
+// بيحفظ الملفات وبعدها الرسالة، ولو الرسالة ما اتحفظتش بيشيل الملفات. بيرجّع true لو تمام
+function useSend(j, to) {
   const { a, commit } = useApp()
-  const [kind, setKind] = useState('msg')
-  const [text, setText] = useState('')
-  const [files, setFiles] = useState([])
   const [busy, setBusy] = useState(false)
-  const add = (list) => setFiles((old) => [...old, ...list])
-  const mic = useRecorder((f) => add([f]))
-  const recording = mic.seconds >= 0
-
-  async function send(e) {
-    e?.preventDefault()
-    if (busy || recording) return
+  async function send(kind, text, files, ok) {
+    if (busy) return false
     setBusy(true)
     let saved = []
     try {
       saved = files.length ? await saveFiles(files) : []
-      commit((d) => sendMessage(d, d.jobs.find((x) => x.id === j.id), a, { to, kind, text: text.trim(), files: saved }))
-      setText(''); setFiles([]); setKind('msg')
+      commit((d) => sendMessage(d, d.jobs.find((x) => x.id === j.id), a, { to, kind, text: text.trim(), files: saved }), ok)
+      return true
     } catch (err) {
       if (saved.length) removeFiles(saved.map((f) => f.id)).catch(() => {})
       showError(err.message)
-    }
-    setBusy(false)
+      return false
+    } finally { setBusy(false) }
   }
+  return [send, busy]
+}
 
+function UploadForm({ j, to, kind, first, onClose }) {
+  const [files, setFiles] = useState(first)
+  const [send, busy] = useSend(j, to)
   return (
-    <form className="chat-send" onSubmit={send}>
-      <div className="chat-kinds" role="group" aria-label="نوع الرسالة">
-        {kindsFor(role).map((k) => <button type="button" key={k} aria-pressed={kind === k} onClick={() => setKind(k)}>{KINDS[k]}</button>)}
+    <FormModal title={KINDS[kind] + ' · ' + j.code} submitLabel={busy ? 'بيترفع…' : ['notes', 'ask'].includes(kind) ? 'إرسال' : 'ارفع'} busy={busy} onClose={onClose}
+      onSubmit={(f) => { send(kind, f.text, files, 'اتسجّل ووصل').then((ok) => ok && onClose()); return false }}>
+      <div className="full"><PickedFiles files={files} onChange={setFiles} add /></div>
+      <TextArea label={kind === 'notes' ? 'ملاحظات العميل' : kind === 'ask' ? 'المطلوب في البروفة (اختياري)' : kind === 'ref' ? 'لينك أو ملاحظة (اختياري)' : 'ملاحظة (اختياري)'} name="text" rows={3} maxLength={4000} required={kind === 'notes'} />
+    </FormModal>
+  )
+}
+
+function Files({ title, empty, kinds, items, canAdd, onAdd, nameOf }) {
+  return (
+    <section className="card">
+      <h2>{title}</h2>
+      {canAdd && (
+        <div className="work-actions">
+          {kinds.map((k) => {
+            const [Icon, tone] = LOOK[k]
+            if (!PICK_FIRST.includes(k)) return <button key={k} type="button" className={tone} onClick={() => onAdd(k, [])}><Icon size={22} />{KINDS[k]}</button>
+            return <label key={k} className={'action ' + tone} tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click() } }}><Icon size={22} />{KINDS[k]}
+              <input type="file" multiple hidden onChange={(e) => { const list = [...e.target.files]; e.target.value = ''; if (list.length) onAdd(k, list) }} /></label>
+          })}
+        </div>
+      )}
+      {items.map((m) => (
+        <article className="brief" key={m.id}>
+          <header><span className={'badge ' + LOOK[m.kind][1]}>{KINDS[m.kind]}</span><small>{nameOf(m.by)} · {when(m.at)}</small></header>
+          {m.text && <p dir="auto">{m.text}</p>}
+          {m.files.length > 0 && <div className="chat-files">{m.files.map((f) => <ChatFile key={f.id} file={f} />)}</div>}
+        </article>
+      ))}
+      {!items.length && <p className="empty">{empty}</p>}
+    </section>
+  )
+}
+
+function Composer({ j, to }) {
+  const [text, setText] = useState('')
+  const [files, setFiles] = useState([])
+  const [send, busy] = useSend(j, to)
+  const mic = useRecorder((f) => send('msg', '', [f]))
+  const add = (list) => setFiles((old) => [...old, ...list])
+  const ready = text.trim() || files.length > 0
+  async function submit(e) {
+    e.preventDefault()
+    if (ready && (await send('msg', text, files))) { setText(''); setFiles([]) }
+  }
+  if (mic.seconds >= 0) {
+    return (
+      <div className="chat-send">
+        <button type="button" className="chat-icon" onClick={() => mic.stop(false)} aria-label="إلغاء التسجيل"><Trash2 size={20} /></button>
+        <span className="chat-rec"><i /><bdi>{clock(mic.seconds)}</bdi> بيسجّل…</span>
+        <button type="button" className="chat-go" onClick={() => mic.stop(true)} aria-label="ابعت التسجيل"><Send size={20} /></button>
       </div>
-      <textarea rows={2} maxLength={4000} placeholder={HINTS[kind]} aria-label="الرسالة" value={text} onChange={(e) => setText(e.target.value)}
-        onPaste={(e) => { const list = [...e.clipboardData.files]; if (list.length) { e.preventDefault(); add(list) } }}
-        onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) send(e) }} />
+    )
+  }
+  return (
+    <form onSubmit={submit}>
       <PickedFiles files={files} onChange={setFiles} />
-      <div className="chat-tools">
-        {recording ? (
-          <>
-            <button type="button" className="danger" onClick={() => mic.stop(false)}><Trash2 size={18} /> إلغاء</button>
-            <span className="chat-rec"><i /> بيسجّل <bdi>{Math.floor(mic.seconds / 60)}:{String(mic.seconds % 60).padStart(2, '0')}</bdi></span>
-            <button type="button" className="primary" onClick={() => mic.stop(true)}><Square size={16} /> خلصت</button>
-          </>
-        ) : (
-          <>
-            <label className="btn"><Paperclip size={18} /> صور وملفات<input type="file" multiple hidden onChange={(e) => { add([...e.target.files]); e.target.value = '' }} /></label>
-            <button type="button" onClick={mic.start}><Mic size={18} /> ريكورد</button>
-            <span className="grow" />
-            <button className="primary" disabled={busy || (!text.trim() && !files.length && kind !== 'ask')}><Send size={18} /> {busy ? 'بيتبعت…' : 'إرسال'}</button>
-          </>
-        )}
+      <div className="chat-send">
+        <label className="chat-icon" title="صورة أو ملف"><Paperclip size={20} /><input type="file" multiple hidden onChange={(e) => { add([...e.target.files]); e.target.value = '' }} /></label>
+        <textarea rows={1} maxLength={4000} placeholder="اكتب رسالة" aria-label="الرسالة" value={text} onChange={(e) => setText(e.target.value)}
+          onPaste={(e) => { const list = [...e.clipboardData.files]; if (list.length) { e.preventDefault(); add(list) } }}
+          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) submit(e) }} />
+        {ready ? <button className="chat-go" disabled={busy} aria-label="إرسال"><Send size={20} /></button>
+          : <button type="button" className="chat-go" disabled={busy} onClick={mic.start} aria-label="سجّل ريكورد"><Mic size={20} /></button>}
       </div>
     </form>
   )
 }
 
-const VIEWS = { all: ['الكل', () => true], client: ['من العميل', (m) => CLIENT_KINDS.includes(m.kind)], work: ['شغل المصمم', (m) => WORK_KINDS.includes(m.kind)] }
-
-export default function DesignChat({ j }) {
+// focus: ينزل على الشات أول ما الشاشة تفتح (جاي من رسالة جديدة)
+export default function DesignChat({ j, focus }) {
   const { data, a, save, commit } = useApp()
   const [picked, setPicked] = useState(null)
-  const [view, setView] = useState('all')
+  const [form, setForm] = useState(null) // {kind, first}
   const box = useRef(null)
+  const room = useRef(null)
   const role = a.chatAs(j)
   const now = designerOf(j)
   const threads = threadsOf(j, a)
   const to = threads.includes(picked) ? picked : threads.includes(now) ? now : threads[0]
   const all = messagesOf(j).filter((m) => m.to === to)
-  const list = all.filter(VIEWS[view][1])
+  const chat = all.filter((m) => m.kind === 'msg')
+  const only = (kinds) => all.filter((m) => kinds.includes(m.kind)).reverse()
   const unread = role ? unreadOf(j, a, [to]) : 0
   const nameOf = (name) => data.staff.find((p) => p.name === name)?.displayName || name
 
-  useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight }, [all.length, to, view])
+  useEffect(() => { if (focus) room.current?.scrollIntoView({ block: 'start' }) }, [focus])
+  useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight }, [chat.length, to])
   useEffect(() => {
     if (!unread) return
     const mark = () => { if (!document.hidden) try { commit((d) => markSeen(d.jobs.find((x) => x.id === j.id), a, to)) } catch { /* مفيش مساحة: الرسالة تفضل جديدة */ } }
@@ -154,38 +193,48 @@ export default function DesignChat({ j }) {
     return () => document.removeEventListener('visibilitychange', mark)
   }, [unread, to, j.id, a, commit])
 
-  if (!role) {
-    const wait = a.canDesign() && a.canTake(j)
-    return wait ? <p className="notice">استلم الشغل الأول عشان تشوف المطلوب وتفتح الشات.</p> : null
-  }
+  if (!role) return a.canDesign() && a.canTake(j) ? <p className="notice">استلم الشغل الأول عشان تشوف المطلوب وتفتح الشات.</p> : null
+
+  const account = nameOf(coordinator(data))
+  const designer = to ? nameOf(to) : 'المصمم اللي هيستلم'
   const brief = role === 'account' && to && to === now && !all.length ? clientBrief(j, to).length : 0
-  const other = role === 'designer' ? nameOf(coordinator(data)) : to ? nameOf(to) : 'المصمم اللي هيستلم'
+  const mine = (m) => (role === 'viewer' ? m.role === 'account' : m.by === a.user)
+  const add = (kind, first) => setForm({ kind, first })
 
   return (
-    <section className="card chat">
-      <div className="card-head">
-        <h2>{role === 'viewer' ? 'شات ' + nameOf(coordinator(data)) + ' مع ' + other : 'الشات مع ' + other}</h2>
-        <span className="muted"><Lock size={15} /> {role === 'viewer' ? 'مشاهدة بس' : 'خاص بينكم، والمدير يقدر يشوفه'}</span>
-      </div>
+    <div ref={room}>
       {threads.length > 1 && <Tabs tabs={threads.map((t) => [t, (t ? nameOf(t) : 'اللي هيستلم') + (t && t === now ? ' · معاه الشغل' : '')])} value={to} onChange={setPicked} />}
-      {all.some((m) => m.kind !== 'msg') && (
-        <div className="chat-view" role="group" aria-label="عرض">
-          {Object.entries(VIEWS).map(([k, [label, test]]) => <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)}>{label} <span>{all.filter(test).length}</span></button>)}
+      {brief > 0 && <div className="notice row"><span className="grow">مطلوب العميل عند المصمم اللي قبله.</span><button className="sm" onClick={() => save((d) => forwardBrief(d.jobs.find((x) => x.id === j.id), a, to), 'اتبعت مطلوب العميل')}>ابعته إلى {designer} ({brief})</button></div>}
+      <div className="design-room">
+        <div>
+          <Files title="المطلوب من العميل" empty={role === 'account' ? 'ارفع اللي العميل بعته على الواتساب من الزراير اللي فوق.' : 'لسه مفيش حاجة مرفوعة.'} kinds={CLIENT_KINDS} items={only(CLIENT_KINDS)} canAdd={role === 'account'} onAdd={add} nameOf={nameOf} />
+          <Files title="شغل المصمم" empty={role === 'designer' ? 'ارفع البروفة أو التصميم من الزراير اللي فوق.' : 'المصمم لسه ما رفعش حاجة.'} kinds={WORK_KINDS} items={only(WORK_KINDS)} canAdd={role === 'designer'} onAdd={add} nameOf={nameOf} />
         </div>
-      )}
-      <div className="chat-list" ref={box}>
-        {list.map((m) => (
-          <article key={m.id} className={(role === 'viewer' ? m.role === 'account' : m.by === a.user) ? 'mine' : ''}>
-            <header><b>{nameOf(m.by)}</b>{m.kind !== 'msg' && <span className={'badge ' + (WORK_KINDS.includes(m.kind) ? 'ok' : 'warn')}>{KINDS[m.kind]}</span>}</header>
-            {m.text && <p dir="auto">{m.text}</p>}
-            {m.files.length > 0 && <div className="chat-files">{m.files.map((f) => <ChatFile key={f.id} file={f} />)}</div>}
-            <small>{timeOf(m.at)}</small>
-          </article>
-        ))}
-        {!list.length && <p className="empty">{role === 'viewer' ? 'لسه مفيش رسايل.' : 'لسه مفيش رسايل. ابعت أول رسالة من تحت.'}</p>}
+        <section className="card chat">
+          <div className="card-head">
+            <h2>{role === 'viewer' ? account + ' و' + designer : role === 'designer' ? account : designer}</h2>
+            <span className="muted" title="الشات خاص، والمدير يقدر يشوفه"><Lock size={15} /> {role === 'viewer' ? 'مشاهدة بس' : 'للاستفسارات'}</span>
+          </div>
+          <div className="chat-list" ref={box}>
+            {chat.map((m, k) => {
+              const date = localDay(m.at)
+              const only = m.files.length > 0 && !m.text && m.files.every(isPicture)
+              return [
+                date !== (k && localDay(chat[k - 1].at)) && <span key={'d' + m.id} className="chat-day">{dayName(date)}</span>,
+                <article key={m.id} className={(mine(m) ? 'mine' : '') + (k && mine(chat[k - 1]) === mine(m) && date === localDay(chat[k - 1].at) ? ' next' : '') + (only ? ' only-pic' : '')}>
+                  {role === 'viewer' && <b className="chat-name">{nameOf(m.by)}</b>}
+                  {m.files.length > 0 && <div className="chat-files">{m.files.map((f) => <ChatFile key={f.id} file={f} />)}</div>}
+                  {m.text && <p dir="auto">{m.text}</p>}
+                  <small>{hour(m.at)} {m.by === a.user && (seenBy(j, m) ? <CheckCheck size={15} className="seen" aria-label="اتقرت" /> : <Tick size={15} aria-label="اتبعتت" />)}</small>
+                </article>,
+              ]
+            })}
+            {!chat.length && <p className="empty">{role === 'viewer' ? 'لسه مفيش رسايل.' : 'عندك سؤال؟ اكتبه أو سجّل ريكورد.'}</p>}
+          </div>
+          {role !== 'viewer' && <Composer key={to} j={j} to={to} />}
+        </section>
       </div>
-      {brief > 0 && <div className="notice row"><span className="grow">مطلوب العميل عند المصمم اللي قبله.</span><button className="sm" onClick={() => save((d) => forwardBrief(d.jobs.find((x) => x.id === j.id), a, to), 'اتبعت مطلوب العميل')}>ابعته إلى {nameOf(to)} ({brief})</button></div>}
-      {role !== 'viewer' && <Composer key={to} j={j} role={role} to={to} />}
-    </section>
+      {form && <UploadForm j={j} to={to} {...form} onClose={() => setForm(null)} />}
+    </div>
   )
 }

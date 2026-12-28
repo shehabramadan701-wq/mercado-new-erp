@@ -9,6 +9,7 @@ import { matches } from '../../logic/util'
 import { JobsTable } from './Jobs'
 import { WorkButton } from './HandOver'
 import DesignChat from './DesignChat'
+import NewMessages from './NewMessages'
 import { messagesOf, unreadOf } from '../../logic/chat'
 import JobDetails from './JobDetails'
 import JobForm from './JobForm'
@@ -68,12 +69,15 @@ function TeamWork() {
   const box = (title, tone, list, empty) => (
     <section className={'card work-box ' + tone}>
       <h2>{title} <span>{list.length}</span></h2>
-      {list.length ? <div className="work-grid-cards">{list.map((j) => <WorkCard key={j.id} j={j} onOpen={() => setOpen(j.id)} />)}</div> : <p className="empty">{empty}</p>}
+      {list.length ? <div className="work-grid-cards">{list.map((j) => <WorkCard key={j.id} j={j} onOpen={() => setOpen({ id: j.id })} />)}</div> : <p className="empty">{empty}</p>}
     </section>
   )
 
+  // شغل عنده بيفتح الشغلانة، واللي سلّمه بيفتح الشات بس
+  const openChat = (id) => (a.isVisible(data.jobs.find((j) => j.id === id)) ? setOpen({ id, start: 'design' }) : setChat(id))
   return (
     <>
+      <NewMessages onOpen={openChat} />
       {(a.can('designNew') || a.can('createOrder')) && (
         <div className="actions">
           <button className="primary" onClick={() => setAdding(true)}>+ أمر شغل جديد</button>
@@ -96,10 +100,10 @@ function TeamWork() {
       {others.length > 0 && (
         <Card title="شغل القسم كله">
           <div className="toolbar"><input type="search" placeholder="ابحث بالعميل أو رقم الأمر" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="بحث في الأوامر" /></div>
-          <JobsTable jobs={found} onOpen={setOpen} />
+          <JobsTable jobs={found} onOpen={(id) => setOpen({ id })} />
         </Card>
       )}
-      {open && <JobDetails jobId={open} onClose={() => setOpen(null)} />}
+      {open && <JobDetails jobId={open.id} start={open.start} onClose={() => setOpen(null)} />}
       {adding && <JobForm onClose={() => setAdding(false)} />}
     </>
   )

@@ -1,4 +1,5 @@
 // شات التصميم: على كل أمر شغل، بين الأكاونت مانجر والمصمم اللي ماسك الشغل بس. المدير بيشوف كل الشاتات من غير ما يكتب
+// kind: msg رسالة في الشات (استفسارات)، والباقي حاجات مرفوعة لوحدها: مطلوب العميل أو شغل المصمم
 // كل مصمم ليه شات لوحده (m.to = اسم المصمم)، ومفيش مصمم بيشوف شات زميله
 // m.to فاضية: اتكتبت قبل ما حد يستلم التصميم، وبتبقى بتاعة اللي هيستلم
 import { check, newId, nowISO, unique } from './util'
@@ -54,10 +55,13 @@ export function claimBrief(j, name) {
 }
 
 const seenKey = (a, to) => a.user + '|' + to
-export function unreadOf(j, a, threads = threadsOf(j, a)) {
-  if (!messagesOf(j).length || a.isManager) return 0
-  return messagesOf(j).filter((m) => threads.includes(m.to) && m.by !== a.user && m.at > (j.chat.seen[seenKey(a, m.to)] || '')).length
+export function unreadMessages(j, a, threads = threadsOf(j, a)) {
+  if (!messagesOf(j).length || a.isManager) return []
+  return messagesOf(j).filter((m) => threads.includes(m.to) && m.by !== a.user && m.at > (j.chat.seen[seenKey(a, m.to)] || ''))
 }
+export const unreadOf = (j, a, threads) => unreadMessages(j, a, threads).length
+// حد غير اللي كتبها فتح الشات بعدها
+export const seenBy = (j, m) => Object.entries(j.chat.seen).some(([k, at]) => k.endsWith('|' + m.to) && !k.startsWith(m.by + '|') && at >= m.at)
 export function markSeen(j, a, to) {
   if (j.chat) j.chat.seen[seenKey(a, to)] = messagesOf(j).filter((m) => m.to === to).at(-1)?.at || ''
 }

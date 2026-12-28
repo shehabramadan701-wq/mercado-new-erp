@@ -91,6 +91,15 @@ export function deliverWork(d, j, a, { note, receiver }) {
   log(j, a.user, ['خلّص ' + j.stage + ' والشغل رجع إلى ' + person + ' يوجّهه', note].filter(Boolean).join(' · '))
 }
 
+// الشغل بيقف عند الأكاونت مانجر لحد ما السعر أو المعاينة ترجع، من غير ما الخطوة تتحسب إنها خلصت
+export function holdWork(d, j) {
+  if (OFFICE.includes(j.stage)) return
+  const person = coordinator(d)
+  if (!j.waiting) j.holders = { ...j.holders, [j.stage]: j.owner }
+  Object.assign(j, { owner: person, waiting: 'route', since: day() })
+  for (const i of j.items) if (i.stage !== DONE) { i.owner = person; delete i.pending }
+}
+
 // العميل طلب تعديل: الشغل بيرجع لنفس المصمم، ولو مش موجود لأي حد في التصميم
 export function sendBack(d, j, a, note) {
   check(a.can('route') && j.stage === APPROVAL, 'تحويل الشغل للأكاونت مانجر أو المدير بس')
