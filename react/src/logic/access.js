@@ -2,6 +2,7 @@
 // كل زرار إضافة أو تعديل أو حذف في السيستم ليه صلاحية لوحده هنا، والشاشات بتسأل a.can('المفتاح')
 import { ACCOUNT_DEPT, DONE, OFFICE, STAGE_DEPTS } from './jobs'
 import { ASK_PRICE } from './phases'
+import { designerOf, messagesOf } from './chat'
 
 export { ACCOUNT_DEPT }
 export const MANAGER = 'محمود' // حساب المدير الأساسي
@@ -179,7 +180,7 @@ export const MODERATOR_DEPT = 'موديريتور'
 
 // صلاحيات بتيجي لوحدها مع القسم
 export const DEPT_RIGHTS = {
-  [ACCOUNT_DEPT]: ['route', 'intake', 'reqView'],
+  [ACCOUNT_DEPT]: ['route', 'intake', 'reqView', 'showroom'],
   'الحسابات': ['accountsAccess'], 'المبيعات': ['intake'], 'السكرتارية': ['intake'], 'التصميم': ['designAccess', 'gPhoto'],
   [SHOWROOM_DEPT]: ['showroom'], [MODERATOR_DEPT]: ['stockDetail'],
 }
@@ -287,6 +288,8 @@ export function makeAccess(data, userName) {
   const isVisible = (j) => has('route') || canTake(j) || (j.waiting !== 'dept' && (j.owner === userName || !!j.items?.some(ownLine)))
   const visibleJobs = () => data.jobs.filter(isVisible)
   const myLines = (j) => (isVisible(j) ? (j.items || []).filter((i) => canTake(j) || ownLine(i)) : [])
+  // شات التصميم: account بيكتب لكل المصممين، designer لشاته هو بس، viewer (المدير) بيشوف الكل
+  const chatAs = (j) => (isManager ? 'viewer' : has('route') ? 'account' : me && (designerOf(j) === userName || messagesOf(j).some((m) => m.to === userName)) ? 'designer' : '')
   // تسليم الشغل: للي الشغل واقف عنده بس. المدير والأكاونت مانجر بيحوّلوا، مش بيسلّموا
   const canDeliver = (j) => !isManager && !j.waiting && j.stage !== DONE && !OFFICE.includes(j.stage) && j.owner === userName
   // له علاقة بالمرحلة الحالية: المسؤول أو أي حد في قسمها
@@ -335,7 +338,7 @@ export function makeAccess(data, userName) {
   // الصفحة اللي الموظف بيبدأ بيها
   const home = () => {
     if (isManager) return '/overview'
-    if (has('route')) return '/desk'
+    if (has('route')) return '/jobs'
     if (inFactory) return '/today'
     if (has('reqView') || accounting()) return '/requests'
     if (canCount()) return '/warehouse/count'
@@ -346,7 +349,7 @@ export function makeAccess(data, userName) {
 
   return {
     user: userName, me, isManager, inDept, inFactory, can, any, accounting,
-    ownLine, visibleJobs, isVisible, myLines, canTake, canDeliver, inStage, editableOrder, intakeAccess, canReceive,
+    ownLine, visibleJobs, isVisible, myLines, canTake, canDeliver, chatAs, inStage, editableOrder, intakeAccess, canReceive,
     invUse, canCount, stockAccess, stockMaterials, canSeeWarehouse, invJobs, jobAccessible,
     canPayroll, canAssets, canReviewCollections, canPrivateExpenses, canPerformance, operationalPanel,
     permittedReports, canManagementExport, canShowroom, canStockDetail, canDesign, canGallery, home,

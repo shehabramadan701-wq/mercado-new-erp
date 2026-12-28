@@ -11,6 +11,8 @@ import QuoteForm from './QuoteForm'
 import { AcceptForm, RouteForm } from './RouteForm'
 import TeamVisits from '../TeamVisits'
 
+const isNew = (r) => [NEW, SURVEYED].includes(r.phase)
+
 export function QuoteSheet({ r, q, contacts }) {
   const card = contacts.find((c) => c.name === r.client)
   const person = card?.people?.find((p) => p.id === (q.contactId ?? r.contactId))
@@ -39,7 +41,7 @@ export function RequestDetail({ id, onClose }) {
   const q = r.quotes.at(-1)
   const route = a.can('route')
   const job = jobOf(data, r)
-  const fresh = [NEW, SURVEYED].includes(r.phase)
+  const fresh = isNew(r)
   const s = r.survey
 
   return (
@@ -92,9 +94,9 @@ export function RequestDetail({ id, onClose }) {
       {dialog === 'quote' && <QuoteForm requestId={r.id} onClose={() => setDialog(null)} onEditItems={job ? null : () => setDialog('edit-quote')} />}
       {dialog === 'edit-quote' && <OrderEditor recordId={r.id} onClose={() => setDialog('quote')} />}
       {dialog === 'edit' && <OrderEditor recordId={r.id} onClose={() => setDialog(null)} />}
-      {dialog === 'route' && <RouteForm r={r} onClose={() => setDialog(null)} />}
+      {dialog === 'route' && <RouteForm r={r} onClose={() => setDialog(null)} onDesign={() => setDialog('chat')} />}
       {dialog === 'confirm' && <AcceptForm r={r} onClose={() => setDialog(null)} />}
-      {dialog === 'job' && <JobDetails jobId={job.id} onClose={() => setDialog(null)} />}
+      {['job', 'chat'].includes(dialog) && job && <JobDetails jobId={job.id} start={dialog === 'chat' ? 'design' : undefined} onClose={() => setDialog(null)} />}
       {dialog === 'sheet' && (
         <Modal title="عرض سعر" onClose={() => setDialog(null)}>
           <QuoteSheet r={r} q={q} contacts={data.contacts} />
@@ -110,9 +112,24 @@ export default function Requests() {
   const { data, a } = useApp()
   const [open, setOpen] = useState(null)
   const [query, setQuery] = useState('')
-  const list = data.requests.filter(a.intakeAccess).filter((r) => matches([r.code, r.client, r.title, r.phase].join(' '), query))
+  const [show, setShow] = useState('all')
+  const route = a.can('route')
+  const mine = data.requests.filter(a.intakeAccess)
+  const groups = {
+    all: mine, new: mine.filter(isNew), client: mine.filter((r) => r.phase === ASK_CLIENT),
+    price: mine.filter((r) => r.jobId && [NO_PRICE, ASK_PRICE].includes(r.phase)),
+  }
+  const tile = (key, label, tone) => <button className={'tile ' + tone} aria-pressed={show === key} onClick={() => setShow(key)}><span>{label}</span><strong>{groups[key].length}</strong></button>
+  const request = open && data.requests.find((r) => r.id === open.id)
+  const list = groups[route ? show : 'all'].filter((r) => matches([r.code, r.client, r.title, r.phase].join(' '), query))
   return (
     <>
+      {route && <div className="tiles">
+        {tile('all', 'كل الطلبات', 'brand')}
+        {tile('new', 'جديدة مستنية توجيه', 'warn')}
+        {tile('client', 'مستنية رد العميل', 'info')}
+        {tile('price', 'شغالة من غير سعر', 'bad')}
+      </div>}
       <TeamVisits />
       <Card title="طلبات العملاء والمعاينات">
         <div className="toolbar">
@@ -120,11 +137,18 @@ export default function Requests() {
         </div>
         <Table
           head={['الطلب', 'العميل', 'الشغل', 'المرحلة', 'التسليم', '']}
-          rows={list.map((r) => [<span className="ltr">{r.code}</span>, r.client, r.title, <Pill tone={phaseTone(r.phase)}>{r.phase}</Pill>, r.due, <button className="sm" onClick={() => setOpen(r.id)}>فتح الطلب</button>])}
+          rows={list.map((r) => [<span className="ltr">{r.code}</span>, r.client, r.title, <Pill tone={phaseTone(r.phase)}>{r.phase}</Pill>, r.due, <div className="row tight nowrap">
+            {route && isNew(r) && <button className="primary sm" onClick={() => setOpen({ id: r.id, type: 'route' })}>وجّه الطلب</button>}
+            {route && r.phase === ASK_CLIENT && <button className="primary sm" onClick={() => setOpen({ id: r.id, type: 'accept' })}>العميل وافق</button>}
+            <button className="sm" onClick={() => setOpen({ id: r.id })}>فتح</button>
+          </div>])}
           empty="لا توجد طلبات في قائمتك."
         />
       </Card>
-      {open && <RequestDetail id={open} onClose={() => setOpen(null)} />}
+      {open && !open.type && <RequestDetail id={open.id} onClose={() => setOpen(null)} />}
+      {open?.type === 'route' && <RouteForm r={request} onClose={() => setOpen(null)} onDesign={(job) => setOpen({ type: 'chat', job })} />}
+      {open?.type === 'accept' && <AcceptForm r={request} onClose={() => setOpen(null)} />}
+      {open?.type === 'chat' && <JobDetails jobId={open.job} start="design" onClose={() => setOpen(null)} />}
     </>
   )
 }

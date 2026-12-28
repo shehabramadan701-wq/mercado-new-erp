@@ -1,15 +1,15 @@
 // أوامر الشغل عند الحسابات: اللي محتاج عرض سعر، اللي اتسلّم ومحتاج فاتورة، واللي مستني تحصيل
 import { useState } from 'react'
+import { CalendarDays } from 'lucide-react'
 import { useApp } from '../../data/AppContext'
-import { Table } from '../../components/ui'
+import { Pill, Table } from '../../components/ui'
 import { DONE, STAGES } from '../../logic/jobs'
 import { bookMoney, collectionRows, invoiceDocs, total } from '../../logic/books'
 import { jobRevenue } from '../../logic/reports'
 import { clientCredit, jobCredit } from '../../logic/credit'
 import { matches } from '../../logic/util'
-import { jobOf } from '../../logic/requests'
+import { jobOf, phaseTone } from '../../logic/requests'
 import { ASK_PRICE } from '../../logic/phases'
-import { RequestCard } from '../Desk'
 import { ProfitModal } from './JobProfits'
 import QuoteForm from '../requests/QuoteForm'
 import { RequestDetail } from '../requests/Requests'
@@ -28,6 +28,20 @@ function MoneyCard({ tone, code, title, client, credit, value, note, late, child
         <span className="muted">{client}</span>
         <strong className="money">{bookMoney(value)}</strong>
         <span className={late ? 'text-bad' : 'muted'}>{note}</span>
+      </div>
+      <footer>{children}</footer>
+    </article>
+  )
+}
+
+function RequestCard({ r, code, children }) {
+  return (
+    <article className="work-card info">
+      <div className="job-card">
+        <span className="job-top"><span className="code-chip">{r.code}</span><Pill tone={phaseTone(r.phase)}>{r.phase}</Pill></span>
+        <b>{r.title}</b>
+        <span className="muted">{r.client} · {r.items.length === 1 ? r.items[0].qty + ' قطعة' : r.items.length + ' أصناف'}</span>
+        <span className="job-meta"><span><CalendarDays size={15} /> التسليم <bdi>{r.due}</bdi></span>{code && <span className="muted">الأمر <bdi>{code}</bdi></span>}</span>
       </div>
       <footer>{children}</footer>
     </article>

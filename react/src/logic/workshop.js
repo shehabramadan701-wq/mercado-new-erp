@@ -2,6 +2,7 @@
 import { APPROVAL, DONE, OFFICE, STAGES, STAGE_DEPTS, coordinator, lineStage, log, mustTake, stepsOf } from './jobs'
 import { MANAGER } from './access'
 import { check, day, newId } from './util'
+import { claimBrief } from './chat'
 
 export const WORK_ACTIONS = {
   block: 'ناقصني إيه؟', shift: 'تسليم وردية', redo: 'إعادة تنفيذ كمية', pack: 'شنطة التركيب',
@@ -70,6 +71,7 @@ export function takeWork(j, a) {
   j.holders = { ...j.holders, [j.stage]: a.user }
   j.since = day()
   for (const i of j.items) if (i.stage !== DONE) i.owner = a.user
+  if (j.stage === 'تصميم') claimBrief(j, a.user)
   log(j, a.user, 'استلم الشغل · ' + j.stage)
 }
 
@@ -79,12 +81,11 @@ export const holderOf = (j, name = j.owner) => (j.stage === DONE || !j.waiting ?
 // الموظف خلّص شغله: خطوته بتبقى خضرا والشغل بيرجع للأكاونت مانجر يوجّهه. وآخر مرحلة بتتقفل على طول
 const LAST = 'تركيب'
 export const closesJob = (j) => j.stage === LAST
-export function deliverWork(d, j, a, { note, receiver, mockup }) {
+export function deliverWork(d, j, a, { note, receiver }) {
   check(a.canDeliver(j), 'الشغل مش واقف عندك دلوقتي')
   j.steps = { ...stepsOf(j), [j.stage]: { by: a.user, at: day() } }
   if (closesJob(j)) return place(j, a.user, { to: DONE, receiver, text: 'سلّم الشغل للعميل · استلمه ' + receiver, note })
   const person = coordinator(d)
-  if (mockup) (j.ops ??= { work: [], visits: [], docs: [] }).mockup = mockup
   Object.assign(j, { holders: { ...j.holders, [j.stage]: a.user }, owner: person, waiting: 'route', since: day() })
   for (const i of j.items) if (i.stage !== DONE) { i.owner = person; delete i.pending }
   log(j, a.user, ['خلّص ' + j.stage + ' والشغل رجع إلى ' + person + ' يوجّهه', note].filter(Boolean).join(' · '))
@@ -158,6 +159,7 @@ function place(j, by, { to, person, waiting, receiver, text, note, clientOk }) {
     j.holders = { ...j.holders, [from]: j.holders?.[from] || j.owner, [to]: person }
     j.owner = person
   }
+  if (to === 'تصميم' && waiting !== 'dept') claimBrief(j, person)
   if (waiting && to !== DONE) j.waiting = waiting
   else delete j.waiting
   j.since = day()

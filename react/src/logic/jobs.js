@@ -1,5 +1,6 @@
 // أوامر الشغل: المراحل والقواعد (نفس النظام القديم)
 import { check, day, newId, nextCode, nowISO } from './util'
+import { claimBrief } from './chat'
 
 export const STAGES = ['جديد', 'تصميم', 'موافقة العميل', 'إنتاج', 'تركيب', 'تم التسليم']
 export const DONE = 'تم التسليم'
@@ -104,7 +105,7 @@ export function receiveLine(j, index, by) {
 export function cloneJob(data, j, by) {
   const n = structuredClone(j)
   Object.assign(n, {
-    id: newId(), code: newJobCode(data), stage: 'جديد', owner: coordinator(data), history: [], due: day(3), steps: undefined, holders: undefined, since: undefined, waiting: undefined,
+    id: newId(), code: newJobCode(data), stage: 'جديد', owner: coordinator(data), history: [], due: day(3), steps: undefined, holders: undefined, since: undefined, waiting: undefined, chat: undefined,
     ops: { work: [], visits: [], docs: [], designStatus: 'قيد التصميم' }, closedOn: undefined, releasedOn: undefined,
   })
   n.items = n.items.map((i) => ({ ...i, owner: n.owner, delivered: 0, stage: 'جديد', block: '', pending: undefined, lineId: newId(), due: n.due }))
@@ -159,6 +160,7 @@ export function editJob(d, id, by, f) {
   if (f.owner !== j.owner && j.stage !== DONE) {
     j.waiting = mustTake(d, j.stage, f.owner) ? 'person' : undefined
     for (const i of j.items) if (i.stage !== DONE) i.owner = f.owner
+    if (j.stage === 'تصميم') claimBrief(j, f.owner)
   }
   Object.assign(j, { title: f.title, client: f.client, owner: f.owner, due: f.due, size: f.w + ' × ' + f.h + ' سم', material: f.material, priority: f.priority, notes: f.notes, address: f.address })
   log(j, by, 'تعديل بيانات أمر الشغل')

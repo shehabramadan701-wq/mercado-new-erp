@@ -1,0 +1,65 @@
+// شات التصميم: على كل أمر شغل، بين الأكاونت مانجر والمصمم اللي ماسك الشغل بس. المدير بيشوف كل الشاتات من غير ما يكتب
+// كل مصمم ليه شات لوحده (m.to = اسم المصمم)، ومفيش مصمم بيشوف شات زميله
+// m.to فاضية: اتكتبت قبل ما حد يستلم التصميم، وبتبقى بتاعة اللي هيستلم
+import { check, newId, nowISO, unique } from './util'
+
+export const KINDS = {
+  msg: 'رسالة', photos: 'صور من العميل', ref: 'ريفرنس', notes: 'ملاحظات العميل', ask: 'طلب بروفة',
+  proof: 'بروفة', final: 'تصميم نهائي',
+}
+export const CLIENT_KINDS = ['photos', 'ref', 'notes', 'ask']
+export const WORK_KINDS = ['proof', 'final']
+export const kindsFor = (role) => ['msg', ...(role === 'account' ? CLIENT_KINDS : WORK_KINDS)]
+
+const DESIGN = 'تصميم'
+export const messagesOf = (j) => j.chat?.messages || []
+
+// المصمم اللي ماسك الشغل، أو آخر واحد كان ماسكه. فاضية لو لسه محدش استلم
+export function designerOf(j) {
+  if (j.stage === DESIGN && j.waiting === 'dept') return ''
+  if (j.stage === DESIGN && j.waiting !== 'route') return j.owner
+  return j.holders?.[DESIGN] || ''
+}
+
+export function threadsOf(j, a) {
+  const role = a.chatAs(j)
+  if (!role) return []
+  if (role === 'designer') return [a.user]
+  const now = designerOf(j)
+  const list = unique([now, ...messagesOf(j).map((m) => m.to)]).filter((x) => x !== a.user)
+  return !now || messagesOf(j).some((m) => !m.to) ? ['', ...list] : list
+}
+
+export function sendMessage(d, j, a, { to = '', kind, text = '', files = [] }) {
+  const role = a.chatAs(j)
+  check(['account', 'designer'].includes(role), 'الشات بين الأكاونت مانجر والمصمم بس')
+  check(kindsFor(role).includes(kind), 'اختار نوع الرسالة')
+  if (kind === 'photos' || WORK_KINDS.includes(kind)) check(files.length, 'ضيف الملف الأول')
+  check(text || files.length || kind === 'ask', 'اكتب رسالة أو ضيف ملف')
+  if (role === 'designer') to = a.user
+  j.chat ??= { messages: [], seen: {} }
+  j.chat.messages.push({ id: newId(), to, by: a.user, role, at: nowISO(), kind, text, files })
+}
+
+// مصمم جديد مسك الشغل: مطلوب العميل بيتبعتله من غير كلام المصمم اللي قبله
+export const clientBrief = (j, to) => messagesOf(j).filter((m) => m.to !== to && m.role === 'account' && CLIENT_KINDS.includes(m.kind))
+export function forwardBrief(j, a, to) {
+  check(a.chatAs(j) === 'account', 'الشات بين الأكاونت مانجر والمصمم بس')
+  j.chat.messages.push(...structuredClone(clientBrief(j, to)).map((m) => ({ ...m, id: newId(), to, by: a.user, at: nowISO() })))
+}
+
+// اللي اتكتب قبل الاستلام بيبقى في شات المصمم اللي استلم
+export function claimBrief(j, name) {
+  for (const m of messagesOf(j)) if (!m.to) m.to = name
+}
+
+const seenKey = (a, to) => a.user + '|' + to
+export function unreadOf(j, a, threads = threadsOf(j, a)) {
+  if (!messagesOf(j).length || a.isManager) return 0
+  return messagesOf(j).filter((m) => threads.includes(m.to) && m.by !== a.user && m.at > (j.chat.seen[seenKey(a, m.to)] || '')).length
+}
+export function markSeen(j, a, to) {
+  if (j.chat) j.chat.seen[seenKey(a, to)] = messagesOf(j).filter((m) => m.to === to).at(-1)?.at || ''
+}
+
+export const chatFiles = (d) => d.jobs.flatMap((j) => messagesOf(j).flatMap((m) => m.files))

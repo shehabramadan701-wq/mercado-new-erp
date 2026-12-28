@@ -4,7 +4,8 @@ import { useSearchParams } from 'react-router-dom'
 import { CalendarDays, Columns3, Rows3, UserRound } from 'lucide-react'
 import { Can, useApp } from '../../data/AppContext'
 import { Card, Pill, Progress, Table } from '../../components/ui'
-import { DONE, PRIORITIES, STAGES, overdue, progressOf } from '../../logic/jobs'
+import { DONE, PRIORITIES, STAGES, needsRoute, overdue, progressOf } from '../../logic/jobs'
+import { unreadOf } from '../../logic/chat'
 import { finishWork, holderOf, openWork } from '../../logic/workshop'
 import { matches } from '../../logic/util'
 import JobForm from '../jobs/JobForm'
@@ -19,13 +20,14 @@ function Due({ j }) {
 
 function JobCard({ j, ownerName, onOpen }) {
   const missing = openWork([j]).length
+  const unread = unreadOf(j, useApp().a)
   return (
     <button className="job-card" onClick={onOpen}>
       <span className="job-top"><span className="code-chip">{j.code}</span><Pill tone={URGENT[j.priority]}>{j.priority}</Pill></span>
       <b>{j.title}</b>
       <span className="muted">{j.client} · {j.quantity} قطعة</span>
       <span className="job-meta"><span><UserRound size={15} /> {ownerName}</span><span><CalendarDays size={15} /> <Due j={j} /></span></span>
-      {missing > 0 && <span className="job-meta"><span className="badge bad">{missing} ناقص</span></span>}
+      {(missing > 0 || unread > 0) && <span className="job-meta">{unread > 0 && <span className="badge brand">{unread} رسالة جديدة</span>}{missing > 0 && <span className="badge bad">{missing} ناقص</span>}</span>}
       <Progress value={progressOf(j)} />
     </button>
   )
@@ -41,13 +43,13 @@ function ManagerBoard() {
   const [query, setQuery] = useState('')
   const [stage, setStage] = useState('')
   const [priority, setPriority] = useState('')
-  const [show, setShow] = useState(['open', 'late', 'done'].find((x) => x === params.get('show')) || 'all') // all | open | late | done
+  const [show, setShow] = useState(['route', 'chat', 'open', 'late', 'done'].find((x) => x === params.get('show')) || 'all') // all | open | late | done
   const [view, setView] = useState('board')
   const [open, setOpen] = useState(null)
   const [adding, setAdding] = useState(false)
 
   const all = data.jobs
-  const groups = { all, open: all.filter((j) => j.stage !== DONE), late: all.filter(overdue), done: all.filter((j) => j.stage === DONE) }
+  const groups = { all, route: all.filter(needsRoute), chat: all.filter((j) => unreadOf(j, a)), open: all.filter((j) => j.stage !== DONE), late: all.filter(overdue), done: all.filter((j) => j.stage === DONE) }
   const jobs = groups[show]
     .filter((j) => (!stage || j.stage === stage) && (!priority || j.priority === priority) && matches([j.title, j.client, j.code, j.owner, ...j.items.map((i) => i.name)].join(' '), query))
     .sort((x, y) => x.due.localeCompare(y.due))
@@ -62,6 +64,8 @@ function ManagerBoard() {
     <>
       <div className="tiles">
         {tile('all', 'كل أوامر الشغل', 'brand')}
+        {tile('route', 'مستني توجيه', 'warn')}
+        {!a.isManager && tile('chat', 'رسايل من المصممين', 'info')}
         {tile('open', 'تحت التنفيذ', 'info')}
         {tile('late', 'متأخر عن التسليم', 'bad')}
         {tile('done', 'تم التسليم', 'ok')}

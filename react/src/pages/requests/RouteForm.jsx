@@ -1,5 +1,6 @@
 // توجيه الطلب: الأكاونت مانجر أو المدير بيحدد يبدأ منين
 import { useState } from 'react'
+import { MapPin, PenTool, Play, ReceiptText } from 'lucide-react'
 import { useApp } from '../../data/AppContext'
 import { Check, Field, FormModal, Select } from '../../components/ui'
 import { acceptQuote, askPrice, bookSurvey, jobOf, startWork } from '../../logic/requests'
@@ -10,13 +11,14 @@ import { PersonSelect, PhotoField } from '../jobs/HandOver'
 
 const WORK_STAGES = ['تصميم', 'إنتاج', 'تركيب']
 const WAYS = [
-  ['price', 'عرض سعر الأول', 'هيروح للحسابات تجهّز العرض، والشغل يبدأ بعد موافقة العميل.'],
-  ['design', 'بروفة من المصمم الأول', 'المصمم يجهّز البروفة وترجعلك، وعرض السعر في الوقت اللي تحدده.'],
-  ['work', 'ابدأ الشغل والسعر بعدين', 'للعملاء اللي بيقولوا خلّصوا الأول. الشغل يبدأ على طول.'],
-  ['survey', 'معاينة الأول', 'المعاينة هترجعلك بالمقاسات وتكمّل التوجيه.'],
+  ['design', 'المصمم', 'يجهّز بروفة، وتبعتله المطلوب في الشات', PenTool],
+  ['price', 'عرض سعر', 'الحسابات تسعّر، والشغل يبدأ لما العميل يوافق', ReceiptText],
+  ['work', 'التنفيذ على طول', 'الشغل يبدأ دلوقتي والسعر بعدين', Play],
+  ['survey', 'معاينة', 'حد يروح ياخد المقاسات ويرجعلك', MapPin],
 ]
 
-export function RouteForm({ r, onClose }) {
+// onDesign: بيفتح أمر الشغل على الشات بعد ما يتبعت للمصمم
+export function RouteForm({ r, onClose, onDesign }) {
   const { data, a, commit } = useApp()
   const waiting = [ASK_PRICE, ASK_CLIENT].includes(r.phase) // السعر ماشي خلاص، فاللي فاضل إن الشغل يبدأ من غير ما يستناه
   const ways = WAYS.filter(([k]) => (waiting ? ['design', 'work'].includes(k) : k !== 'survey' || r.phase === NEW))
@@ -25,18 +27,22 @@ export function RouteForm({ r, onClose }) {
   const s = r.survey
   const work = way === 'design' || way === 'work'
   return (
-    <FormModal title={'توجيه الطلب · ' + r.code} submitLabel="توجيه" onClose={onClose}
-      onSubmit={(f) => commit((d) => {
+    <FormModal title={'الطلب يروح لمين؟ · ' + r.code} submitLabel="توجيه" onClose={onClose}
+      onSubmit={(f) => {
+        const job = commit((d) => {
         const x = d.requests.find((y) => y.id === r.id)
         if (way === 'survey') bookSurvey(x, a.user, f)
         else if (way === 'price') askPrice(x, a)
-        else startWork(d, x, a, { ...f, to: way === 'design' ? 'تصميم' : to })
-      }, 'اتوجّه الطلب')}>
-      <div className="full choices two">
-        {ways.map(([k, label]) => <label key={k} className="choice"><input type="radio" name="way" value={k} checked={way === k} onChange={() => setWay(k)} /> {label}</label>)}
+        else return startWork(d, x, a, { ...f, to: way === 'design' ? 'تصميم' : to }).id
+        }, 'اتوجّه الطلب')
+        onClose()
+        if (way === 'design') onDesign?.(job)
+        return false
+      }}>
+      <div className="full ways">
+        {ways.map(([k, label, hint, Icon]) => <label key={k}><input type="radio" name="way" value={k} checked={way === k} onChange={() => setWay(k)} /><Icon size={24} /><span><b>{label}</b><small>{hint}</small></span></label>)}
       </div>
-      <p className="full notice">{WAYS.find(([k]) => k === way)[2]}</p>
-      {way === 'work' && <Select label="يبدأ من" options={WORK_STAGES} value={to} onChange={(e) => setTo(e.target.value)} />}
+      {way === 'work' && <Select label="يبدأ من" options={WORK_STAGES.slice(1)} value={to} onChange={(e) => setTo(e.target.value)} />}
       {work && <PersonSelect stage={way === 'design' ? 'تصميم' : to} />}
       {work && <Field full label="ملاحظة (اختياري)" name="note" />}
       {work && !waiting && <div className="full"><Check key={way} name="price" defaultChecked={way === 'work'} label="ابعت للحسابات تجهّز عرض السعر دلوقتي" /></div>}

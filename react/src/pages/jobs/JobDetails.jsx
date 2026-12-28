@@ -1,11 +1,12 @@
 // تفاصيل أمر الشغل — نفس المعلومات القديمة، متقسمة على تبويبات بدل زراير كتير فوق بعض
 import { useEffect, useState } from 'react'
+import { Copy, Pencil, Printer } from 'lucide-react'
 import { Can, useApp } from '../../data/AppContext'
 import { FormModal, Field, Modal, NumberField, Pill, Select, Table, Tabs, Thumb, usePrint } from '../../components/ui'
-import { cloneJob, log, offerLine, receiveLine, stageTone, updateLine } from '../../logic/jobs'
+import { DONE, cloneJob, log, offerLine, overdue, receiveLine, stageTone, updateLine } from '../../logic/jobs'
 import { matName, getMat, unitName } from '../../logic/inventory'
 import { staffLabel } from '../../logic/access'
-import { day, dateTime, money, newId } from '../../logic/util'
+import { day, dateTime, isImage, money, newId } from '../../logic/util'
 import OrderEditor from './OrderEditor'
 import OpsFile from './OpsFile'
 import JobMaterials from '../warehouse/JobMaterials'
@@ -14,21 +15,51 @@ import JobCost from '../accounts/JobCost'
 import Workshop, { Shortages } from '../board/Workshop'
 import JobForm from './JobForm'
 import HandOver from './HandOver'
+import DesignChat from './DesignChat'
+import { unreadOf } from '../../logic/chat'
 import { RequestDetail } from '../requests/Requests'
 import { holderOf } from '../../logic/workshop'
 import { phaseTone } from '../../logic/requests'
 import { AGREED } from '../../logic/phases'
 
+const isLate = (due) => due && due < day()
+
 function Brief({ j }) {
+  const { data } = useApp()
+  const owner = data.staff.find((p) => p.name === j.owner)?.displayName || j.owner
   return (
-    <>
-      <div className="details-grid">
-        {[['المسؤول', holderOf(j)], ['التسليم', j.due], ['المقاس', j.size || 'غير محدد'], ['الخامة', j.material || 'غير محددة'], ['الكمية', j.quantity], ['الأولوية', j.priority]].map(([k, v]) => (
-          <div key={k}><span>{k}</span><b>{v}</b></div>
-        ))}
-      </div>
-      {j.notes && <p>{j.notes}</p>}
-    </>
+    <dl className="facts">
+      {[['التسليم', <bdi className={overdue(j) ? 'text-bad' : ''}>{j.due}</bdi>], ['الكمية', j.quantity], ['المقاس', j.size], ['الخامة', j.material], ['عند', holderOf(j, owner)]].filter(([, v]) => v).map(([k, v]) => (
+        <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
+      ))}
+      {j.notes && <div className="wide"><dt>المطلوب</dt><dd>{j.notes}</dd></div>}
+    </dl>
+  )
+}
+
+// كل صنف في كارت، ومن غير ما نكرر اللي هو نفس بيانات الأمر (المسؤول والمرحلة والميعاد)
+function LineCards({ j, items }) {
+  return (
+    <ul className="lines">
+      {items.map((i, k) => (
+        <li key={i.lineId || k}>
+          {isImage(i.pic) ? <Thumb src={i.pic} /> : <i>{k + 1}</i>}
+          <div>
+            <b>{i.name}</b>
+            {i.spec && <span className="muted">{i.spec}</span>}
+            <span className="line-tags">
+              {i.design && <span className="badge">{i.design}</span>}
+              {i.block && <span className="badge warn">{i.block}</span>}
+              {i.stage !== j.stage && <span className="badge">{i.stage}</span>}
+              {i.owner !== j.owner && <span className="badge">مع {i.owner}</span>}
+              {i.pending && <span className="badge warn">بانتظار {i.pending}</span>}
+              {i.due !== j.due && <span className={'badge ' + (isLate(i.due) && i.stage !== DONE ? 'bad' : '')}>تسليمه <bdi>{i.due}</bdi></span>}
+            </span>
+          </div>
+          <strong>{i.qty}<small>{i.delivered > 0 ? 'اتسلّم ' + i.delivered : 'قطعة'}</small></strong>
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -117,21 +148,18 @@ function Items({ j, onEdit, onClose }) {
           <button className="primary sm" style={{ marginInlineStart: 12 }} onClick={() => save((d) => receiveLine(d.jobs.find((x) => x.id === j.id), k, a.user), 'تم استلام الصنف')}>تأكيد استلام الصنف</button>
         </div>
       ))}
-      <Table
-        head={['الصنف', 'الكمية', 'التفاصيل', 'المسؤول', 'المرحلة', 'التسليم', 'تم تسليم', 'العائق', 'التصميم']}
-        rows={items.map((i) => [i.name, i.qty, i.spec, i.owner, i.stage, i.due, i.delivered, i.block, i.design])}
-      />
-      <div className="actions">
+      <LineCards j={j} items={items} />
+      <div className="line-actions">
+        {a.editableOrder(j) && <button onClick={onEdit}><Pencil size={16} /> {a.isManager ? 'إدارة الأصناف' : 'تعديل الأصناف'}</button>}
         {teams.length > 1 && (
           <select value={dept} onChange={(e) => setDept(e.target.value)} style={{ width: 'auto' }} aria-label="قسم الطباعة">
             <option value="">كل الأقسام</option>
             {teams.map((t) => <option key={t}>{t}</option>)}
           </select>
         )}
-        <Can k="jobPrint"><button onClick={printJob}>طباعة أمر الشغل</button></Can>
-        <Can k="clientCopy"><button onClick={printClientCopy}>نسخة العميل بالمقاسات والصور</button></Can>
-        {a.editableOrder(j) && <button onClick={onEdit}>{a.isManager ? 'إدارة الأصناف' : 'تعديل الأوردر والأصناف'}</button>}
-        {a.can('jobCopy') && <button onClick={duplicate}>تكرار الأوردر</button>}
+        <Can k="jobPrint"><button onClick={printJob}><Printer size={16} /> طباعة أمر الشغل</button></Can>
+        <Can k="clientCopy"><button onClick={printClientCopy}><Printer size={16} /> نسخة العميل</button></Can>
+        {a.can('jobCopy') && <button onClick={duplicate}><Copy size={16} /> تكرار الأوردر</button>}
       </div>
 
       {a.can('progress') && line && (
@@ -155,7 +183,7 @@ function Items({ j, onEdit, onClose }) {
       )}
 
       {a.can('route') && <details className="card">
-        <summary>التسليم والتحويل بين الموظفين</summary>
+        <summary>تحويل صنف واحد لموظف تاني</summary>
         <Table head={['الصنف', 'عنوان التسليم', 'المستلم', 'التحويل']} rows={items.map((i) => [i.name, i.address || j.address || '—', i.receiver || '—', i.pending ? 'بانتظار ' + i.pending : '—'])} />
         {items.length > 0 && (
           <div className="form" style={{ marginTop: 12 }}>
@@ -220,7 +248,7 @@ function Hours({ j }) {
 }
 
 // شاشة كل قسم: اللي يخصه بس
-function Panel({ j, part }) {
+function Panel({ j, part, chat = true }) {
   const { a } = useApp()
   const canStock = a.canSeeWarehouse() && a.jobAccessible(j.id)
   if (part === 'accounts') {
@@ -248,8 +276,14 @@ function Panel({ j, part }) {
   )
   return (
     <>
-      <Workshop key={part} j={j} part={part} />
-      <OpsFile j={j} part={part} />
+      {chat && part === 'design' && <DesignChat j={j} />}
+      {part === 'design' ? (
+        <details className="card">
+          <summary>وقت التصميم والنواقص وصور الموقع</summary>
+          <Workshop j={j} part="design" />
+          <OpsFile j={j} part="design" />
+        </details>
+      ) : <><Workshop key={part} j={j} part={part} /><OpsFile j={j} part={part} /></>}
       {materials}
     </>
   )
@@ -274,12 +308,13 @@ function QuoteLine({ j }) {
 const STAGE_PART = { 'تصميم': 'design', 'موافقة العميل': 'design', 'إنتاج': 'print', 'تركيب': 'install' }
 
 // المدير بيشوف تاب لكل قسم؛ والموظف بيشوف شغل قسمه على طول من غير تابات
-export default function JobDetails({ jobId, onClose }) {
+// start: التاب اللي الشاشة تفتح عليه
+export default function JobDetails({ jobId, start, onClose }) {
   const { data, a } = useApp()
-  const [tab, setTab] = useState('follow')
   const [editing, setEditing] = useState(false)
   const [changing, setChanging] = useState(false)
   const j = data.jobs.find((x) => x.id === jobId)
+  const [tab, setTab] = useState(() => start || (j && a.chatAs(j) === 'account' && unreadOf(j, a) ? 'design' : 'follow')) // رسالة جديدة: افتح على الشات
   const visible = !!j && (a.isVisible(j) || a.accounting())
   useEffect(() => { if (!visible) onClose() }) // سلّم الشغل وبقى عند حد تاني: الشاشة بتقفل
   if (!visible) return null
@@ -290,6 +325,7 @@ export default function JobDetails({ jobId, onClose }) {
   let parts = Object.keys(PARTS).filter((k) => mine[k])
   if (!parts.length && a.inStage(j) && STAGE_PART[j.stage]) parts = [STAGE_PART[j.stage]] // قسم جديد مالوش شاشة: بياخد شاشة المرحلة اللي هو فيها
   const tabbed = parts.length > 1
+  const unread = unreadOf(j, a)
 
   const seen = a.isVisible(j) // الحسابات بتشوف الجزء المالي بس من شغل غيرها
   const items = seen && <Items j={j} onEdit={() => setEditing(true)} onClose={onClose} />
@@ -309,13 +345,13 @@ export default function JobDetails({ jobId, onClose }) {
         <span className="grow" />
         {a.can('jobEdit') && a.isVisible(j) && <button className="sm" onClick={() => setChanging(true)}>تعديل بيانات الأمر</button>}
       </div>
-      {seen && <HandOver j={j} />}
+      {seen && <HandOver j={j} onDesign={() => setTab('design')} />}
       {route && <QuoteLine j={j} />}
       <Shortages j={j} />
-      {tabbed && <Tabs tabs={[['follow', 'ملخص الأمر'], ...parts.map((k) => [k, PARTS[k]])]} value={tab} onChange={setTab} />}
+      {tabbed && <Tabs tabs={[['follow', 'ملخص الأمر'], ...parts.map((k) => [k, k === 'design' && unread ? <>{PARTS[k]} <span className="count">{unread}</span></> : PARTS[k]])]} value={tab} onChange={setTab} />}
       {tabbed && tab !== 'follow'
         ? <Panel j={j} part={tab} />
-        : <><Brief j={j} />{items}{!tabbed && parts[0] && <Panel j={j} part={parts[0]} />}{more}</>}
+        : <><Brief j={j} />{!tabbed && parts[0] === 'design' && <DesignChat j={j} />}{items}{!tabbed && parts[0] && <Panel j={j} part={parts[0]} chat={false} />}{more}</>}
       {changing && <JobForm job={j} onClose={() => setChanging(false)} />}
       {editing && <OrderEditor kind="job" recordId={j.id} onClose={() => setEditing(false)} />}
     </Modal>

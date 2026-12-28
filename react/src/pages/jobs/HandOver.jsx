@@ -1,13 +1,17 @@
 // الشغل واقف فين: خطوات المراحل والتوجيه عند الأكاونت مانجر والمدير بس
 // الموظف بيشوف «استلم الشغل»، ولما يستلم بيتقلب «تسليم الشغل»، والشغل بيرجع للأكاونت مانجر يوجّهه
 import { useState } from 'react'
-import { ArrowLeftRight, Check as Tick, PackageCheck, Send, Undo2 } from 'lucide-react'
+import { Check as Tick, MessageCircle, PackageCheck, Paperclip, PenTool, Printer, Send, Undo2, Wrench } from 'lucide-react'
 import { useApp } from '../../data/AppContext'
 import { Check, Field, FormModal, Progress, Select, Thumb } from '../../components/ui'
 import { APPROVAL, DONE, OFFICE, STAGES, STAGE_DEPTS, coordinator, needsRoute, progressOf, stepsOf } from '../../logic/jobs'
 import { ANYONE, closesJob, deliverWork, goesBack, holderOf, needsClientOk, nextStage, receiverFor, sendBack, sinceOf, takeWork, transferWork } from '../../logic/workshop'
 import { staffLabel } from '../../logic/access'
+import { KINDS, WORK_KINDS, sendMessage } from '../../logic/chat'
+import { removeFiles, saveFiles } from '../../data/files'
+import { showError } from '../../components/ErrorAlert'
 import { shrinkImage } from '../../logic/util'
+import { PickedFiles } from './DesignChat'
 
 const nameIn = (data, name) => data.staff.find((p) => p.name === name)?.displayName || name
 
@@ -22,14 +26,17 @@ export function PhotoField({ label, required, onChange }) {
   )
 }
 
-// موظف بالاسم أو أي حد في القسم — j: الأمر لو موجود
+// اسم كل مرحلة على زرار التوجيه
+const TEAMS = { 'تصميم': ['المصمم', PenTool], [APPROVAL]: ['رد العميل', MessageCircle], 'إنتاج': ['المطبعة', Printer], 'تركيب': ['التركيبات', Wrench], [DONE]: ['تسليم للعميل', PackageCheck] }
+
+// موظف بالاسم أو أي حد في القسم — j: الأمر لو موجود. المصمم بيتحدد بالاسم عشان الشات بيبقى معاه هو
 export function PersonSelect({ stage, j, skip }) {
   const { data } = useApp()
   const inStage = (p) => !!p.depts?.some((d) => STAGE_DEPTS[stage]?.includes(d))
   const staff = data.staff.filter((p) => p.name !== skip).sort((x, y) => inStage(y) - inStage(x)) // موظفين المرحلة الأول
   const team = staff.some(inStage)
   return (
-    <Select key={stage} label="يتحوّل لمين" name="person" defaultValue={team ? ANYONE : receiverFor(data, j || {}, stage)}
+    <Select key={stage} label="يتحوّل لمين" name="person" defaultValue={team && stage !== 'تصميم' ? ANYONE : receiverFor(data, j || {}, stage)}
       options={[...(team ? [{ value: ANYONE, label: 'أي حد في القسم (أول واحد يستلم)' }] : []), ...staff.map((p) => ({ value: p.name, label: staffLabel(p) }))]} />
   )
 }
@@ -37,14 +44,41 @@ export function PersonSelect({ stage, j, skip }) {
 function DeliverForm({ j, onClose }) {
   const { data, a, commit } = useApp()
   const last = closesJob(j)
-  const [mockup, setMockup] = useState('')
+  const design = j.stage === 'تصميم'
+  const [files, setFiles] = useState([])
+  const [busy, setBusy] = useState(false)
   const to = nameIn(data, coordinator(data))
+  // ملفات التصميم بتنزل في الشات، والشغل بيرجع للأكاونت مانجر
+  async function deliver(f) {
+    setBusy(true)
+    let saved = []
+    try {
+      saved = files.length ? await saveFiles(files) : []
+      commit((d) => {
+        const job = d.jobs.find((x) => x.id === j.id)
+        if (saved.length) sendMessage(d, job, a, { kind: f.kind, text: f.note, files: saved })
+        deliverWork(d, job, a, f)
+      }, last ? 'الأمر اتسلّم للعميل' : 'سلّمت شغلك، ورجع إلى ' + to)
+      onClose()
+    } catch (err) {
+      if (saved.length) removeFiles(saved.map((x) => x.id)).catch(() => {})
+      showError(err.message)
+      setBusy(false)
+    }
+  }
   return (
-    <FormModal title={'تسليم الشغل · ' + j.code} submitLabel="تسليم" onClose={onClose}
-      onSubmit={(f) => commit((d) => deliverWork(d, d.jobs.find((x) => x.id === j.id), a, { ...f, mockup }), last ? 'الأمر اتسلّم للعميل' : 'سلّمت شغلك، ورجع إلى ' + to)}>
+    <FormModal title={'تسليم الشغل · ' + j.code} submitLabel="تسليم" busy={busy} onClose={onClose} onSubmit={(f) => { deliver(f); return false }}>
       <p className="full notice">{last ? 'دي آخر خطوة: الأمر هيتقفل إنه اتسلّم للعميل.' : <>خلّصت «{j.stage}»؟ الشغل هيرجع إلى <b>{to}</b> توجّهه للخطوة اللي بعدها.</>}</p>
       {last && <Field full label="اسم المستلم" name="receiver" required hint="كل الكميات الباقية هتتسجل إنها اتسلّمت." />}
-      {j.stage === 'تصميم' && <PhotoField label="صورة البروفة (اختياري)" onChange={setMockup} />}
+      {design && (
+        <>
+          <Select label="هتسلّم إيه" name="kind" options={WORK_KINDS.map((k) => ({ value: k, label: KINDS[k] }))} />
+          <div className="field">ملفات التصميم
+            <label className="btn"><Paperclip size={18} /> اختار الملفات<input type="file" multiple hidden onChange={(e) => { setFiles([...files, ...e.target.files]); e.target.value = '' }} /></label>
+          </div>
+          {files.length > 0 ? <div className="full"><PickedFiles files={files} onChange={setFiles} /></div> : <p className="full hint">لو رفعت التصميم في الشات خلاص، سلّم على طول.</p>}
+        </>
+      )}
       <Field full label="ملاحظة (اختياري)" name="note" />
     </FormModal>
   )
@@ -62,19 +96,23 @@ function SendBackForm({ j, onClose }) {
 }
 
 // approve: العميل وافق على التصميم، والشغل بيكمّل لقدام
-function TransferForm({ j, approve, onClose }) {
+// stage: المرحلة لو اتحددت من زرارها
+function TransferForm({ j, approve, stage, onClose, onDesign }) {
   const { data, a, commit } = useApp()
   const steps = stepsOf(j)
   const routing = needsRoute(j)
-  const [to, setTo] = useState(j.stage === DONE ? 'تركيب' : routing ? nextStage(j) : j.stage)
+  const [to, setTo] = useState(stage || (j.stage === DONE ? 'تركيب' : routing ? nextStage(j) : j.stage))
   const [proof, setProof] = useState('')
   const back = goesBack(j, to)
   const options = STAGES.filter((s) => s !== 'جديد' && (s !== j.stage || !(OFFICE.includes(s) || s === DONE)) && !(approve && goesBack(j, s)))
   const stageName = (s) => (s === j.stage ? (routing ? s + ' · تاني' : s + ' · موظف تاني') : s === DONE ? 'تسليم نهائي للعميل' : goesBack(j, s) ? 'رجوع إلى ' + s : s)
   return (
-    <FormModal title={(approve ? 'العميل وافق · ' : routing ? 'توجيه الشغل · ' : 'تحويل الشغل · ') + j.code} submitLabel={approve ? 'تأكيد وتوجيه' : routing ? 'توجيه' : 'تحويل'} onClose={onClose}
-      onSubmit={(f) => commit((d) => transferWork(d, d.jobs.find((x) => x.id === j.id), a, { ...f, proof, clientOk: approve || f.clientOk }), 'اتوجّه الشغل واتسجل في السجل')}>
-      <Select label="المرحلة" name="to" options={options.map((s) => ({ value: s, label: stageName(s) }))} value={to} onChange={(e) => setTo(e.target.value)} />
+    <FormModal title={(approve ? 'العميل وافق · ' : stage ? TEAMS[stage][0] + ' · ' : 'تحويل الشغل · ') + j.code} submitLabel={approve ? 'تأكيد وتوجيه' : 'توجيه'} onClose={onClose}
+      onSubmit={(f) => {
+        commit((d) => transferWork(d, d.jobs.find((x) => x.id === j.id), a, { ...f, to, proof, clientOk: approve || f.clientOk }), 'اتوجّه الشغل واتسجل في السجل')
+        if (to === 'تصميم') onDesign?.()
+      }}>
+      {!stage && <Select label="المرحلة" name="to" options={options.map((s) => ({ value: s, label: stageName(s) }))} value={to} onChange={(e) => setTo(e.target.value)} />}
       {to === DONE ? <Field label="اسم المستلم" name="receiver" required hint="كل الكميات الباقية هتتسجل إنها اتسلّمت." />
         : to === APPROVAL ? <p className="hint">هيفضل عند {nameIn(data, coordinator(data))} لحد ما العميل يرد.</p>
           : <PersonSelect stage={to} j={j} skip={to === j.stage && !routing ? j.owner : ''} />}
@@ -86,35 +124,57 @@ function TransferForm({ j, approve, onClose }) {
   )
 }
 
-// الموظف: استلام وبعدها تسليم. الأكاونت مانجر والمدير: توجيه ورد العميل (all: وتحويل الشغل في أي وقت)
-export function WorkButton({ j, all }) {
+// الموظف: استلام وبعدها تسليم
+export function WorkButton({ j }) {
   const { a, save } = useApp()
-  const [open, setOpen] = useState('')
-  const route = a.can('route')
-  const approval = route && j.stage === APPROVAL
-  const routing = route && !approval && needsRoute(j)
+  const [open, setOpen] = useState(false)
   return (
     <>
       {a.canTake(j) && <button className="add-service" onClick={() => save((d) => takeWork(d.jobs.find((x) => x.id === j.id), a), 'استلمت الشغل واتسجل باسمك')}><PackageCheck size={18} /> استلم الشغل</button>}
-      {a.canDeliver(j) && <button className="primary" onClick={() => setOpen('deliver')}><Send size={18} /> تسليم الشغل</button>}
-      {approval && <button className="primary" onClick={() => setOpen('approve')}><Tick size={18} /> العميل وافق</button>}
-      {approval && <button onClick={() => setOpen('back')}><Undo2 size={18} /> طلب تعديل</button>}
-      {routing && <button className="primary" onClick={() => setOpen('route')}><ArrowLeftRight size={18} /> وجّه الشغل</button>}
-      {all && route && !approval && !routing && <button onClick={() => setOpen('route')}><ArrowLeftRight size={18} /> تحويل الشغل</button>}
-      {open === 'deliver' && <DeliverForm j={j} onClose={() => setOpen('')} />}
-      {open === 'back' && <SendBackForm j={j} onClose={() => setOpen('')} />}
-      {['route', 'approve'].includes(open) && <TransferForm j={j} approve={open === 'approve'} onClose={() => setOpen('')} />}
+      {a.canDeliver(j) && <button className="primary" onClick={() => setOpen(true)}><Send size={18} /> تسليم الشغل</button>}
+      {open && <DeliverForm j={j} onClose={() => setOpen(false)} />}
     </>
   )
 }
 
-export default function HandOver({ j }) {
+// التوجيه جوّه الشغلانة للأكاونت مانجر والمدير: زرار لكل مرحلة، والخطوة اللي عليها الدور منوّرة
+function RouteRow({ j, onDesign }) {
+  const [open, setOpen] = useState(null) // {type, stage}
+  const approval = j.stage === APPROVAL
+  const routing = needsRoute(j)
+  const next = nextStage(j)
+  const close = () => setOpen(null)
+  return (
+    <div className="route-row">
+      <b>{approval ? 'العميل رد قال إيه؟' : j.stage === DONE ? 'الشغل اتسلّم للعميل' : routing ? 'الشغل يروح لمين دلوقتي؟' : 'حوّل الشغل إلى'}</b>
+      <div>
+        {approval ? (
+          <>
+            <button className="primary" onClick={() => setOpen({ type: 'approve' })}><Tick size={18} /> وافق</button>
+            <button onClick={() => setOpen({ type: 'back' })}><Undo2 size={18} /> عايز تعديل</button>
+          </>
+        ) : j.stage === DONE ? <button onClick={() => setOpen({ type: 'route' })}><Undo2 size={18} /> رجّعه للتنفيذ</button>
+          : Object.entries(TEAMS).map(([stage, [label, Icon]]) => (
+            <button key={stage} className={routing && stage === next ? 'primary' : ''} onClick={() => setOpen({ type: 'route', stage })}>
+              <Icon size={18} /> {label}{stage === j.stage && (routing ? ' تاني' : ' · حد تاني')}
+            </button>
+          ))}
+      </div>
+      {open?.type === 'back' && <SendBackForm j={j} onClose={close} />}
+      {['route', 'approve'].includes(open?.type) && <TransferForm j={j} approve={open.type === 'approve'} stage={open.stage} onDesign={onDesign} onClose={close} />}
+    </div>
+  )
+}
+
+export default function HandOver({ j, onDesign }) {
   const { data, a } = useApp()
   const steps = stepsOf(j)
   const closed = j.stage === DONE
+  const route = a.can('route')
+  if (!route && !a.canTake(j) && !a.canDeliver(j)) return null
   return (
     <section className="card flow">
-      {a.can('route') && <ol className="steps">
+      {route && <ol className="steps">
         {STAGES.map((s, k) => {
           const now = s === j.stage && !closed
           const step = (!now || j.waiting === 'route') && steps[s]
@@ -130,11 +190,8 @@ export default function HandOver({ j }) {
           )
         })}
       </ol>}
-      <div className="flow-foot">
-        <Progress value={progressOf(j)} />
-        <WorkButton j={j} all />
-      </div>
-      {a.can('route') && j.ops?.mockup && <p className="row tight">بروفة المصمم <Thumb src={j.ops.mockup} /></p>}
+      {route ? <RouteRow j={j} onDesign={onDesign} /> : <div className="flow-foot"><Progress value={progressOf(j)} /><WorkButton j={j} /></div>}
+      {route && j.ops?.mockup && <p className="row tight">بروفة المصمم <Thumb src={j.ops.mockup} /></p>}
     </section>
   )
 }

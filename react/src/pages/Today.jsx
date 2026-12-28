@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { useApp } from '../data/AppContext'
 import { Card, Pill, Table } from '../components/ui'
-import { DONE, needsRoute, receiveLine, stageTone } from '../logic/jobs'
+import { DONE, receiveLine, stageTone } from '../logic/jobs'
 import { day } from '../logic/util'
 import JobDetails from './jobs/JobDetails'
 import { WorkButton } from './jobs/HandOver'
@@ -11,8 +11,7 @@ import TeamVisits from './TeamVisits'
 export default function Today() {
   const { data, a, save } = useApp()
   const [open, setOpen] = useState(null)
-  const router = !a.isManager && a.can('route')
-  const waiting = data.jobs.filter((j) => a.canTake(j) || (router && needsRoute(j)))
+  const waiting = data.jobs.filter((j) => a.canTake(j))
   const rows = data.jobs.filter((j) => !j.waiting)
     .flatMap((j) => a.myLines(j).filter((i) => i.stage !== DONE).map((i) => ({ j, i })))
     .sort((x, y) => String(x.i.due).localeCompare(String(y.i.due)))
@@ -31,14 +30,14 @@ export default function Today() {
   return (
     <>
       <div className="tiles">
-        <div className="tile"><span>{a.can('route') ? 'أصناف مفتوحة' : 'شغل مفتوح عليك'}</span><strong>{rows.length}</strong></div>
+        <div className="tile"><span>شغل مفتوح عليك</span><strong>{rows.length}</strong></div>
         <div className="tile bad"><span>متأخر</span><strong>{late}</strong></div>
         <div className="tile warn"><span>تسليمه النهارده</span><strong>{dueToday}</strong></div>
-        <div className="tile brand"><span>{router ? 'مستني توجيهك' : 'بانتظار استلامك'}</span><strong>{incoming.length + waiting.length}</strong></div>
+        <div className="tile brand"><span>بانتظار استلامك</span><strong>{incoming.length + waiting.length}</strong></div>
       </div>
       <TeamVisits />
       {waiting.length > 0 && (
-        <Card title={router ? 'شغل مستني توجيهك' : 'شغل مستني استلام'}>
+        <Card title="شغل مستني استلام">
           <Table className="pretty" head={['الأوردر', 'الشغلانة', 'العميل', 'المرحلة', 'التسليم', '']}
             rows={waiting.map((j) => [j.code, <b className="item-name">{j.title}</b>, j.client, <Pill tone={stageTone(j.stage)}>{j.stage}</Pill>, due(j.due),
               <div className="row tight"><WorkButton key={j.id} j={j} /><button className="sm" onClick={() => setOpen(j.id)}>فتح</button></div>])} />

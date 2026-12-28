@@ -10,7 +10,6 @@ import Layout, { canExpenses } from './components/Layout'
 import Overview from './pages/Overview'
 import Today from './pages/Today'
 import Requests from './pages/requests/Requests'
-import Desk from './pages/Desk'
 import Design from './pages/jobs/Jobs'
 import Warehouse from './pages/warehouse/Warehouse'
 import QuickCount from './pages/warehouse/QuickCount'
@@ -79,8 +78,7 @@ export default function App() {
         <Route element={<Layout onSignOut={() => signIn('')} />}>
           <Route index element={<Home />} />
           <Route path="overview" element={<Guard allow={(a) => a.isManager}><Overview /></Guard>} />
-          <Route path="desk" element={<Guard allow={(a) => a.can('route')}><Desk /></Guard>} />
-          <Route path="today" element={<Today />} />
+          <Route path="today" element={<Guard allow={(a) => !a.can('route')}><Today /></Guard>} />
           <Route path="requests" element={<Requests />} />
           <Route path="jobs" element={<Board />} />
           <Route path="board" element={<Navigate to="/jobs" replace />} />

@@ -2,17 +2,18 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
-  ArrowLeftRight, LayoutDashboard, Clock, Inbox, Wallet, PenTool, Package, Columns3,
+  LayoutDashboard, Clock, Inbox, Wallet, PenTool, Package, Columns3,
   Users, TrendingUp, Download, Store, Plus, Menu, Moon, Sun, LogOut, ChevronDown, ChevronLeft, Lock,
 } from 'lucide-react'
 import { useApp } from '../data/AppContext'
 import { staffLabel } from '../logic/access'
+import { unreadOf } from '../logic/chat'
+import { NEW, SURVEYED } from '../logic/phases'
 import { PAGES as SHOWROOM_PAGES } from '../showroom/pages'
 import OrderEditor from '../pages/jobs/OrderEditor'
 
 const TITLES = {
   '/overview': 'لوحة المدير',
-  '/desk': 'توجيه الشغل',
   '/today': 'شغل اليوم',
   '/requests': 'الطلبات والمعاينات',
   '/design': 'قسم التصميم',
@@ -97,9 +98,13 @@ export default function Layout({ onSignOut }) {
 
   useEffect(() => setMenuOpen(false), [pathname])
 
-  const item = (to, label, Icon) => (
+  const route = a.can('route')
+  const fresh = route ? data.requests.filter((r) => [NEW, SURVEYED].includes(r.phase)).length : 0
+  const unread = data.jobs.reduce((n, j) => n + unreadOf(j, a), 0)
+  const item = (to, label, Icon, count, hint) => (
     <NavLink to={to}>
       <Icon size={20} /> {label}
+      {count > 0 && <span className="nav-count" title={hint}>{count}</span>}
     </NavLink>
   )
 
@@ -108,10 +113,9 @@ export default function Layout({ onSignOut }) {
       <aside className={'side' + (menuOpen ? ' open' : '')}>
         <div className="logo">MER<span>C</span>ADO</div>
         {a.isManager && item('/overview', 'لوحة المدير', LayoutDashboard)}
-        {a.can('route') && item('/desk', 'توجيه الشغل', ArrowLeftRight)}
-        {item('/today', 'شغل اليوم', Clock)}
-        {(a.can('reqView') || a.canReceive() || a.accounting() || data.requests.some(a.intakeAccess)) && item('/requests', 'الطلبات والمعاينات', Inbox)}
-        {item('/jobs', jobsLabel(a), Columns3)}
+        {!a.can('route') && item('/today', 'شغل اليوم', Clock)}
+        {(a.can('reqView') || a.canReceive() || a.accounting() || data.requests.some(a.intakeAccess)) && item('/requests', 'الطلبات والمعاينات', Inbox, fresh, 'طلبات جديدة')}
+        {item('/jobs', jobsLabel(a), Columns3, unread, 'رسايل جديدة')}
 
         {(a.isManager || accounts.length > 0 || warehouse.length > 0) && <small>الأقسام</small>}
         <NavGroup label="الحسابات" Icon={Wallet} base="/accounts" links={accounts} />
