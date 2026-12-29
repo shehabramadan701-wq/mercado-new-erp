@@ -14,7 +14,7 @@ import { ProfitModal } from './JobProfits'
 import QuoteForm from '../requests/QuoteForm'
 import { RequestDetail } from '../requests/Requests'
 import { WorkCard, myJobs } from '../jobs/MyWork'
-import JobDetails from '../jobs/JobDetails'
+import { useKept, useOpenJob } from '../../components/navigation'
 import JobForm from '../jobs/JobForm'
 import { CollectionDetail, InvoiceForm } from './Collections'
 import { CreditPill } from './Terms'
@@ -50,8 +50,8 @@ function RequestCard({ r, code, children }) {
 
 export default function AccountsDesk() {
   const { data, a } = useApp()
-  const [tab, setTab] = useState('price')
-  const [query, setQuery] = useState('')
+  const [tab, setTab] = useKept('tab', 'price')
+  const [query, setQuery] = useKept('query', '')
   const [dialog, setDialog] = useState(null)
   const found = (...text) => matches(text.join(' '), query)
 
@@ -66,7 +66,8 @@ export default function AccountsDesk() {
   }
   const balanceOf = (j) => total(collections.filter((s) => s.job.id === j.id), (s) => s.balance)
   const tile = (key, label, tone) => <button className={'tile ' + tone} aria-pressed={tab === key} onClick={() => setTab(key)}><span>{label}</span><strong>{lists[key].length}</strong></button>
-  const job = (id) => setDialog({ type: 'job', id })
+  const openJob = useOpenJob()
+  const job = (id) => openJob(id)
   const cards = {
     price: () => lists.price.map((x) => (data.requests.includes(x)
       ? (
@@ -119,7 +120,6 @@ export default function AccountsDesk() {
             ])} />
         ) : lists[tab].length ? <div className="work-grid-cards">{cards[tab]()}</div> : <p className="empty">{empty[tab]}</p>}
       </section>
-      {dialog?.type === 'job' && <JobDetails jobId={dialog.id} onClose={() => setDialog(null)} />}
       {dialog?.type === 'profit' && <ProfitModal jobId={dialog.id} onClose={() => setDialog(null)} />}
       {dialog?.type === 'invoice' && <InvoiceForm jobs={[dialog.job]} onClose={() => setDialog(null)} />}
       {dialog?.type === 'collect' && <CollectionDetail jobId={dialog.s.job.id} invKey={dialog.s.key} start={dialog.start} onClose={() => setDialog(null)} />}

@@ -10,6 +10,7 @@ import { staffLabel } from '../logic/access'
 import { unreadOf } from '../logic/chat'
 import { NEW, SURVEYED } from '../logic/phases'
 import { PAGES as SHOWROOM_PAGES } from '../showroom/pages'
+import { useScrollPlace } from './navigation'
 import OrderEditor from '../pages/jobs/OrderEditor'
 
 const TITLES = {
@@ -97,6 +98,7 @@ export default function Layout({ onSignOut }) {
   const warehouse = a.inFactory ? [] : warehouseLinks(a)
 
   useEffect(() => setMenuOpen(false), [pathname])
+  useScrollPlace()
 
   const route = a.can('route')
   const fresh = route ? data.requests.filter((r) => [NEW, SURVEYED].includes(r.phase)).length : 0
@@ -146,7 +148,7 @@ export default function Layout({ onSignOut }) {
       <div className="main">
         <header className="top">
           <button className="menu-btn" onClick={() => setMenuOpen(!menuOpen)} aria-label="القائمة"><Menu /></button>
-          <h1>{pathname === '/jobs' ? jobsLabel(a) : TITLES[pathname] || 'ميركادو'}</h1>
+          <h1>{pathname.startsWith('/jobs') ? jobsLabel(a) : TITLES[pathname] || 'ميركادو'}</h1>
           {a.canReceive() && (
             <button className="primary" onClick={() => setNewOrder(true)}>
               <Plus size={20} /> طلب جديد

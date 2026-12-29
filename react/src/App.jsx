@@ -25,6 +25,7 @@ import Salaries from './pages/accounts/Salaries'
 import Finance from './pages/accounts/Finance'
 import Moderator from './pages/moderator/Moderator'
 import Board from './pages/board/Board'
+import JobPage from './pages/jobs/JobDetails'
 import Showroom from './showroom/Showroom'
 import Gallery from './showroom/Gallery'
 
@@ -81,6 +82,7 @@ export default function App() {
           <Route path="today" element={<Guard allow={(a) => !a.can('route')}><Today /></Guard>} />
           <Route path="requests" element={<Requests />} />
           <Route path="jobs" element={<Board />} />
+          <Route path="jobs/:code" element={<JobPage />} />
           <Route path="board" element={<Navigate to="/jobs" replace />} />
           {/* تابات الأقسام: مقفولة على موظفين المصنع حتى لو فتحوا اللينك */}
           <Route element={<Guard allow={(a) => !a.inFactory}><Outlet /></Guard>}>

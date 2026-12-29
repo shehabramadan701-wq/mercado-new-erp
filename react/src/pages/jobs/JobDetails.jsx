@@ -1,8 +1,9 @@
-// تفاصيل أمر الشغل — نفس المعلومات القديمة، متقسمة على تبويبات بدل زراير كتير فوق بعض
-import { useEffect, useState } from 'react'
-import { Copy, Pencil, Printer } from 'lucide-react'
+// صفحة الشغلانة: التفاصيل متقسمة على تبويبات بدل زراير كتير فوق بعض
+import { useState } from 'react'
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { ArrowRight, Copy, Pencil, Printer } from 'lucide-react'
 import { Can, useApp } from '../../data/AppContext'
-import { FormModal, Field, Modal, NumberField, Pill, Select, Table, Tabs, Thumb, usePrint } from '../../components/ui'
+import { FormModal, Field, NumberField, Pill, Select, Table, Tabs, Thumb, usePrint } from '../../components/ui'
 import { DONE, cloneJob, log, offerLine, overdue, receiveLine, stageTone, updateLine } from '../../logic/jobs'
 import { matName, getMat, unitName } from '../../logic/inventory'
 import { staffLabel } from '../../logic/access'
@@ -87,7 +88,7 @@ function History({ j }) {
   )
 }
 
-function Items({ j, onEdit, onClose }) {
+function Items({ j, onEdit, onCopied }) {
   const { data, a, save, commit } = useApp()
   const [print, sheet] = usePrint()
   const items = a.myLines(j)
@@ -137,7 +138,7 @@ function Items({ j, onEdit, onClose }) {
       const n = cloneJob(d, d.jobs.find((x) => x.id === j.id), a.user)
       d.jobs.unshift(n)
     }, 'تم إنشاء نسخة من الأوردر')
-    onClose()
+    onCopied()
   }
 
   return (
@@ -309,17 +310,28 @@ function QuoteLine({ j }) {
 
 const STAGE_PART = { 'تصميم': 'design', 'موافقة العميل': 'design', 'إنتاج': 'print', 'تركيب': 'install' }
 
-// المدير بيشوف تاب لكل قسم؛ والموظف بيشوف شغل قسمه على طول من غير تابات
-// start: التاب اللي الشاشة تفتح عليه
-export default function JobDetails({ jobId, start, onClose }) {
+export default function JobPage() {
   const { data, a } = useApp()
+  const { code } = useParams()
+  const j = data.jobs.find((x) => x.code === code)
+  // سلّم الشغل وبقى عند حد تاني: بيرجع لقايمة شغله
+  if (!j || !(a.isVisible(j) || a.accounting())) return <Navigate to="/jobs" replace />
+  return <JobDetails key={j.id} j={j} />
+}
+
+// المدير بيشوف تاب لكل قسم؛ والموظف بيشوف شغل قسمه على طول من غير تابات
+function JobDetails({ j }) {
+  const { a } = useApp()
+  const navigate = useNavigate()
+  const { key } = useLocation()
+  const [params, setParams] = useSearchParams()
   const [editing, setEditing] = useState(false)
   const [changing, setChanging] = useState(false)
-  const j = data.jobs.find((x) => x.id === jobId)
-  const [tab, setTab] = useState(() => start || (j && a.chatAs(j) === 'account' && unreadOf(j, a) ? 'design' : 'follow')) // رسالة جديدة: افتح على الشات
-  const visible = !!j && (a.isVisible(j) || a.accounting())
-  useEffect(() => { if (!visible) onClose() }) // سلّم الشغل وبقى عند حد تاني: الشاشة بتقفل
-  if (!visible) return null
+  const [first] = useState(() => params.get('tab') || (a.chatAs(j) === 'account' && unreadOf(j, a) ? 'design' : 'follow')) // رسالة جديدة: افتح على الشات
+  const [focus] = useState(params.get('tab') === 'design') // جاي من رسالة أو توجيه للمصمم: انزل على الشات
+  const asked = params.get('tab') || first
+  const setTab = (next) => setParams({ tab: next }, { replace: true })
+  const back = () => (key === 'default' ? navigate('/jobs') : navigate(-1))
 
   // شاشة القسم بتظهر لأهله، وللي المدير اداله حركة من حركاتها
   const route = a.can('route')
@@ -327,10 +339,11 @@ export default function JobDetails({ jobId, start, onClose }) {
   let parts = Object.keys(PARTS).filter((k) => mine[k])
   if (!parts.length && a.inStage(j) && STAGE_PART[j.stage]) parts = [STAGE_PART[j.stage]] // قسم جديد مالوش شاشة: بياخد شاشة المرحلة اللي هو فيها
   const tabbed = parts.length > 1
+  const tab = parts.includes(asked) ? asked : 'follow'
   const unread = unreadOf(j, a)
 
   const seen = a.isVisible(j) // الحسابات بتشوف الجزء المالي بس من شغل غيرها
-  const items = seen && <Items j={j} onEdit={() => setEditing(true)} onClose={onClose} />
+  const items = seen && <Items j={j} onEdit={() => setEditing(true)} onCopied={() => navigate('/jobs')} />
   const more = seen && (
     <>
       {(a.isManager || a.can('trackLabor')) && <details className="card"><summary>ساعات التنفيذ</summary><Hours j={j} /></details>}
@@ -340,22 +353,24 @@ export default function JobDetails({ jobId, start, onClose }) {
   )
 
   return (
-    <Modal title={j.title} onClose={onClose}>
-      <div className="row" style={{ marginBottom: 12 }}>
-        <Pill tone={stageTone(j.stage)}>{j.code} · {j.stage}</Pill>
-        <span className="muted">{j.client}</span>
-        <span className="grow" />
-        {a.can('jobEdit') && a.isVisible(j) && <button className="sm" onClick={() => setChanging(true)}>تعديل بيانات الأمر</button>}
-      </div>
+    <div className="job-page">
+      <header>
+        <button onClick={back}><ArrowRight size={20} /> رجوع</button>
+        <div>
+          <h2>{j.title}</h2>
+          <p><span className="code-chip">{j.code}</span> <Pill tone={stageTone(j.stage)}>{j.stage}</Pill> {j.client}</p>
+        </div>
+        {a.can('jobEdit') && a.isVisible(j) && <button onClick={() => setChanging(true)}><Pencil size={18} /> تعديل بيانات الأمر</button>}
+      </header>
       {seen && <HandOver j={j} onDesign={() => setTab('design')} />}
       {route && <QuoteLine j={j} />}
       <Shortages j={j} />
       {tabbed && <Tabs tabs={[['follow', 'ملخص الأمر'], ...parts.map((k) => [k, k === 'design' && unread ? <>{PARTS[k]} <span className="count">{unread}</span></> : PARTS[k]])]} value={tab} onChange={setTab} />}
       {tabbed && tab !== 'follow'
-        ? <Panel j={j} part={tab} focus={start === 'design'} />
-        : <><Brief j={j} />{!tabbed && parts[0] === 'design' && <DesignChat j={j} focus={start === 'design'} />}{items}{!tabbed && parts[0] && <Panel j={j} part={parts[0]} chat={false} />}{more}</>}
+        ? <Panel j={j} part={tab} focus={focus} />
+        : <><Brief j={j} />{!tabbed && parts[0] === 'design' && <DesignChat j={j} focus={focus} />}{items}{!tabbed && parts[0] && <Panel j={j} part={parts[0]} chat={false} />}{more}</>}
       {changing && <JobForm job={j} onClose={() => setChanging(false)} />}
       {editing && <OrderEditor kind="job" recordId={j.id} onClose={() => setEditing(false)} />}
-    </Modal>
+    </div>
   )
 }

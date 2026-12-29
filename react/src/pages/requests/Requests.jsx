@@ -6,7 +6,7 @@ import { askPrice, finishSurvey, jobOf, phaseTone, priced, quoteTotal, repeatReq
 import { ASK_CLIENT, ASK_PRICE, NEW, NO_PRICE, REJECTED, SURVEY, SURVEYED } from '../../logic/phases'
 import { matches, money } from '../../logic/util'
 import OrderEditor from '../jobs/OrderEditor'
-import JobDetails from '../jobs/JobDetails'
+import { useKept, useOpenJob } from '../../components/navigation'
 import QuoteForm from './QuoteForm'
 import { AcceptForm, RouteForm } from './RouteForm'
 import TeamVisits from '../TeamVisits'
@@ -35,6 +35,8 @@ export function QuoteSheet({ r, q, contacts }) {
 export function RequestDetail({ id, onClose }) {
   const { data, a, save, commit } = useApp()
   const [dialog, setDialog] = useState(null)
+  const openJob = useOpenJob()
+  const goTo = (jobId, tab) => { onClose(); openJob(jobId, tab) }
   const [print, sheet] = usePrint()
   const r = data.requests.find((x) => x.id === id)
   if (!r || !a.intakeAccess(r)) return null
@@ -69,7 +71,7 @@ export function RequestDetail({ id, onClose }) {
         {a.can('reqRepeat') && (
           <button onClick={() => { commit((d) => repeatRequest(d, a, d.requests.find((x) => x.id === r.id)), 'تم إنشاء طلب جديد'); onClose() }}>تكرار كطلب جديد</button>
         )}
-        {job && (route || a.accounting()) && <button onClick={() => setDialog('job')}>فتح أمر الشغل {job.code}</button>}
+        {job && (route || a.accounting()) && <button onClick={() => goTo(job.id)}>فتح أمر الشغل {job.code}</button>}
       </div>
 
       <Table head={['الصنف', 'الكمية', 'المواصفات']} rows={priced(data, r).items.map((i) => [i.name, i.qty, i.spec])} />
@@ -94,9 +96,8 @@ export function RequestDetail({ id, onClose }) {
       {dialog === 'quote' && <QuoteForm requestId={r.id} onClose={() => setDialog(null)} onEditItems={job ? null : () => setDialog('edit-quote')} />}
       {dialog === 'edit-quote' && <OrderEditor recordId={r.id} onClose={() => setDialog('quote')} />}
       {dialog === 'edit' && <OrderEditor recordId={r.id} onClose={() => setDialog(null)} />}
-      {dialog === 'route' && <RouteForm r={r} onClose={() => setDialog(null)} onDesign={() => setDialog('chat')} />}
+      {dialog === 'route' && <RouteForm r={r} onClose={() => setDialog(null)} onDesign={(jobId) => goTo(jobId, 'design')} />}
       {dialog === 'confirm' && <AcceptForm r={r} onClose={() => setDialog(null)} />}
-      {['job', 'chat'].includes(dialog) && job && <JobDetails jobId={job.id} start={dialog === 'chat' ? 'design' : undefined} onClose={() => setDialog(null)} />}
       {dialog === 'sheet' && (
         <Modal title="عرض سعر" onClose={() => setDialog(null)}>
           <QuoteSheet r={r} q={q} contacts={data.contacts} />
@@ -111,8 +112,9 @@ export function RequestDetail({ id, onClose }) {
 export default function Requests() {
   const { data, a } = useApp()
   const [open, setOpen] = useState(null)
-  const [query, setQuery] = useState('')
-  const [show, setShow] = useState('all')
+  const openJob = useOpenJob()
+  const [query, setQuery] = useKept('query', '')
+  const [show, setShow] = useKept('show', 'all')
   const route = a.can('route')
   const mine = data.requests.filter(a.intakeAccess)
   const groups = {
@@ -146,9 +148,8 @@ export default function Requests() {
         />
       </Card>
       {open && !open.type && <RequestDetail id={open.id} onClose={() => setOpen(null)} />}
-      {open?.type === 'route' && <RouteForm r={request} onClose={() => setOpen(null)} onDesign={(job) => setOpen({ type: 'chat', job })} />}
+      {open?.type === 'route' && <RouteForm r={request} onClose={() => setOpen(null)} onDesign={(job) => openJob(job, 'design')} />}
       {open?.type === 'accept' && <AcceptForm r={request} onClose={() => setOpen(null)} />}
-      {open?.type === 'chat' && <JobDetails jobId={open.job} start="design" onClose={() => setOpen(null)} />}
     </>
   )
 }

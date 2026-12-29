@@ -10,13 +10,13 @@ import { books, latestPeriod, monthResult, monthSpent, reportRows } from '../log
 import { day, money, monthOf } from '../logic/util'
 import { JobsTable } from './jobs/Jobs'
 import { ProfitModal, Signed } from './accounts/JobProfits'
-import JobDetails from './jobs/JobDetails'
+import { useOpenJob } from '../components/navigation'
 
 export default function Overview() {
   const { data, a } = useApp()
   const [profit, setProfit] = useState(null)
   const [period, setPeriod] = useState(() => latestPeriod(data, monthOf(day())))
-  const [open, setOpen] = useState(null)
+  const openJob = useOpenJob()
   const r = monthResult(data, period)
   const plan = books(data).plans?.[period] || {}
   const { jobs } = data
@@ -94,10 +94,9 @@ export default function Overview() {
         </Card>
       </div>
       <Card title="أقرب التسليمات" actions={<Link className="btn" to="/jobs">كل الأوامر ←</Link>}>
-        <JobsTable jobs={opened.sort((x, y) => x.due.localeCompare(y.due)).slice(0, 6)} onOpen={setOpen} />
+        <JobsTable jobs={opened.sort((x, y) => x.due.localeCompare(y.due)).slice(0, 6)} onOpen={(id) => openJob(id)} />
       </Card>
       {profit && <ProfitModal jobId={profit} onClose={() => setProfit(null)} />}
-      {open && <JobDetails jobId={open} onClose={() => setOpen(null)} />}
     </>
   )
 }

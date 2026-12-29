@@ -1,18 +1,17 @@
 // شغل اليوم: الأصناف المفتوحة حسب أقرب تسليم + اللي محوّل ليك
-import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../data/AppContext'
 import { Card, Pill, Table } from '../components/ui'
 import { DONE, receiveLine, stageTone } from '../logic/jobs'
 import { day } from '../logic/util'
-import JobDetails from './jobs/JobDetails'
+import { useOpenJob } from '../components/navigation'
 import { WorkButton } from './jobs/HandOver'
 import TeamVisits from './TeamVisits'
 import NewMessages from './jobs/NewMessages'
 
 export default function Today() {
   const { data, a, save } = useApp()
-  const [open, setOpen] = useState(null)
+  const openJob = useOpenJob()
   const navigate = useNavigate()
   const waiting = data.jobs.filter((j) => a.canTake(j))
   const rows = data.jobs.filter((j) => !j.waiting)
@@ -30,7 +29,7 @@ export default function Today() {
       : d === today ? <span className="badge warn nowrap">النهارده</span>
         : <span className="nowrap">{d}</span>)
 
-  const openChat = (id) => (a.isVisible(data.jobs.find((j) => j.id === id)) ? setOpen({ id, start: 'design' }) : navigate('/jobs'))
+  const openChat = (id) => (a.isVisible(data.jobs.find((j) => j.id === id)) ? openJob(id, 'design') : navigate('/jobs'))
   return (
     <>
       <NewMessages onOpen={openChat} />
@@ -45,7 +44,7 @@ export default function Today() {
         <Card title="شغل مستني استلام">
           <Table className="pretty" head={['الأوردر', 'الشغلانة', 'العميل', 'المرحلة', 'التسليم', '']}
             rows={waiting.map((j) => [j.code, <b className="item-name">{j.title}</b>, j.client, <Pill tone={stageTone(j.stage)}>{j.stage}</Pill>, due(j.due),
-              <div className="row tight"><WorkButton key={j.id} j={j} /><button className="sm" onClick={() => setOpen({ id: j.id })}>فتح</button></div>])} />
+              <div className="row tight"><WorkButton key={j.id} j={j} /><button className="sm" onClick={() => openJob(j.id)}>فتح</button></div>])} />
         </Card>
       )}
       {incoming.length > 0 && (
@@ -70,10 +69,9 @@ export default function Today() {
             due(i.due),
             <Pill key="s" tone={stageTone(i.stage)}>{i.stage}</Pill>,
             i.block ? <span key="b" className="text-bad">{i.block}</span> : <span key="b" className="muted">—</span>,
-            <button key="o" className="sm" onClick={() => setOpen({ id: j.id })}>فتح الأوردر</button>,
+            <button key="o" className="sm" onClick={() => openJob(j.id)}>فتح الأوردر</button>,
           ])} />
       </Card>
-      {open && <JobDetails jobId={open.id} start={open.start} onClose={() => setOpen(null)} />}
     </>
   )
 }

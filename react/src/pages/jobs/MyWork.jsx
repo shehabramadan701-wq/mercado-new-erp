@@ -11,7 +11,7 @@ import { WorkButton } from './HandOver'
 import DesignChat from './DesignChat'
 import NewMessages from './NewMessages'
 import { messagesOf, unreadOf } from '../../logic/chat'
-import JobDetails from './JobDetails'
+import { useKept, useOpenJob } from '../../components/navigation'
 import JobForm from './JobForm'
 import AccountsDesk from '../accounts/AccountsDesk'
 
@@ -52,9 +52,9 @@ export default function MyWork() {
 
 function TeamWork() {
   const { data, a } = useApp()
-  const [open, setOpen] = useState(null)
+  const openJob = useOpenJob()
   const [adding, setAdding] = useState(false)
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useKept('query', '')
   const [chat, setChat] = useState(null)
 
   const byDue = (x, y) => x.due.localeCompare(y.due)
@@ -69,12 +69,12 @@ function TeamWork() {
   const box = (title, tone, list, empty) => (
     <section className={'card work-box ' + tone}>
       <h2>{title} <span>{list.length}</span></h2>
-      {list.length ? <div className="work-grid-cards">{list.map((j) => <WorkCard key={j.id} j={j} onOpen={() => setOpen({ id: j.id })} />)}</div> : <p className="empty">{empty}</p>}
+      {list.length ? <div className="work-grid-cards">{list.map((j) => <WorkCard key={j.id} j={j} onOpen={() => openJob(j.id)} />)}</div> : <p className="empty">{empty}</p>}
     </section>
   )
 
   // شغل عنده بيفتح الشغلانة، واللي سلّمه بيفتح الشات بس
-  const openChat = (id) => (a.isVisible(data.jobs.find((j) => j.id === id)) ? setOpen({ id, start: 'design' }) : setChat(id))
+  const openChat = (id) => (a.isVisible(data.jobs.find((j) => j.id === id)) ? openJob(id, 'design') : setChat(id))
   return (
     <>
       <NewMessages onOpen={openChat} />
@@ -100,10 +100,9 @@ function TeamWork() {
       {others.length > 0 && (
         <Card title="شغل القسم كله">
           <div className="toolbar"><input type="search" placeholder="ابحث بالعميل أو رقم الأمر" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="بحث في الأوامر" /></div>
-          <JobsTable jobs={found} onOpen={(id) => setOpen({ id })} />
+          <JobsTable jobs={found} onOpen={(id) => openJob(id)} />
         </Card>
       )}
-      {open && <JobDetails jobId={open.id} start={open.start} onClose={() => setOpen(null)} />}
       {adding && <JobForm onClose={() => setAdding(false)} />}
     </>
   )

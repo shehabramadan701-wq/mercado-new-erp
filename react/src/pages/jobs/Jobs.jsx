@@ -4,7 +4,7 @@ import { useApp } from '../../data/AppContext'
 import { Card, Pill, Progress, Table } from '../../components/ui'
 import { overdue, progressOf, stageTone } from '../../logic/jobs'
 import { matches } from '../../logic/util'
-import JobDetails from './JobDetails'
+import { useKept, useOpenJob } from '../../components/navigation'
 import JobForm from './JobForm'
 
 export function JobsTable({ jobs, onOpen }) {
@@ -26,8 +26,8 @@ export function JobsTable({ jobs, onOpen }) {
 
 export default function Design() {
   const { a } = useApp()
-  const [query, setQuery] = useState('')
-  const [open, setOpen] = useState(null)
+  const [query, setQuery] = useKept('query', '')
+  const openJob = useOpenJob()
   const [adding, setAdding] = useState(false)
 
   const jobs = a.visibleJobs()
@@ -40,8 +40,7 @@ export default function Design() {
       <div className="toolbar">
         <input type="search" placeholder="ابحث بالعميل أو رقم الأمر" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="بحث في الأوامر" />
       </div>
-      <JobsTable jobs={jobs} onOpen={setOpen} />
-      {open && <JobDetails jobId={open} onClose={() => setOpen(null)} />}
+      <JobsTable jobs={jobs} onOpen={(id) => openJob(id)} />
       {adding && <JobForm onClose={() => setAdding(false)} />}
     </Card>
   )
