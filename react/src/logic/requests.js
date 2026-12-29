@@ -2,7 +2,7 @@
 // معاينة، أو عرض سعر الأول، أو بروفة من المصمم، أو الشغل يبدأ والسعر بعدين
 import { check, day, newId, nextCode, round } from './util'
 import { clientCredit, withCredit } from './credit'
-import { DONE, coordinator, log, newJobCode } from './jobs'
+import { DONE, PRICE, coordinator, log, newJobCode, stepsOf } from './jobs'
 import { holdWork, transferWork } from './workshop'
 import { AGREED, ASK_CLIENT, ASK_PRICE, NEW, NO_PRICE, REJECTED, SURVEY, SURVEYED } from './phases'
 import { estimate, getMat, applyNeeds } from './inventory'
@@ -125,6 +125,8 @@ export const priced = (d, r) => ({ ...r, items: jobOf(d, r)?.items || r.items })
 
 export function issueQuote(d, r, by, { rows, fees, valid, terms }) {
   check(valid >= day(), 'راجع تاريخ العرض')
+  const empty = rows.find((x) => !(x.price > 0))
+  check(!empty, 'اكتب سعر ' + empty?.name)
   const credit = clientCredit(d, r.client)
   rows = creditRows(rows, credit)
   fees = creditFees(fees, credit)
@@ -142,7 +144,7 @@ export function issueQuote(d, r, by, { rows, fees, valid, terms }) {
 
 // أمر شغل من الطلب، ورايح على طول للقسم اللي الأكاونت مانجر اختاره
 const ONLY_ROUTE = 'توجيه الشغل للأكاونت مانجر أو المدير بس'
-function openJob(d, r, a, { to, person, note }) {
+function openJob(d, r, a, way) {
   check(a.can('route'), ONLY_ROUTE)
   check(!r.jobId, 'الطلب ليه أمر شغل بالفعل')
   const { quotes, phase, ...copy } = structuredClone(r)
@@ -154,7 +156,7 @@ function openJob(d, r, a, { to, person, note }) {
   }
   for (const i of j.items) Object.assign(i, { owner, stage: 'جديد', price: 0, unitCost: 0, delivered: 0 })
   log(j, a.user, 'أمر شغل من الطلب ' + r.code)
-  transferWork(d, j, a, { to, person, note })
+  transferWork(d, j, a, way)
   r.jobId = j.id
   d.jobs.unshift(j)
   return j
@@ -165,8 +167,9 @@ const setNeeds = (d, j, by) => {
 }
 
 // الشغل يبدأ قبل عرض السعر: بروفة من المصمم، أو شركة قالت خلّصوا وبعدين السعر
-export function startWork(d, r, a, { to, person, note, price }) {
-  const j = openJob(d, r, a, { to, person, note })
+export function startWork(d, r, a, { price, ...way }) {
+  const { to } = way
+  const j = openJob(d, r, a, way)
   if (to !== 'تصميم') setNeeds(d, j, a.user)
   if (![ASK_PRICE, ASK_CLIENT].includes(r.phase)) r.phase = price ? ASK_PRICE : NO_PRICE
   log(r, a.user, 'بدأ الشغل قبل عرض السعر · ' + j.code + ' · ' + to)
@@ -180,7 +183,7 @@ export function askPrice(r, a, text = 'اتبعت للحسابات لعرض ال
 
 // ---------- توجيه شغلانة شغالة بالفعل (في التصميم أو موافقة العميل) ----------
 // الأمر اللي اتفتح من غير طلب بيتعمله طلب عشان يمشي عليه عرض السعر والمعاينة
-function requestFor(d, j, a) {
+export function requestFor(d, j, a) {
   const found = d.requests.find((r) => r.jobId === j.id)
   if (found) return found
   const r = {
@@ -210,7 +213,7 @@ export function surveyJob(d, j, a, f) {
 }
 
 // العميل وافق على عرض السعر: بيتفتح أمر الشغل، أو السعر بينزل على الأمر اللي شغال
-export function acceptQuote(d, r, a, { client, image, to, person, note }) {
+export function acceptQuote(d, r, a, { client, image, ...way }) {
   check(a.can('route'), ONLY_ROUTE)
   check(r.phase === ASK_CLIENT, 'الطلب مش بانتظار رد العميل')
   check(client, 'اكتب اسم اللي وافق')
@@ -219,7 +222,7 @@ export function acceptQuote(d, r, a, { client, image, to, person, note }) {
   const q = r.quotes.at(-1)
   check(q && q.valid >= day(), 'راجع صلاحية العرض')
   if (q.componentSnapshot) check(q.componentSnapshot === componentSnapshot(priced(d, r)), 'المواصفات اتغيرت بعد التسعير؛ أصدر عرضًا محدثًا قبل الاعتماد')
-  const j = running || openJob(d, r, a, { to, person, note })
+  const j = running || openJob(d, r, a, way)
   if (image) r.acceptanceImage = image
   j.items.forEach((i, k) => {
     const row = q.rows.find((x) => x.lineId && x.lineId === i.lineId) || q.rows[k]
@@ -231,6 +234,7 @@ export function acceptQuote(d, r, a, { client, image, to, person, note }) {
   const kept = r.acceptedBy ? (j.charges || []).filter((c) => !old.some((x) => x.name === c.name && x.sale === c.sale && x.cost === c.cost)) : j.charges || []
   j.charges = [...kept, ...(q.fees || []).map((f) => ({ ...f, qty: 1 }))]
   log(j, a.user, 'اعتماد ' + q.number + ' بواسطة العميل ' + client)
+  j.steps = { ...stepsOf(j), [PRICE]: { by: a.user, at: day() } }
   r.phase = AGREED
   r.acceptedBy = client
   log(r, a.user, 'تسجيل موافقة ' + client + ' على عرض السعر')

@@ -1,11 +1,10 @@
 // صفحة الشغلانة: التفاصيل متقسمة على تبويبات بدل زراير كتير فوق بعض
 import { useState } from 'react'
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowRight, Copy, Pencil, Printer } from 'lucide-react'
+import { ArrowRight, Copy, MessageCircle, Pencil, Printer } from 'lucide-react'
 import { Can, useApp } from '../../data/AppContext'
 import { FormModal, Field, NumberField, Pill, Select, Table, Tabs, Thumb, usePrint } from '../../components/ui'
-import { DONE, cloneJob, log, offerLine, overdue, receiveLine, stageTone, updateLine } from '../../logic/jobs'
-import { matName, getMat, unitName } from '../../logic/inventory'
+import { DONE, MAKE, PRICE, STAGES, cloneJob, log, offerLine, overdue, receiveLine, stageName, stageTone, updateLine } from '../../logic/jobs'
 import { staffLabel } from '../../logic/access'
 import { day, dateTime, isImage, money, newId } from '../../logic/util'
 import OrderEditor from './OrderEditor'
@@ -20,8 +19,12 @@ import DesignChat from './DesignChat'
 import { unreadOf } from '../../logic/chat'
 import { RequestDetail } from '../requests/Requests'
 import { holderOf } from '../../logic/workshop'
-import { phaseTone } from '../../logic/requests'
-import { AGREED, SURVEY } from '../../logic/phases'
+import { phaseTone, requestFor } from '../../logic/requests'
+import { AGREED, ASK_PRICE, NO_PRICE, SURVEY } from '../../logic/phases'
+import { jobRevenue } from '../../logic/reports'
+import { inboxRole } from '../../logic/inbox'
+import QuoteForm from '../requests/QuoteForm'
+import { DesignFiles, PrintButtons, ReceiptCard } from './JobSheet'
 
 const isLate = (due) => due && due < day()
 
@@ -30,7 +33,7 @@ function Brief({ j }) {
   const owner = data.staff.find((p) => p.name === j.owner)?.displayName || j.owner
   return (
     <dl className="facts">
-      {[['التسليم', <bdi className={overdue(j) ? 'text-bad' : ''}>{j.due}</bdi>], ['الكمية', j.quantity], ['المقاس', j.size], ['الخامة', j.material], ['عند', holderOf(j, owner)]].filter(([, v]) => v).map(([k, v]) => (
+      {[['التسليم', <bdi className={overdue(j) ? 'text-bad' : ''}>{j.due}</bdi>], ['الكمية', j.quantity], ['المقاس', j.size], ['الخامة', j.material], ['مكان التنفيذ', j.stage === MAKE && [j.place, ...(j.machines || [])].filter(Boolean).join(' · ')], ['عند', holderOf(j, owner)]].filter(([, v]) => v).map(([k, v]) => (
         <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
       ))}
       {j.notes && <div className="wide"><dt>المطلوب</dt><dd>{j.notes}</dd></div>}
@@ -92,31 +95,11 @@ function Items({ j, onEdit, onCopied }) {
   const { data, a, save, commit } = useApp()
   const [print, sheet] = usePrint()
   const items = a.myLines(j)
-  const [dept, setDept] = useState('')
   const [lineIndex, setLineIndex] = useState(0)
   const [handoff, setHandoff] = useState({ index: 0, to: '' })
-  const teams = [...new Set(items.flatMap((i) => data.staff.find((p) => p.name === i.owner)?.depts || []))]
   const realIndex = (i) => j.items.indexOf(i)
   const line = items[lineIndex]
   const mine = j.items.map((i, k) => ({ i, k })).filter(({ i }) => i.pending === a.user)
-
-  function printJob() {
-    const printed = items.filter((i) => !dept || data.staff.find((p) => p.name === i.owner)?.depts.includes(dept))
-    const needs = data.inventory.needs.filter((n) => n.job === j.id && !n.closed)
-    print('أمر شغل ' + j.code + ' · ' + j.client, (
-      <>
-        <Table head={['الصنف', 'الكمية', 'المواصفات', 'المسؤول', 'التسليم', 'التصميم ومكان ومستلم التسليم']}
-          rows={printed.map((i) => [i.name, i.qty, i.spec, i.owner, i.due, [i.design, i.address || j.address, i.receiver].filter(Boolean).join(' · ')])} />
-        {needs.length > 0 && (
-          <>
-            <h3>احتياجات الخامات</h3>
-            <Table head={['الخامة بمواصفاتها', 'المطلوب', 'الوحدة', 'ملاحظات']} rows={needs.map((n) => [matName(getMat(data, n.material)), n.qty, unitName(getMat(data, n.material)), n.note])} />
-          </>
-        )}
-        <p>توقيع المنفّذ __________________　 توقيع المستلم __________________</p>
-      </>
-    ))
-  }
 
   function printClientCopy() {
     print('تفاصيل منتجات العميل', (
@@ -152,13 +135,7 @@ function Items({ j, onEdit, onCopied }) {
       <LineCards j={j} items={items} />
       <div className="line-actions">
         {a.editableOrder(j) && <button onClick={onEdit}><Pencil size={16} /> {a.isManager ? 'إدارة الأصناف' : 'تعديل الأصناف'}</button>}
-        {teams.length > 1 && (
-          <select value={dept} onChange={(e) => setDept(e.target.value)} style={{ width: 'auto' }} aria-label="قسم الطباعة">
-            <option value="">كل الأقسام</option>
-            {teams.map((t) => <option key={t}>{t}</option>)}
-          </select>
-        )}
-        <Can k="jobPrint"><button onClick={printJob}><Printer size={16} /> طباعة أمر الشغل</button></Can>
+        <PrintButtons j={j} />
         <Can k="clientCopy"><button onClick={printClientCopy}><Printer size={16} /> نسخة العميل</button></Can>
         {a.can('jobCopy') && <button onClick={duplicate}><Copy size={16} /> تكرار الأوردر</button>}
       </div>
@@ -284,26 +261,31 @@ function Panel({ j, part, chat = true, focus }) {
           <Workshop j={j} part="design" />
           <OpsFile j={j} part="design" />
         </details>
-      ) : <><Workshop key={part} j={j} part={part} /><OpsFile j={j} part={part} /></>}
+      ) : <><DesignFiles j={j} /><Workshop key={part} j={j} part={part} /><OpsFile j={j} part={part} /></>}
       {materials}
     </>
   )
 }
 
-const PARTS = { design: 'التصميم', print: 'المطبعة', install: 'التركيبات', accounts: 'الحسابات' }
-// عرض السعر ماشي لوحده، فممكن يتأخر عن الشغل
+const PARTS = { design: 'التصميم', print: 'المطبعة والورشة', install: 'التركيبات', accounts: 'الحسابات' }
+// عرض السعر ماشي لوحده، فممكن يتأخر عن الشغل. ولو الشغل بدأ من غير سعر بيفضل ظاهر هنا لحد ما يتعمل
 function QuoteLine({ j }) {
-  const { data } = useApp()
-  const [open, setOpen] = useState(false)
+  const { data, a, commit } = useApp()
+  const [open, setOpen] = useState('')
   const r = data.requests.find((x) => x.jobId === j.id)
-  if (!r) return null
-  const s = r.survey
+  const late = STAGES.indexOf(j.stage) > STAGES.indexOf(PRICE) && !j.closing && (r ? [NO_PRICE, ASK_PRICE].includes(r.phase) : !(jobRevenue(j) > 0))
+  if (!r && !late) return null
+  const s = r?.survey
+  const quote = () => { if (!r) commit((d) => requestFor(d, d.jobs.find((x) => x.id === j.id), a)); setOpen('quote') }
   return (
-    <div className="notice row">
-      <span>{r.phase === SURVEY ? 'المعاينة مع ' + s.owner + ' يوم ' + s.date : 'عرض السعر'}</span> <Pill tone={phaseTone(r.phase)}>{r.phase === AGREED ? 'العميل وافق عليه' : r.phase}</Pill>
-      <span className="grow" /><button className="sm" onClick={() => setOpen(true)}>فتح الطلب {r.code}</button>
+    <div className={'notice row' + (late ? ' warn' : '')}>
+      <span>{!r || late ? 'الشغل ماشي من غير سعر متفق عليه' : r.phase === SURVEY ? 'المعاينة مع ' + s.owner + ' يوم ' + s.date : 'عرض السعر'}</span> {r && <Pill tone={phaseTone(r.phase)}>{r.phase === AGREED ? 'العميل وافق عليه' : r.phase}</Pill>}
+      <span className="grow" />
+      {late && <button className="sm primary" onClick={quote}>اعمل عرض السعر</button>}
+      {r && <button className="sm" onClick={() => setOpen('request')}>فتح الطلب {r.code}</button>}
       {s?.dimensions && <span className="full-row">نتيجة المعاينة: {[s.dimensions, s.surface, s.notes].filter(Boolean).join(' · ')}</span>}
-      {open && <RequestDetail id={r.id} onClose={() => setOpen(false)} />}
+      {open === 'request' && <RequestDetail id={r.id} onClose={() => setOpen('')} />}
+      {open === 'quote' && r && <QuoteForm requestId={r.id} onClose={() => setOpen('')} onDone={() => setOpen('request')} />}
     </div>
   )
 }
@@ -335,7 +317,7 @@ function JobDetails({ j }) {
 
   // شاشة القسم بتظهر لأهله، وللي المدير اداله حركة من حركاتها
   const route = a.can('route')
-  const mine = { design: route || a.canDesign(), print: route || a.inDept('المطبعة') || a.any(['wRedo', 'wTime']), install: route || a.inDept('التركيبات') || a.any(['wPack', 'wDeliver', 'visitBook']), accounts: a.accounting() }
+  const mine = { design: route || a.canDesign(), print: route || a.inDept('المطبعة') || a.inDept('الورشة') || a.any(['wRedo', 'wTime']), install: route || a.inDept('التركيبات') || a.any(['wPack', 'wDeliver', 'visitBook']), accounts: a.accounting() }
   let parts = Object.keys(PARTS).filter((k) => mine[k])
   if (!parts.length && a.inStage(j) && STAGE_PART[j.stage]) parts = [STAGE_PART[j.stage]] // قسم جديد مالوش شاشة: بياخد شاشة المرحلة اللي هو فيها
   const tabbed = parts.length > 1
@@ -358,11 +340,13 @@ function JobDetails({ j }) {
         <button onClick={back}><ArrowRight size={20} /> رجوع</button>
         <div>
           <h2>{j.title}</h2>
-          <p><span className="code-chip">{j.code}</span> <Pill tone={stageTone(j.stage)}>{j.stage}</Pill> {j.client}</p>
+          <p><span className="code-chip">{j.code}</span> <Pill tone={stageTone(j.stage)}>{stageName(j)}</Pill> {j.client}</p>
         </div>
+        {['account', 'staff'].includes(inboxRole(a)) && <button onClick={() => navigate('/messages?job=' + j.code + (route && j.owner !== a.user ? '&with=' + encodeURIComponent(j.owner) : ''))}><MessageCircle size={18} /> {route ? 'رسالة عن الشغلانة' : 'اسأل الأكاونت مانجر'}</button>}
         {a.can('jobEdit') && a.isVisible(j) && <button onClick={() => setChanging(true)}><Pencil size={18} /> تعديل بيانات الأمر</button>}
       </header>
       {seen && <HandOver j={j} onDesign={() => setTab('design')} />}
+      <ReceiptCard j={j} />
       {route && <QuoteLine j={j} />}
       <Shortages j={j} />
       {tabbed && <Tabs tabs={[['follow', 'ملخص الأمر'], ...parts.map((k) => [k, k === 'design' && unread ? <>{PARTS[k]} <span className="count">{unread}</span></> : PARTS[k]])]} value={tab} onChange={setTab} />}

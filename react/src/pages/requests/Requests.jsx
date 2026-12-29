@@ -1,43 +1,24 @@
 // طلبات العملاء والمعاينات
 import { useState } from 'react'
 import { useApp } from '../../data/AppContext'
-import { Card, Field, FormModal, Modal, Pill, Table, Thumb, usePrint } from '../../components/ui'
-import { askPrice, finishSurvey, jobOf, phaseTone, priced, quoteTotal, repeatRequest, setPhase } from '../../logic/requests'
+import { Card, Field, FormModal, Modal, Pill, Table, Thumb } from '../../components/ui'
+import { askPrice, finishSurvey, jobOf, phaseTone, priced, repeatRequest, setPhase } from '../../logic/requests'
 import { ASK_CLIENT, ASK_PRICE, NEW, NO_PRICE, REJECTED, SURVEY, SURVEYED } from '../../logic/phases'
-import { matches, money } from '../../logic/util'
+import { matches } from '../../logic/util'
 import OrderEditor from '../jobs/OrderEditor'
 import { useKept, useOpenJob } from '../../components/navigation'
 import QuoteForm from './QuoteForm'
+import QuotePaper from './QuotePaper'
 import { AcceptForm, RouteForm } from './RouteForm'
 import TeamVisits from '../TeamVisits'
 
 const isNew = (r) => [NEW, SURVEYED].includes(r.phase)
-
-export function QuoteSheet({ r, q, contacts }) {
-  const card = contacts.find((c) => c.name === r.client)
-  const person = card?.people?.find((p) => p.id === (q.contactId ?? r.contactId))
-  return (
-    <>
-      <p>{[r.client, person?.name].filter(Boolean).join(' · ')} · {q.number} · صالح حتى {q.valid}</p>
-      <Table
-        head={['المنتج ومواصفاته', 'عدد', 'الوحدة', 'الإجمالي']}
-        rows={[
-          ...q.rows.map((i) => [<><Thumb src={i.pic} /> {i.name}<br /><small>{i.spec}</small></>, i.qty, money(i.price), money(i.price * i.qty)]),
-          ...(q.fees || []).filter((f) => f.sale).map((f) => [f.name, '١', money(f.sale), money(f.sale)]),
-        ]}
-      />
-      <h3>الإجمالي {money(quoteTotal(q))} جنيه</h3>
-      <p>{q.terms}</p>
-    </>
-  )
-}
 
 export function RequestDetail({ id, onClose }) {
   const { data, a, save, commit } = useApp()
   const [dialog, setDialog] = useState(null)
   const openJob = useOpenJob()
   const goTo = (jobId, tab) => { onClose(); openJob(jobId, tab) }
-  const [print, sheet] = usePrint()
   const r = data.requests.find((x) => x.id === id)
   if (!r || !a.intakeAccess(r)) return null
   const q = r.quotes.at(-1)
@@ -55,9 +36,9 @@ export function RequestDetail({ id, onClose }) {
 
       <div className="actions">
         {route && fresh && <button className="primary" onClick={() => setDialog('route')}>وجّه الطلب</button>}
-        {route && r.phase === NO_PRICE && <button className="primary" onClick={() => save((d) => askPrice(d.requests.find((x) => x.id === r.id), a), 'اتبعت للحسابات')}>ابعت للحسابات لعرض السعر</button>}
+        {route && r.phase === NO_PRICE && <button onClick={() => save((d) => askPrice(d.requests.find((x) => x.id === r.id), a), 'اتبعت للحسابات')}>ابعت للحسابات لعرض السعر</button>}
         {r.phase === SURVEY && (s?.owner === a.user || route) && a.can('surveyResult') && <button className="primary" onClick={() => setDialog('result')}>تسجيل نتيجة المعاينة</button>}
-        {r.phase === ASK_PRICE && a.can('accountQuote') && <button className="primary" onClick={() => setDialog('quote')}>إعداد عرض سعر</button>}
+        {(r.phase === ASK_PRICE || (route && [NEW, SURVEYED, NO_PRICE].includes(r.phase))) && a.canQuote() && <button className={r.phase === ASK_PRICE ? 'primary' : ''} onClick={() => setDialog('quote')}>اعمل عرض السعر</button>}
         {r.phase === ASK_CLIENT && route && (
           <>
             <button className="primary" onClick={() => setDialog('confirm')}>العميل وافق على العرض</button>
@@ -66,7 +47,7 @@ export function RequestDetail({ id, onClose }) {
           </>
         )}
         {route && !job && [ASK_PRICE, ASK_CLIENT].includes(r.phase) && <button onClick={() => setDialog('route')}>ابدأ الشغل من غير ما تستنى السعر</button>}
-        {q && a.can('quotePrint') && <button onClick={() => setDialog('sheet')}>معاينة وطباعة عرض العميل</button>}
+        {q && a.can('quotePrint') && <button onClick={() => setDialog('sheet')}>افتح عرض السعر: طباعة أو واتساب</button>}
         {!r.jobId && a.can('reqEdit') && <button onClick={() => setDialog('edit')}>تعديل البنود واختيار الماركة والتشطيب</button>}
         {a.can('reqRepeat') && (
           <button onClick={() => { commit((d) => repeatRequest(d, a, d.requests.find((x) => x.id === r.id)), 'تم إنشاء طلب جديد'); onClose() }}>تكرار كطلب جديد</button>
@@ -93,18 +74,12 @@ export function RequestDetail({ id, onClose }) {
           <Field label="ملاحظات التركيب والكهرباء" name="notes" full />
         </FormModal>
       )}
-      {dialog === 'quote' && <QuoteForm requestId={r.id} onClose={() => setDialog(null)} onEditItems={job ? null : () => setDialog('edit-quote')} />}
+      {dialog === 'quote' && <QuoteForm requestId={r.id} onClose={() => setDialog(null)} onDone={() => setDialog('sheet')} onEditItems={job ? null : () => setDialog('edit-quote')} />}
       {dialog === 'edit-quote' && <OrderEditor recordId={r.id} onClose={() => setDialog('quote')} />}
       {dialog === 'edit' && <OrderEditor recordId={r.id} onClose={() => setDialog(null)} />}
       {dialog === 'route' && <RouteForm r={r} onClose={() => setDialog(null)} onDesign={(jobId) => goTo(jobId, 'design')} />}
       {dialog === 'confirm' && <AcceptForm r={r} onClose={() => setDialog(null)} />}
-      {dialog === 'sheet' && (
-        <Modal title="عرض سعر" onClose={() => setDialog(null)}>
-          <QuoteSheet r={r} q={q} contacts={data.contacts} />
-          <div className="actions"><button className="primary" onClick={() => print('عرض سعر', <QuoteSheet r={r} q={q} contacts={data.contacts} />)}>طباعة أو حفظ PDF</button></div>
-        </Modal>
-      )}
-      {sheet}
+      {dialog === 'sheet' && <QuotePaper r={r} onClose={() => setDialog(null)} />}
     </Modal>
   )
 }

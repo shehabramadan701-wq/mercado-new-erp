@@ -1,131 +1,116 @@
-// أوامر الشغل عند الحسابات: اللي محتاج عرض سعر، اللي اتسلّم ومحتاج فاتورة، واللي مستني تحصيل
+// أول صفحة في الحسابات: المطلوب النهارده بالترتيب، وكل سطر زراره جنبه
 import { useState } from 'react'
-import { CalendarDays } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Check as Tick, X } from 'lucide-react'
 import { useApp } from '../../data/AppContext'
-import { Pill, Table } from '../../components/ui'
-import { DONE, STAGES } from '../../logic/jobs'
+import { Card, usePage } from '../../components/ui'
+import { DONE } from '../../logic/jobs'
 import { bookMoney, collectionRows, invoiceDocs, total } from '../../logic/books'
-import { jobRevenue } from '../../logic/reports'
-import { clientCredit, jobCredit } from '../../logic/credit'
-import { matches } from '../../logic/util'
-import { jobOf, phaseTone } from '../../logic/requests'
+import { books, jobRevenue } from '../../logic/reports'
+import { expensesOf, jobProfit } from '../../logic/profit'
+import { jobCredit } from '../../logic/credit'
+import { day, matches, monthOf } from '../../logic/util'
 import { ASK_PRICE } from '../../logic/phases'
+import { daysFrom, daysText, owed, unpriced } from '../../logic/watch'
 import { ProfitModal } from './JobProfits'
 import QuoteForm from '../requests/QuoteForm'
 import { RequestDetail } from '../requests/Requests'
-import { WorkCard, myJobs } from '../jobs/MyWork'
 import { useKept, useOpenJob } from '../../components/navigation'
-import JobForm from '../jobs/JobForm'
 import { CollectionDetail, InvoiceForm } from './Collections'
+import { ExpenseForm } from './Expenses'
 import { CreditPill } from './Terms'
 
-function MoneyCard({ tone, code, title, client, credit, value, note, late, children }) {
+function Line({ code, title, sub, value, note, late, children }) {
   return (
-    <article className={'work-card ' + tone}>
-      <div className="job-card">
-        <span className="job-top"><span className="code-chip">{code}</span><CreditPill credit={credit} /></span>
-        <b>{title}</b>
-        <span className="muted">{client}</span>
-        <strong className="money">{bookMoney(value)}</strong>
-        <span className={late ? 'text-bad' : 'muted'}>{note}</span>
-      </div>
-      <footer>{children}</footer>
-    </article>
+    <div className="desk-line">
+      <span className="code-chip">{code}</span>
+      <span className="grow"><b>{title}</b><small>{sub}</small></span>
+      <span className="desk-value">{value !== undefined && <b>{bookMoney(value)}</b>}{note && <small className={late ? 'text-bad' : ''}>{note}</small>}</span>
+      <span className="row tight">{children}</span>
+    </div>
   )
 }
 
-function RequestCard({ r, code, children }) {
+function Step({ n, title, hint, list, empty, children }) {
+  const { shown, pager } = usePage(list, 5)
   return (
-    <article className="work-card info">
-      <div className="job-card">
-        <span className="job-top"><span className="code-chip">{r.code}</span><Pill tone={phaseTone(r.phase)}>{r.phase}</Pill></span>
-        <b>{r.title}</b>
-        <span className="muted">{r.client} · {r.items.length === 1 ? r.items[0].qty + ' قطعة' : r.items.length + ' أصناف'}</span>
-        <span className="job-meta"><span><CalendarDays size={15} /> التسليم <bdi>{r.due}</bdi></span>{code && <span className="muted">الأمر <bdi>{code}</bdi></span>}</span>
-      </div>
-      <footer>{children}</footer>
-    </article>
+    <Card title={<><i className={'step-no' + (list.length ? '' : ' ok')}>{list.length ? n : <Tick size={18} />}</i> {title} {list.length > 0 && <span className="badge brand">{list.length}</span>}</>}>
+      {list.length > 0 ? <><p className="hint">{hint}</p>{shown.map(children)}{pager}</> : <p className="hint">{empty}</p>}
+    </Card>
   )
 }
+
+const Done = ({ ok, children }) => <span className={'badge ' + (ok ? 'ok' : 'bad')}>{ok ? <Tick size={14} /> : <X size={14} />} {children}</span>
 
 export default function AccountsDesk() {
   const { data, a } = useApp()
-  const [tab, setTab] = useKept('tab', 'price')
   const [query, setQuery] = useKept('query', '')
   const [dialog, setDialog] = useState(null)
-  const found = (...text) => matches(text.join(' '), query)
-
-  const { waiting, mine } = myJobs(data, a)
-  const collections = collectionRows(data)
-  const lists = {
-    price: [...data.requests.filter((r) => r.phase === ASK_PRICE), ...waiting, ...mine].filter((x) => found(x.code, x.client, x.title)),
-    invoice: data.jobs.filter((j) => j.stage === DONE && !invoiceDocs(j).length && found(j.code, j.client, j.title)),
-    collect: collections.filter((s) => s.balance > 0 && found(s.doc.ref, s.job.code, s.job.client, s.job.title)).sort((x, y) => y.overdue - x.overdue || String(x.due || '9').localeCompare(String(y.due || '9'))),
-    close: data.jobs.filter((j) => j.stage === DONE && !j.closing && invoiceDocs(j).length && found(j.code, j.client, j.title)),
-    all: data.jobs.filter((j) => found(j.code, j.client, j.title)).sort((x, y) => y.due.localeCompare(x.due)),
-  }
-  const balanceOf = (j) => total(collections.filter((s) => s.job.id === j.id), (s) => s.balance)
-  const tile = (key, label, tone) => <button className={'tile ' + tone} aria-pressed={tab === key} onClick={() => setTab(key)}><span>{label}</span><strong>{lists[key].length}</strong></button>
   const openJob = useOpenJob()
-  const job = (id) => openJob(id)
-  const cards = {
-    price: () => lists.price.map((x) => (data.requests.includes(x)
-      ? (
-        <RequestCard key={x.id} r={x} code={jobOf(data, x)?.code}>
-          {a.can('accountQuote') && <button className="primary" onClick={() => setDialog({ type: 'quote', id: x.id })}>اعمل عرض سعر</button>}
-          <button onClick={() => setDialog({ type: 'request', id: x.id })}>فتح الطلب</button>
-        </RequestCard>
-      ) : <WorkCard key={x.id} j={x} onOpen={() => job(x.id)} />)),
-    invoice: () => lists.invoice.map((j) => (
-      <MoneyCard key={j.id} tone="info" code={j.code} title={j.title} client={j.client} credit={jobCredit(data, j)} value={jobRevenue(j)} note={'اتسلّم للعميل ' + (j.closedOn || j.due)}>
-        {a.can('invoiceAdd') && <button className="primary" onClick={() => setDialog({ type: 'invoice', job: j })}>اعمل فاتورة</button>}
-        <button onClick={() => job(j.id)}>فتح الأمر</button>
-      </MoneyCard>
-    )),
-    collect: () => lists.collect.map((s) => (
-      <MoneyCard key={s.job.id + s.key} tone={s.late ? 'bad' : 'info'} code={s.doc.ref} title={s.job.title} client={s.job.client + ' · ' + s.job.code} credit={jobCredit(data, s.job)} value={s.balance} late={s.late}
-        note={s.late ? 'متأخر ' + s.overdue + ' يوم' : s.due ? 'ميعاد التحصيل ' + s.due : 'من غير ميعاد'}>
-        {a.can('invoicePay') && <button className="primary" onClick={() => setDialog({ type: 'collect', s, start: 'pay' })}>تسجيل دفعة</button>}
-        <button onClick={() => setDialog({ type: 'collect', s, start: '' })}>فتح الفاتورة</button>
-      </MoneyCard>
-    )),
-  }
-  cards.close = () => lists.close.map((j) => (
-    <MoneyCard key={j.id} tone="info" code={j.code} title={j.title} client={j.client} credit={jobCredit(data, j)} value={jobRevenue(j)} note="سجّل الأوبر والنثريات وبعدها اقفل الحساب">
-      <button className="primary" onClick={() => setDialog({ type: 'profit', id: j.id })}>المصاريف والتقفيل</button>
-    </MoneyCard>
-  ))
-  const empty = { close: 'كل الشغل المتسلّم حسابه متقفل.', price: 'مفيش طلبات محتاجة عرض سعر.', invoice: 'كل الشغل المتسلّم ليه فواتير.', collect: 'مفيش فلوس مستنية تحصيل.' }
+  const close = () => setDialog(null)
+  const found = (...text) => matches(text.join(' '), query)
+  const ofJob = (j) => found(j.code, j.client, j.title)
+  const month = monthOf(day())
+  const debt = owed(data)
+  const spent = total(books(data).expenses.filter((e) => monthOf(e.date) === month && (!e.private || a.canPrivateExpenses())), (e) => e.value)
+
+  const price = data.requests.filter((r) => r.phase === ASK_PRICE && found(r.code, r.client, r.title))
+  const invoice = data.jobs.filter((j) => j.stage === DONE && !invoiceDocs(j).length && ofJob(j)).sort((x, y) => String(x.closedOn || x.due).localeCompare(String(y.closedOn || y.due)))
+  const collect = collectionRows(data).filter((s) => s.balance > 0 && found(s.doc.ref, s.job.code, s.job.client, s.job.title))
+    .sort((x, y) => y.overdue - x.overdue || String(x.due || '9').localeCompare(String(y.due || '9')))
+  const closing = data.jobs.filter((j) => j.stage === DONE && !j.closing && invoiceDocs(j).length && ofJob(j)).map((j) => ({ j, p: jobProfit(data, j, a), spent: expensesOf(data, j, a).length }))
 
   return (
     <>
-      <div className="tiles">
-        {tile('price', 'محتاج عرض سعر', 'brand')}
-        {tile('invoice', 'اتسلّم ومحتاج فاتورة', 'info')}
-        {tile('collect', 'مستني تحصيل', 'warn')}
-        {tile('close', 'محتاج تقفيل حساب', 'ok')}
-        {tile('all', 'كل الأوامر', '')}
+      <div className="desk-top">
+        {a.can('dailyExpense') && <button className="primary" onClick={() => setDialog({ type: 'expense' })}>+ سجّل مصروف</button>}
+        <input type="search" placeholder="ابحث بالعميل أو رقم الأمر" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="بحث" />
       </div>
-      <section className="card">
-        <div className="toolbar">
-          <input type="search" placeholder="ابحث بالعميل أو رقم الأمر" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="بحث في الأوامر" />
-          {tab === 'collect' && <span>المتبقي <b>{bookMoney(total(lists.collect, (s) => s.balance))}</b></span>}
-          {a.can('createOrder') && <button className="primary" onClick={() => setDialog({ type: 'new' })}>+ أمر شغل جديد</button>}
-        </div>
-        {tab === 'all' ? (
-          <Table head={['الأمر', 'الشغلانة', 'العميل', 'الدفع', 'المرحلة', 'القيمة', 'المتبقي', '']}
-            rows={lists.all.map((j) => [
-              j.code, <b className="item-name">{j.title}</b>, j.client, <CreditPill credit={j.credit || clientCredit(data, j.client)} />, <span className={'stage-pill stage-' + STAGES.indexOf(j.stage)}>{j.stage}</span>,
-              bookMoney(jobRevenue(j)), invoiceDocs(j).length ? bookMoney(balanceOf(j)) : 'من غير فاتورة', <button className="sm" onClick={() => job(j.id)}>فتح</button>,
-            ])} />
-        ) : lists[tab].length ? <div className="work-grid-cards">{cards[tab]()}</div> : <p className="empty">{empty[tab]}</p>}
-      </section>
-      {dialog?.type === 'profit' && <ProfitModal jobId={dialog.id} onClose={() => setDialog(null)} />}
-      {dialog?.type === 'invoice' && <InvoiceForm jobs={[dialog.job]} onClose={() => setDialog(null)} />}
-      {dialog?.type === 'collect' && <CollectionDetail jobId={dialog.s.job.id} invKey={dialog.s.key} start={dialog.start} onClose={() => setDialog(null)} />}
-      {dialog?.type === 'quote' && <QuoteForm requestId={dialog.id} onClose={() => setDialog(null)} onEditItems={null} />}
-      {dialog?.type === 'request' && <RequestDetail id={dialog.id} onClose={() => setDialog(null)} />}
-      {dialog?.type === 'new' && <JobForm onClose={() => setDialog(null)} />}
+      <div className="tiles">
+        <div className="tile brand"><span>فلوس عند العملاء</span><strong>{bookMoney(Math.round(debt.all))}</strong></div>
+        <div className={'tile ' + (debt.late ? 'bad' : 'ok')}><span>منها متأخر تحصيله</span><strong>{bookMoney(Math.round(debt.late))}</strong></div>
+        <Link to="/accounts/expenses" className="tile btn warn"><span>اتصرف الشهر ده</span><strong>{bookMoney(Math.round(spent))}</strong></Link>
+        <Link to="/accounts/jobs" className="tile btn info"><span>شغل من غير سعر</span><strong>{data.jobs.filter((j) => unpriced(data, j)).length}</strong></Link>
+      </div>
+
+      <Step n="1" title="عروض أسعار مطلوبة منك" hint="الأكاونت مانجر مستني السعر عشان يبعته للعميل." empty="مفيش عروض أسعار مطلوبة." list={price}>
+        {(r) => (
+          <Line key={r.id} code={r.code} title={r.title} sub={r.client} note={'التسليم ' + r.due}>
+            {a.canQuote() && <button className="sm primary" onClick={() => setDialog({ type: 'quote', id: r.id })}>اعمل السعر</button>}
+            <button className="sm" onClick={() => setDialog({ type: 'request', id: r.id })}>التفاصيل</button>
+          </Line>
+        )}
+      </Step>
+      <Step n="2" title="اتسلّم ومحتاج فاتورة" hint="الشغل وصل للعميل ولسه ما اتعملوش فاتورة." empty="كل اللي اتسلّم ليه فاتورة." list={invoice}>
+        {(j) => (
+          <Line key={j.id} code={j.code} title={j.title} sub={<>{j.client} · <CreditPill credit={jobCredit(data, j)} /></>} value={jobRevenue(j)} note={'اتسلّم ' + daysText(daysFrom(j.closedOn || j.due))}>
+            {a.can('invoiceAdd') && <button className="sm primary" onClick={() => setDialog({ type: 'invoice', job: j })}>اعمل الفاتورة</button>}
+            <button className="sm" onClick={() => openJob(j.id, 'accounts')}>فتح الأمر</button>
+          </Line>
+        )}
+      </Step>
+      <Step n="3" title="فلوس تتحصّل" hint="المتأخر فوق." empty="مفيش فلوس مستنية تحصيل." list={collect}>
+        {(s) => (
+          <Line key={s.job.id + s.key} code={s.doc.ref} title={s.job.client} sub={s.job.code + ' · ' + s.job.title} value={s.balance} late={s.late} note={s.late ? 'متأخر ' + s.overdue + ' يوم' : s.due ? 'ميعاده ' + s.due : 'من غير ميعاد'}>
+            {a.can('invoicePay') && <button className="sm primary" onClick={() => setDialog({ type: 'collect', s, start: 'pay' })}>سجّل دفعة</button>}
+            <button className="sm" onClick={() => setDialog({ type: 'collect', s, start: '' })}>الفاتورة</button>
+          </Line>
+        )}
+      </Step>
+      <Step n="4" title="راجع التكاليف واقفل الحساب" hint="أي حاجة حمرا يعني لسه ما اتسجلتش، والمكسب مش هيبقى مظبوط." empty="كل الشغل المتسلّم حسابه متقفل." list={closing}>
+        {({ j, p, spent: n }) => (
+          <Line key={j.id} code={j.code} title={j.title} sub={<span className="row tight">{j.client} <Done ok={!p.missing.length && p.materials > 0}>الخامات</Done><Done ok={n > 0}>أوبر ونثريات</Done><Done ok={p.revenue > 0}>السعر</Done></span>} value={p.profit} note={p.profit < 0 ? 'خسارة' : 'مكسب'} late={p.profit < 0}>
+            <button className="sm primary" onClick={() => setDialog({ type: 'profit', id: j.id })}>راجع واقفل</button>
+          </Line>
+        )}
+      </Step>
+
+      {dialog?.type === 'expense' && <ExpenseForm onClose={close} />}
+      {dialog?.type === 'profit' && <ProfitModal jobId={dialog.id} onClose={close} />}
+      {dialog?.type === 'invoice' && <InvoiceForm jobs={[dialog.job]} onClose={close} />}
+      {dialog?.type === 'collect' && <CollectionDetail jobId={dialog.s.job.id} invKey={dialog.s.key} start={dialog.start} onClose={close} />}
+      {dialog?.type === 'quote' && <QuoteForm requestId={dialog.id} onClose={close} onDone={() => setDialog({ type: 'request', id: dialog.id })} />}
+      {dialog?.type === 'request' && <RequestDetail id={dialog.id} onClose={close} />}
     </>
   )
 }

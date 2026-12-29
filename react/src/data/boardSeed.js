@@ -1,7 +1,9 @@
 // أمثلة أوامر الشغل بكل تفاصيلها، ومعاها قراءة بيانات اللوحة القديمة أيام ما كانت منفصلة (بتتضم من logic/mergeBoard.js)
-import { DONE, STAGES } from '../logic/jobs'
+import { DONE, PRICE, STAGES as ALL_STAGES } from '../logic/jobs'
 import { SHORTAGE, WORK_ACTIONS } from '../logic/workshop'
 import { day } from '../logic/util'
+
+const STAGES = ALL_STAGES.filter((s) => s !== PRICE) // مرحلة السعر بتتضاف بعدين في priceFlow
 
 export const BOARD_KEY = 'mercado-board-v1'
 

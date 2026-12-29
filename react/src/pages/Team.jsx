@@ -2,12 +2,15 @@
 import { useState } from 'react'
 import { useApp } from '../data/AppContext'
 import { Card, Field, FormModal, NumberField, Pill, Select, Table } from '../components/ui'
-import { DEPT_RIGHTS, GRANTS, GRANT_GROUPS, cleanRights, deptRights, fullRights, rightsOf, setRights as pickRights } from '../logic/access'
+import { askConfirm } from '../components/ErrorAlert'
+import { coverJobs, endCover, giveCover } from '../logic/cover'
+import { ACCOUNT_DEPT, DEPT_RIGHTS, GRANTS, GRANT_GROUPS, cleanRights, deptRights, fullRights, rightsOf, setRights as pickRights, staffLabel } from '../logic/access'
 import { DONE } from '../logic/jobs'
-import { check, matches, money, norm } from '../logic/util'
+import { check, dateTime, matches, money, norm } from '../logic/util'
 
 const registry = (d) => (d.staffDepartments ??= [...new Set(d.staff.flatMap((p) => p.depts))])
 const ALL = Object.keys(GRANTS)
+const COVER_DEPTS = ['التصميم', 'المطبعة', 'الورشة', 'التركيبات', ACCOUNT_DEPT, 'الحسابات']
 
 // صلاحيات تاب واحد: كل صلاحية سطر، وزرار يختار الكل (shown: السطور اللي طالعة في البحث)
 function RightsGroup({ group, shown, rights, locked, onChange }) {
@@ -128,6 +131,42 @@ function StaffForm({ person, onClose }) {
   )
 }
 
+// person: الموظف لو متحدد
+export function CoverForm({ person, onClose }) {
+  const { data, a, commit } = useApp()
+  const [name, setName] = useState(person || '')
+  const p = data.staff.find((x) => x.name === name)
+  const depts = COVER_DEPTS.filter((d) => data.staffDepartments.includes(d) && !p?.depts.includes(d) && !p?.cover?.includes(d))
+  return (
+    <FormModal title="صلاحية مؤقتة" submitLabel="افتح الصلاحية" onClose={onClose} onSubmit={(f) => commit((d) => giveCover(d, a, name, f.dept), 'الصلاحية اتفتحت')}>
+      <p className="full notice">الموظف هيقدر يستلم شغل القسم ده ويسلّمه زي أهله، لحد ما تقفل الصلاحية.</p>
+      <Select label="الموظف" placeholder="اختار…" required value={name} onChange={(e) => setName(e.target.value)} options={data.staff.filter((x) => !x.system).map((x) => ({ value: x.name, label: staffLabel(x) }))} />
+      <Select key={name} label="هيشتغل كمان في" name="dept" required options={depts} />
+    </FormModal>
+  )
+}
+
+export function Covers({ onAdd }) {
+  const { data, a, save } = useApp()
+  const list = data.staff.flatMap((p) => (p.cover || []).map((dept) => ({ p, dept, since: data.coverLog?.find((x) => x.on && x.person === p.name && x.dept === dept)?.at })))
+  const end = async ({ p, dept }) => {
+    const left = coverJobs(data, p.name, dept).length
+    if (left && !(await askConfirm('لسه معاه ' + left + ' شغلانة من القسم، وهترجع للأكاونت مانجر يوجّهها.', { title: 'تقفل صلاحية ' + dept + '؟', ok: 'اقفل الصلاحية' }))) return
+    save((d) => endCover(d, a, p.name, dept), 'الصلاحية اتقفلت')
+  }
+  return (
+    <Card title="صلاحيات مؤقتة" actions={<button className="sm" onClick={onAdd}>+ افتح صلاحية</button>}>
+      {list.map((x) => (
+        <div className="list-item" key={x.p.name + x.dept}>
+          <span className="grow"><b>{x.p.displayName || x.p.name}</b> بيشتغل كمان في <b>{x.dept}</b>{x.since && <><br /><small className="muted">من {dateTime(x.since)}</small></>}</span>
+          <button className="sm danger" onClick={() => end(x)}>اقفلها</button>
+        </div>
+      ))}
+      {!list.length && <p className="hint">مفيش صلاحيات مؤقتة مفتوحة. افتحها لحد بيعرف شغل قسم تاني لما تحتاجه.</p>}
+    </Card>
+  )
+}
+
 function DepartmentsForm({ onClose }) {
   const { data, commit } = useApp()
   const rows = data.staffDepartments || []
@@ -159,6 +198,7 @@ export default function Team() {
   const { data } = useApp()
   const [editing, setEditing] = useState(null) // person | 'new'
   const [managing, setManaging] = useState(false)
+  const [cover, setCover] = useState(null) // {person}
   const [query, setQuery] = useState('')
   const [dept, setDept] = useState('')
   const staff = data.staff.filter((p) => !p.system)
@@ -174,6 +214,7 @@ export default function Team() {
         <div className="tile warn"><span>شغل مفتوح على الفريق</span><strong>{staff.reduce((n, p) => n + openJobs(p.name), 0)}</strong></div>
         <div className="tile ok"><span>إجمالي المرتبات</span><strong>{money(staff.reduce((n, p) => n + (p.payroll?.salary || 0), 0))} <small>ج.م</small></strong></div>
       </div>
+      <Covers onAdd={() => setCover({})} />
       <Card title="فريق العمل" actions={
         <div className="row">
           <button onClick={() => setManaging(true)}>إدارة الأقسام</button>
@@ -194,13 +235,14 @@ export default function Team() {
             const open = openJobs(p.name)
             return [
               <b className="item-name">{p.displayName || p.name}</b>,
-              <div className="row tight">{p.depts.map((d) => <Pill key={d}>{d}</Pill>)}</div>,
+              <div className="row tight">{p.depts.map((d) => <Pill key={d}>{d}</Pill>)}{p.cover?.map((d) => <Pill key={d} tone="warn">مؤقت: {d}</Pill>)}</div>,
               open ? <Pill tone="warn">{open} شغلانة</Pill> : <span className="muted">مفيش</span>,
               money(p.payroll?.salary || 0) + ' ج.م',
               <span className="nowrap">{p.payroll?.days || 26} يوم · {p.payroll?.hours || 8} ساعات</span>,
               <div className="rights-cell">
                 <span className="badge ok" title={rightsOf(p).map((r) => GRANTS[r]).join('، ')}>{count} من {ALL.length}</span>
                 <button className="sm add-item" onClick={() => setEditing(p)}>تعديل الصلاحيات</button>
+                <button className="sm" onClick={() => setCover({ person: p.name })}>صلاحية مؤقتة</button>
               </div>,
             ]
           })}
@@ -208,6 +250,7 @@ export default function Team() {
         />
       </Card>
       {editing && <StaffForm person={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+      {cover && <CoverForm {...cover} onClose={() => setCover(null)} />}
       {managing && <DepartmentsForm onClose={() => setManaging(false)} />}
     </>
   )

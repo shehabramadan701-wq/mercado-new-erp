@@ -66,4 +66,4 @@ export function markSeen(j, a, to) {
   if (j.chat) j.chat.seen[seenKey(a, to)] = messagesOf(j).filter((m) => m.to === to).at(-1)?.at || ''
 }
 
-export const chatFiles = (d) => d.jobs.flatMap((j) => messagesOf(j).flatMap((m) => m.files))
+export const chatFiles = (d) => [...d.jobs.flatMap(messagesOf), ...(d.inbox?.messages || [])].flatMap((m) => m.files)

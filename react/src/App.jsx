@@ -4,6 +4,7 @@ import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { AppProvider, useApp } from './data/AppContext'
 import { getUser, mainStore, setUser } from './data/stores'
 import { makeAccess } from './logic/access'
+import { inboxRole } from './logic/inbox'
 import ErrorAlert, { showError } from './components/ErrorAlert'
 import Login from './components/Login'
 import Layout, { canExpenses } from './components/Layout'
@@ -16,6 +17,8 @@ import QuickCount from './pages/warehouse/QuickCount'
 import Team from './pages/Team'
 import Backup from './pages/Backup'
 import Reports from './pages/Reports'
+import AccountsDesk from './pages/accounts/AccountsDesk'
+import JobProfits from './pages/accounts/JobProfits'
 import Rates from './pages/accounts/Rates'
 import MaterialsSheet from './pages/accounts/MaterialsSheet'
 import Customers from './pages/accounts/Customers'
@@ -26,6 +29,8 @@ import Finance from './pages/accounts/Finance'
 import Moderator from './pages/moderator/Moderator'
 import Board from './pages/board/Board'
 import JobPage from './pages/jobs/JobDetails'
+import Messages from './pages/Messages'
+import Alerts from './components/Alerts'
 import Showroom from './showroom/Showroom'
 import Gallery from './showroom/Gallery'
 
@@ -74,6 +79,7 @@ export default function App() {
 
   return (
     <AppProvider store={mainStore} accessFor={accessFor} notify={notify}>
+      <Alerts />
       <Routes>
         <Route path="/showroom/*" element={<Guard allow={(a) => a.canShowroom()}><Showroom onSignOut={() => signIn('')} /></Guard>} />
         <Route element={<Layout onSignOut={() => signIn('')} />}>
@@ -81,6 +87,7 @@ export default function App() {
           <Route path="overview" element={<Guard allow={(a) => a.isManager}><Overview /></Guard>} />
           <Route path="today" element={<Guard allow={(a) => !a.can('route')}><Today /></Guard>} />
           <Route path="requests" element={<Requests />} />
+          <Route path="messages" element={<Guard allow={inboxRole}><Messages /></Guard>} />
           <Route path="jobs" element={<Board />} />
           <Route path="jobs/:code" element={<JobPage />} />
           <Route path="board" element={<Navigate to="/jobs" replace />} />
@@ -93,6 +100,8 @@ export default function App() {
             <Route path="warehouse/details" element={<Guard allow={(a) => a.canStockDetail()}><Moderator /></Guard>} />
             <Route path="team" element={<Guard allow={(a) => a.isManager}><Team /></Guard>} />
             <Route path="backup" element={<Guard allow={(a) => a.isManager}><Backup /></Guard>} />
+            <Route path="accounts" element={<Guard allow={(a) => a.accounting()}><AccountsDesk /></Guard>} />
+            <Route path="accounts/jobs" element={<Guard allow={(a) => a.accounting()}><JobProfits /></Guard>} />
             <Route path="accounts/rates" element={<Guard allow={(a) => a.accounting()}><Rates /></Guard>} />
             <Route path="accounts/materials" element={<Guard allow={(a) => a.accounting()}><MaterialsSheet /></Guard>} />
             <Route path="accounts/customers" element={<Guard allow={(a) => a.accounting()}><Customers /></Guard>} />

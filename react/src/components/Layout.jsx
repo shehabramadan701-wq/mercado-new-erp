@@ -3,11 +3,12 @@ import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, Clock, Inbox, Wallet, PenTool, Package, Columns3,
-  Users, TrendingUp, Download, Store, Plus, Menu, Moon, Sun, LogOut, ChevronDown, ChevronLeft, Lock,
+  Users, TrendingUp, Download, Store, MessageCircle, Plus, Menu, Moon, Sun, LogOut, ChevronDown, ChevronLeft, Lock,
 } from 'lucide-react'
 import { useApp } from '../data/AppContext'
 import { staffLabel } from '../logic/access'
 import { unreadOf } from '../logic/chat'
+import { inboxRole, unreadInbox } from '../logic/inbox'
 import { NEW, SURVEYED } from '../logic/phases'
 import { PAGES as SHOWROOM_PAGES } from '../showroom/pages'
 import { useScrollPlace } from './navigation'
@@ -17,6 +18,7 @@ const TITLES = {
   '/overview': 'لوحة المدير',
   '/today': 'شغل اليوم',
   '/requests': 'الطلبات والمعاينات',
+  '/messages': 'الرسائل',
   '/design': 'قسم التصميم',
   '/gallery': 'المعرض · المخزن',
   '/warehouse': 'المخزن · الإدارة والحركات',
@@ -25,13 +27,15 @@ const TITLES = {
   '/team': 'الموارد البشرية · فريق العمل',
   '/backup': 'النسخ الاحتياطي',
   '/reports': 'التقارير والربحية',
+  '/accounts': 'المطلوب من الحسابات',
+  '/accounts/jobs': 'حساب كل شغلانة',
   '/accounts/customers': 'ملفات الشركات والعملاء',
   '/accounts/rates': 'التكلفة وسعر البيع',
   '/accounts/materials': 'سجل الخامات',
   '/accounts/expenses': 'المصاريف والنثريات والخزنة',
   '/accounts/assets': 'الأصول الثابتة',
   '/accounts/salaries': 'السلف والخصومات',
-  '/accounts/finance': 'الحركات المالية',
+  '/accounts/finance': 'كل الحركات المالية',
 }
 
 // نفس التاب: اسمه «متابعة الشغل» عند المدير والأكاونت مانجر و«أوامر الشغل» عند الباقي
@@ -41,12 +45,14 @@ export const canExpenses = (a) => a.can('dailyExpense') || a.canPrivateExpenses(
 
 export function accountLinks(a) {
   return [
-    ['/accounts/rates', 'التكلفة والبيع', a.accounting()],
-    ['/accounts/customers', 'الفواتير والعملاء', a.accounting()],
-    ['/accounts/expenses', 'المصاريف والنثريات', canExpenses(a)],
-    ['/accounts/assets', 'الأصول الثابتة', a.canAssets()],
+    ['/accounts', 'المطلوب النهارده', a.accounting()],
+    ['/accounts/jobs', 'حساب كل شغلانة', a.accounting()],
+    ['/accounts/customers', 'العملاء والفواتير', a.accounting()],
+    ['/accounts/expenses', 'المصاريف والخزنة', canExpenses(a)],
+    ['/accounts/rates', 'الأسعار والتكلفة', a.accounting()],
     ['/accounts/salaries', 'السلف والخصومات', a.canPayroll()],
-    ['/accounts/finance', 'الحركات المالية', a.isManager || a.can('cost') || a.can('cash')],
+    ['/accounts/assets', 'الأصول الثابتة', a.canAssets()],
+    ['/accounts/finance', 'كل الحركات', a.isManager || a.can('cost') || a.can('cash')],
   ].filter((x) => x[2])
 }
 
@@ -115,9 +121,10 @@ export default function Layout({ onSignOut }) {
       <aside className={'side' + (menuOpen ? ' open' : '')}>
         <div className="logo">MER<span>C</span>ADO</div>
         {a.isManager && item('/overview', 'لوحة المدير', LayoutDashboard)}
-        {!a.can('route') && item('/today', 'شغل اليوم', Clock)}
+        {!a.can('route') && !a.accounting() && item('/today', 'شغل اليوم', Clock)}
         {(a.can('reqView') || a.canReceive() || a.accounting() || data.requests.some(a.intakeAccess)) && item('/requests', 'الطلبات والمعاينات', Inbox, fresh, 'طلبات جديدة')}
-        {item('/jobs', jobsLabel(a), Columns3, unread, 'شغل فيه رسايل جديدة')}
+        {(route || !a.accounting() || a.me.cover?.length > 0) && item('/jobs', jobsLabel(a), Columns3, unread, 'شغل فيه رسايل جديدة')}
+        {inboxRole(a) && item('/messages', 'الرسائل', MessageCircle, unreadInbox(data, a).length, 'رسايل جديدة')}
 
         {(a.isManager || accounts.length > 0 || warehouse.length > 0) && <small>الأقسام</small>}
         <NavGroup label="الحسابات" Icon={Wallet} base="/accounts" links={accounts} />

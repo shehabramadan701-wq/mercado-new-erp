@@ -22,7 +22,7 @@ const localDay = (iso) => new Date(iso).toLocaleDateString('en-CA')
 const dayName = (d) => (d === day() ? 'النهارده' : d === day(-1) ? 'امبارح' : format(d + 'T12:00', { day: 'numeric', month: 'long' }))
 const when = (iso) => dayName(localDay(iso)) + ' ' + hour(iso)
 
-function ChatFile({ file }) {
+export function ChatFile({ file }) {
   const [got, setGot] = useState() // {url, blob}
   const [big, setBig] = useState(false)
   useEffect(() => {
@@ -73,16 +73,17 @@ export function PickedFiles({ files, onChange, add }) {
 }
 
 // بيحفظ الملفات وبعدها الرسالة، ولو الرسالة ما اتحفظتش بيشيل الملفات. بيرجّع true لو تمام
-function useSend(j, to) {
-  const { a, commit } = useApp()
+// write(d, files): اللي بيكتب الرسالة نفسها
+export function useSend(write) {
+  const { commit } = useApp()
   const [busy, setBusy] = useState(false)
-  async function send(kind, text, files, ok) {
+  async function send(message, files, ok) {
     if (busy) return false
     setBusy(true)
     let saved = []
     try {
       saved = files.length ? await saveFiles(files) : []
-      commit((d) => sendMessage(d, d.jobs.find((x) => x.id === j.id), a, { to, kind, text: text.trim(), files: saved }), ok)
+      commit((d) => write(d, { ...message, text: message.text.trim(), files: saved }), ok)
       return true
     } catch (err) {
       if (saved.length) removeFiles(saved.map((f) => f.id)).catch(() => {})
@@ -93,12 +94,15 @@ function useSend(j, to) {
   return [send, busy]
 }
 
+const toJob = (j, to, a) => (d, m) => sendMessage(d, d.jobs.find((x) => x.id === j.id), a, { to, ...m })
+
 function UploadForm({ j, to, kind, first, onClose }) {
+  const { a } = useApp()
   const [files, setFiles] = useState(first)
-  const [send, busy] = useSend(j, to)
+  const [send, busy] = useSend(toJob(j, to, a))
   return (
     <FormModal title={KINDS[kind] + ' · ' + j.code} submitLabel={busy ? 'بيترفع…' : ['notes', 'ask'].includes(kind) ? 'إرسال' : 'ارفع'} busy={busy} onClose={onClose}
-      onSubmit={(f) => { send(kind, f.text, files, 'اتسجّل ووصل').then((ok) => ok && onClose()); return false }}>
+      onSubmit={(f) => { send({ kind, text: f.text }, files, 'اتسجّل ووصل').then((ok) => ok && onClose()); return false }}>
       <div className="full"><PickedFiles files={files} onChange={setFiles} add /></div>
       <TextArea label={kind === 'notes' ? 'ملاحظات العميل' : kind === 'ask' ? 'المطلوب في البروفة (اختياري)' : kind === 'ref' ? 'لينك أو ملاحظة (اختياري)' : 'ملاحظة (اختياري)'} name="text" rows={3} maxLength={4000} required={kind === 'notes'} />
     </FormModal>
@@ -131,16 +135,16 @@ function Files({ title, empty, kinds, items, canAdd, onAdd, nameOf }) {
   )
 }
 
-function Composer({ j, to }) {
-  const [text, setText] = useState('')
+export function Composer({ write, first = '' }) {
+  const [text, setText] = useState(first)
   const [files, setFiles] = useState([])
-  const [send, busy] = useSend(j, to)
-  const mic = useRecorder((f) => send('msg', '', [f]))
+  const [send, busy] = useSend(write)
+  const mic = useRecorder((f) => send({ kind: 'msg', text: '' }, [f]))
   const add = (list) => setFiles((old) => [...old, ...list])
   const ready = text.trim() || files.length > 0
   async function submit(e) {
     e.preventDefault()
-    if (ready && (await send('msg', text, files))) { setText(''); setFiles([]) }
+    if (ready && (await send({ kind: 'msg', text }, files))) { setText(''); setFiles([]) }
   }
   if (mic.seconds >= 0) {
     return (
@@ -166,12 +170,51 @@ function Composer({ j, to }) {
   )
 }
 
+// الرسايل نفسها. viewer: المدير بيتفرج فبيظهر اسم كل واحد. extra: حاجة تظهر فوق الرسالة
+export function ChatList({ chat, mine, viewer, nameOf, seen, empty, extra }) {
+  const { a } = useApp()
+  const box = useRef(null)
+  useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight }, [chat.length, chat[0]?.id])
+  return (
+    <div className="chat-list" ref={box}>
+      {chat.map((m, k) => {
+        const date = localDay(m.at)
+        const only = m.files.length > 0 && !m.text && m.files.every(isPicture)
+        return [
+          date !== (k && localDay(chat[k - 1].at)) && <span key={'d' + m.id} className="chat-day">{dayName(date)}</span>,
+          <article key={m.id} className={(mine(m) ? 'mine' : '') + (k && mine(chat[k - 1]) === mine(m) && date === localDay(chat[k - 1].at) ? ' next' : '') + (only ? ' only-pic' : '')}>
+            {viewer && <b className="chat-name">{nameOf(m.by)}</b>}
+            {extra?.(m)}
+            {m.files.length > 0 && <div className="chat-files">{m.files.map((f) => <ChatFile key={f.id} file={f} />)}</div>}
+            {m.text && <p dir="auto">{m.text}</p>}
+            <small>{hour(m.at)} {m.by === a.user && (seen(m) ? <CheckCheck size={15} className="seen" aria-label="اتقرت" /> : <Tick size={15} aria-label="اتبعتت" />)}</small>
+          </article>,
+        ]
+      })}
+      {!chat.length && <p className="empty">{empty}</p>}
+    </div>
+  )
+}
+
+// بيعلّم الرسايل إنها اتقرت طول ما الشاشة مفتوحة قدامه
+export function useMarkSeen(unread, mark) {
+  const { commit } = useApp()
+  const run = useRef(mark)
+  run.current = mark
+  useEffect(() => {
+    if (!unread) return
+    const now = () => { if (!document.hidden) try { commit((d) => run.current(d)) } catch { /* مفيش مساحة: الرسالة تفضل جديدة */ } }
+    now()
+    document.addEventListener('visibilitychange', now)
+    return () => document.removeEventListener('visibilitychange', now)
+  }, [unread, commit])
+}
+
 // focus: ينزل على الشات أول ما الشاشة تفتح (جاي من رسالة جديدة)
 export default function DesignChat({ j, focus }) {
-  const { data, a, save, commit } = useApp()
+  const { data, a, save } = useApp()
   const [picked, setPicked] = useState(null)
   const [form, setForm] = useState(null) // {kind, first}
-  const box = useRef(null)
   const room = useRef(null)
   const role = a.chatAs(j)
   const now = designerOf(j)
@@ -184,14 +227,7 @@ export default function DesignChat({ j, focus }) {
   const nameOf = (name) => data.staff.find((p) => p.name === name)?.displayName || name
 
   useEffect(() => { if (focus) room.current?.scrollIntoView({ block: 'start' }) }, [focus])
-  useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight }, [chat.length, to])
-  useEffect(() => {
-    if (!unread) return
-    const mark = () => { if (!document.hidden) try { commit((d) => markSeen(d.jobs.find((x) => x.id === j.id), a, to)) } catch { /* مفيش مساحة: الرسالة تفضل جديدة */ } }
-    mark()
-    document.addEventListener('visibilitychange', mark)
-    return () => document.removeEventListener('visibilitychange', mark)
-  }, [unread, to, j.id, a, commit])
+  useMarkSeen(unread && to + unread, (d) => markSeen(d.jobs.find((x) => x.id === j.id), a, to))
 
   if (!role) return a.canDesign() && a.canTake(j) ? <p className="notice">استلم الشغل الأول عشان تشوف المطلوب وتفتح الشات.</p> : null
 
@@ -215,23 +251,8 @@ export default function DesignChat({ j, focus }) {
             <h2>{role === 'viewer' ? account + ' و' + designer : role === 'designer' ? account : designer}</h2>
             <span className="muted" title="الشات خاص، والمدير يقدر يشوفه"><Lock size={15} /> {role === 'viewer' ? 'مشاهدة بس' : 'للاستفسارات'}</span>
           </div>
-          <div className="chat-list" ref={box}>
-            {chat.map((m, k) => {
-              const date = localDay(m.at)
-              const only = m.files.length > 0 && !m.text && m.files.every(isPicture)
-              return [
-                date !== (k && localDay(chat[k - 1].at)) && <span key={'d' + m.id} className="chat-day">{dayName(date)}</span>,
-                <article key={m.id} className={(mine(m) ? 'mine' : '') + (k && mine(chat[k - 1]) === mine(m) && date === localDay(chat[k - 1].at) ? ' next' : '') + (only ? ' only-pic' : '')}>
-                  {role === 'viewer' && <b className="chat-name">{nameOf(m.by)}</b>}
-                  {m.files.length > 0 && <div className="chat-files">{m.files.map((f) => <ChatFile key={f.id} file={f} />)}</div>}
-                  {m.text && <p dir="auto">{m.text}</p>}
-                  <small>{hour(m.at)} {m.by === a.user && (seenBy(j, m) ? <CheckCheck size={15} className="seen" aria-label="اتقرت" /> : <Tick size={15} aria-label="اتبعتت" />)}</small>
-                </article>,
-              ]
-            })}
-            {!chat.length && <p className="empty">{role === 'viewer' ? 'لسه مفيش رسايل.' : 'عندك سؤال؟ اكتبه أو سجّل ريكورد.'}</p>}
-          </div>
-          {role !== 'viewer' && <Composer key={to} j={j} to={to} />}
+          <ChatList chat={chat} mine={mine} viewer={role === 'viewer'} nameOf={nameOf} seen={(m) => seenBy(j, m)} empty={role === 'viewer' ? 'لسه مفيش رسايل.' : 'عندك سؤال؟ اكتبه أو سجّل ريكورد.'} />
+          {role !== 'viewer' && <Composer key={to} write={toJob(j, to, a)} />}
         </section>
       </div>
       {form && <UploadForm j={j} to={to} {...form} onClose={() => setForm(null)} />}

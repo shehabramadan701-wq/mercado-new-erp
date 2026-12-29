@@ -125,7 +125,6 @@ export default function Finance() {
   const [month, setMonth] = useState('')
   const [client, setClient] = useState('')
   const [dialog, setDialog] = useState('')
-  const [pricedJob, setPricedJob] = useState(data.jobs[0]?.id || '')
   const [print, sheetPaper] = usePrint()
   const manager = a.isManager
   const jobs = data.jobs.filter((j) => !client || j.client === client)
@@ -154,14 +153,6 @@ export default function Finance() {
 
   return (
     <>
-      <Card title="تسعير وتكاليف الأوردر" actions={<Link className="btn" to="/accounts/rates">الخامات والخدمات والتكاليف الثابتة</Link>}>
-        <div className="row">
-          <select value={pricedJob} onChange={(e) => setPricedJob(e.target.value)} aria-label="اختار الأوردر" style={{ flex: 1, minWidth: 240 }}>
-            {data.jobs.map((j) => <option key={j.id} value={j.id}>{j.code + ' · ' + j.client + ' · ' + j.title}</option>)}
-          </select>
-          <Can k="orderPricing"><button className="primary" disabled={!pricedJob} onClick={() => setDialog('pricing')}>فتح الحساب</button></Can>
-        </div>
-      </Card>
       <div className="actions">
         <Can k="ledgerAdd"><button className="primary" onClick={() => setDialog('record')}>+ تسجيل حركة</button></Can>
         {manager ? (
@@ -184,10 +175,6 @@ export default function Finance() {
               </select>
             </label>
           </div>
-          <Card title={'ربحية الأوردرات · ' + money(profit.reduce((s, r) => s + r[9], 0)) + ' ج.م'}>
-            <p className="muted">الإيراد حسب الفواتير المسجلة عند وجودها، وإلا يستخدم سعر أمر الشغل. التكاليف فيها الخامات والعمالة والأوبر والنثريات وإعادة التنفيذ.</p>
-            {profitTable}
-          </Card>
           <ShowroomSales month={month} />
           <Card title="المعاملات حسب تاريخ الحركة">{ledgerTable}</Card>
         </>
@@ -195,7 +182,6 @@ export default function Finance() {
         <Card title="المعاملات">{ledgerTable}</Card>
       )}
       {dialog === 'record' && <RecordForm onClose={() => setDialog('')} />}
-      {dialog === 'pricing' && <PricingForm jobId={pricedJob} onClose={() => setDialog('')} />}
       {sheetPaper}
     </>
   )

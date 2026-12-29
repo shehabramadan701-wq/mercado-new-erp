@@ -7,6 +7,7 @@ import { total } from '../../logic/books'
 import { PROFIT_STATES, PROFIT_TONES, jobProfit } from '../../logic/profit'
 import { matches, money, monthOf } from '../../logic/util'
 import JobCost from './JobCost'
+import { usePeriod } from './period'
 
 export const Signed = ({ value }) => <><bdi dir="ltr">{money(value)}</bdi> ج.م</>
 export const ProfitBadge = ({ p }) => <span className={'badge ' + PROFIT_TONES[p.state]}>{PROFIT_STATES[p.state]}{p.revenue ? <> <bdi dir="ltr">{p.margin}%</bdi></> : ''}</span>
@@ -17,9 +18,12 @@ export function ProfitModal({ jobId, onClose }) {
   return <Modal title={'حساب الشغلانة · ' + j.code} onClose={onClose}><p><b>{j.title}</b> · {j.client}</p><JobCost j={j} /></Modal>
 }
 
-export default function JobProfits({ period }) {
+// period: شهر التقرير، ومن غيره الصفحة بتختار شهرها (صفحة الحسابات)
+export default function JobProfits({ period: fixed }) {
   const { data, a } = useApp()
-  const [scope, setScope] = useState('month')
+  const [own, setOwn] = usePeriod()
+  const period = fixed || own
+  const [scope, setScope] = useState(fixed ? 'month' : 'all')
   const [state, setState] = useState('')
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(null)
@@ -39,6 +43,7 @@ export default function JobProfits({ period }) {
       <Card title="كل شغلانة كسبانة ولا خسرانة">
         <div className="toolbar">
           <input type="search" placeholder="ابحث بالعميل أو رقم الأمر" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="بحث" />
+          {!fixed && scope === 'month' && <input type="month" value={period} onChange={(e) => setOwn(e.target.value)} aria-label="الشهر" style={{ width: 'auto' }} />}
           <select value={scope} onChange={(e) => setScope(e.target.value)} aria-label="الشغل">
             <option value="month">اتسلّم في الشهر</option>
             <option value="open">لسه شغال</option>
@@ -50,7 +55,7 @@ export default function JobProfits({ period }) {
           empty="مفيش شغل بالاختيار ده."
           rows={list.filter((p) => !state || p.state === state).map((p) => [
             p.job.code, <span className="item-name"><b>{p.job.title}</b><br /><small className="muted">{p.job.client}</small></span>, money(p.revenue), money(p.materials), money(p.labor + p.operating), money(p.spent), money(p.rework),
-            <b className={p.profit < 0 ? 'text-bad' : 'text-ok'}><bdi dir="ltr">{money(p.profit)}</bdi><br /><ProfitBadge p={p} /></b>, <button className="sm" onClick={() => setOpen(p.job.id)}>التفاصيل</button>,
+            <b className={p.profit < 0 ? 'text-bad' : 'text-ok'}><bdi dir="ltr">{money(p.profit)}</bdi><br /><ProfitBadge p={p} /></b>, <button className="sm" onClick={() => setOpen(p.job.id)}>الحساب</button>,
           ])}
         />
         <p className="hint">الأرقام بالجنيه. الشغل اللي لسه مخلصش ممكن مصاريفه تزيد، فالمكسب فيه مبدئي.</p>

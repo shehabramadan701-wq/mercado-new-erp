@@ -33,7 +33,7 @@ function WorkForm({ j, kind, onClose }) {
       )}
       {['redo', 'deliver'].includes(kind) && <NumberField label="عدد القطع" name="qty" step="1" min="1" required defaultValue={1} />}
       {['block', 'shift'].includes(kind) && <Select label={kind === 'shift' ? 'مين هيكمّل الشغل' : 'الموظف المطلوب منه المتابعة'} name="person" options={data.staff.map((p) => ({ value: p.name, label: staffLabel(p) }))} />}
-      {kind === 'time' && <Field label="جاهز من المطبعة قبل" name="ready" type="datetime-local" required defaultValue={floorOf(j).ready} />}
+      {kind === 'time' && <Field label="جاهز من الإنتاج قبل" name="ready" type="datetime-local" required defaultValue={floorOf(j).ready} />}
       {kind === 'photo' && <Field label="صورة المعاينة" type="file" accept="image/png,image/jpeg,image/webp" onChange={pick} />}
       <Field label={NOTE_LABEL[kind] || 'التفاصيل'} name="note" required={kind !== 'time'} />
       {photo.pic && (
@@ -97,7 +97,7 @@ export default function Workshop({ j, part }) {
         </div>
       )}
 
-      {part !== 'design' && <div className="notice">جاهز من المطبعة قبل: <b><bdi>{floor.ready ? floor.ready.replace('T', ' · ') : 'لسه متحددش'}</bdi></b></div>}
+      {part !== 'design' && <div className="notice">جاهز من الإنتاج قبل: <b><bdi>{floor.ready ? floor.ready.replace('T', ' · ') : 'لسه متحددش'}</bdi></b></div>}
 
       {part === 'install' && <div className="grid2 work-grid">
         <section className="card">

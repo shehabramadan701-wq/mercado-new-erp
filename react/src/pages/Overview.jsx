@@ -1,102 +1,146 @@
-// لوحة المدير: ملخص الشهر + أقرب التسليمات
+// لوحة المدير: إيه اللي محتاج تدخّل، كل واحد عنده إيه، الشغل واقف فين، والفلوس
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useApp } from '../data/AppContext'
-import { Card } from '../components/ui'
-import { DONE, overdue } from '../logic/jobs'
+import { Card, usePage } from '../components/ui'
+import { DONE, STAGES, needsRoute, overdue } from '../logic/jobs'
+import { sinceOf } from '../logic/workshop'
 import { bookMoney } from '../logic/books'
 import { jobProfit } from '../logic/profit'
 import { books, latestPeriod, monthResult, monthSpent, reportRows } from '../logic/reports'
-import { day, money, monthOf } from '../logic/util'
-import { JobsTable } from './jobs/Jobs'
+import { dateTime, day, monthOf } from '../logic/util'
+import { daysFrom, daysText, lastMoves, owed, teamLoad, watchList } from '../logic/watch'
 import { ProfitModal, Signed } from './accounts/JobProfits'
-import { useOpenJob } from '../components/navigation'
+import { useKept, useOpenJob } from '../components/navigation'
+import { CoverForm, Covers } from './Team'
+
+const Rows = ({ rows, onOpen, onProfit }) => {
+  const { shown, pager } = usePage(rows, 6)
+  return (
+    <>
+      {shown.map(({ j, note, profit }, k) => (
+        <button key={j.id + k} className="watch-row" onClick={() => (profit ? onProfit(j.id) : onOpen(j.id))}>
+          <span className="code-chip">{j.code}</span>
+          <span className="grow"><b>{j.title}</b><small>{j.client}</small></span>
+          <span className="watch-note">{note}</span>
+        </button>
+      ))}
+      {pager}
+    </>
+  )
+}
+
+function Watch({ onProfit }) {
+  const { data, a } = useApp()
+  const openJob = useOpenJob()
+  const groups = watchList(data, a)
+  const [picked, setPicked] = useKept('watch', '')
+  const now = groups.find((g) => g.key === picked && g.rows.length) || groups.find((g) => g.rows.length)
+  return (
+    <Card title="محتاج متابعتك">
+      {!now ? <p className="empty">كله تمام. مفيش حاجة متأخرة أو واقفة.</p> : (
+        <>
+          <div className="watch-tabs">
+            {groups.filter((g) => g.rows.length).map((g) => <button key={g.key} className={g.tone} aria-pressed={g === now} onClick={() => setPicked(g.key)}><b>{g.rows.length}</b> {g.label}</button>)}
+          </div>
+          <Rows key={now.key} rows={now.rows} onOpen={openJob} onProfit={onProfit} />
+        </>
+      )}
+    </Card>
+  )
+}
+
+function Team() {
+  const { data } = useApp()
+  const openJob = useOpenJob()
+  return (
+    <Card title="كل واحد عنده إيه دلوقتي">
+      {teamLoad(data).map(({ p, jobs, late, oldest }) => (
+        <details className="team-load" key={p.name}>
+          <summary>
+            <span className="grow"><b>{p.displayName || p.name}</b> <small>{[...p.depts, ...(p.cover || []).map((x) => x + ' (مؤقت)')].join(' / ')}</small></span>
+            {late > 0 && <span className="badge bad">{late} متأخر</span>}
+            {oldest > 1 && <span className="badge warn">أقدمهم {daysText(oldest)}</span>}
+            <strong>{jobs.length}</strong>
+          </summary>
+          {jobs.map((j) => <button key={j.id} className="watch-row" onClick={() => openJob(j.id)}><span className="code-chip">{j.code}</span><span className="grow"><b>{j.title}</b></span><span className="watch-note">{daysText(daysFrom(sinceOf(j)))}</span></button>)}
+          {!jobs.length && <p className="hint">مفيش شغل عنده دلوقتي.</p>}
+        </details>
+      ))}
+    </Card>
+  )
+}
 
 export default function Overview() {
   const { data, a } = useApp()
   const [profit, setProfit] = useState(null)
+  const [cover, setCover] = useState(false)
   const [period, setPeriod] = useState(() => latestPeriod(data, monthOf(day())))
   const openJob = useOpenJob()
+  const open = data.jobs.filter((j) => j.stage !== DONE)
+  const late = open.filter(overdue).length
+  const debt = owed(data)
   const r = monthResult(data, period)
-  const plan = books(data).plans?.[period] || {}
-  const { jobs } = data
-  const opened = jobs.filter((j) => j.stage !== DONE)
-  const late = opened.filter(overdue)
-  const target = reportRows(r, plan).find(([label]) => label === 'هدف المبيعات للربح المطلوب')?.[1]
-  const progress = target > 0 ? Math.round((r.revenue / target) * 100) : null
-
-  const results = jobs.map((j) => jobProfit(data, j, a)).sort((x, y) => x.profit - y.profit)
-  const losses = results.filter((p) => p.state === 'loss' && r.jobs.includes(p.job))
-  const risky = results.filter((p) => p.state === 'loss' && p.job.stage !== DONE)
-  const worst = [...losses, ...risky, ...results.filter((p) => p.state === 'win' && r.jobs.includes(p.job))].slice(0, 6) // الخسران وأقل مكسب الأول
-  const wins = results.filter((p) => p.state === 'win' && r.jobs.includes(p.job)).length
   const spent = monthSpent(r).filter((x) => x[1] > 0)
-
-  const [year, month] = period.split('-').map(Number)
-  const monthly = Array.from({ length: 4 }, (_, i) => {
-    const date = new Date(year, month - 4 + i, 1)
-    const p = date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0')
-    return [date.toLocaleString('ar-EG-u-nu-latn', { month: 'long' }), monthResult(data, p).revenue]
-  })
-  const max = Math.max(1, ...monthly.map((x) => x[1]))
+  const top = Math.max(1, r.revenue, ...spent.map((x) => x[1]))
+  const target = reportRows(r, books(data).plans?.[period] || {}).find(([label]) => label === 'هدف المبيعات للربح المطلوب')?.[1]
+  const results = r.jobs.map((j) => jobProfit(data, j, a)).sort((x, y) => x.profit - y.profit)
+  const most = Math.max(1, ...STAGES.map((s) => open.filter((j) => j.stage === s).length))
+  const moves = usePage(lastMoves(data), 8)
+  const nameOf = (name) => data.staff.find((p) => p.name === name)?.displayName || name
 
   return (
     <>
-      <div className="card-head">
-        <h2>ملخّص الأداء</h2>
-        <input type="month" value={period} onChange={(e) => e.target.value && setPeriod(e.target.value)} aria-label="شهر التقرير" style={{ width: 'auto' }} />
-      </div>
       <div className="tiles">
-        <div className="tile"><span>إيراد المُسلَّم</span><strong>{bookMoney(Math.round(r.revenue))}</strong></div>
-        <div className="tile warn"><span>كل المصاريف</span><strong>{bookMoney(Math.round(r.revenue - r.profit))}</strong></div>
-        <Link to={'/reports?month=' + period} className={'tile btn ' + (r.profit < 0 ? 'bad' : 'ok')}><span>{r.profit < 0 ? 'الشهر خسران' : 'الشهر كسبان'}</span><strong><Signed value={Math.round(r.profit)} /></strong></Link>
-        <Link to="/jobs?show=open" className="tile btn"><span>أوامر مفتوحة الآن</span><strong>{opened.length}</strong></Link>
-        <Link to="/jobs?show=late" className={'tile btn' + (late.length ? ' bad' : '')}><span>تسليمات متأخرة</span><strong>{late.length}</strong></Link>
+        <Link to="/jobs?show=open" className="tile btn info"><span>شغل مفتوح</span><strong>{open.length}</strong></Link>
+        <Link to="/jobs?show=late" className={'tile btn ' + (late ? 'bad' : 'ok')}><span>متأخر عن التسليم</span><strong>{late}</strong></Link>
+        <Link to="/jobs?show=route" className="tile btn warn"><span>مستني الأكاونت مانجر</span><strong>{open.filter(needsRoute).length}</strong></Link>
+        <Link to="/accounts" className="tile btn brand"><span>فلوس عند العملاء</span><strong>{bookMoney(Math.round(debt.all))}</strong>{debt.late > 0 && <small className="text-bad">منها متأخر {bookMoney(Math.round(debt.late))}</small>}</Link>
+      </div>
+
+      <Watch onProfit={setProfit} />
+
+      <div className="grid2">
+        <Team />
+        <div>
+          <Card title="الشغل واقف فين" actions={<Link className="btn sm" to="/jobs">اللوحة كلها ←</Link>}>
+            {STAGES.filter((s) => s !== DONE).map((s, k) => {
+              const n = open.filter((j) => j.stage === s).length
+              return <Link key={s} className={'stage-line stage-' + k} to={'/jobs?stage=' + encodeURIComponent(s)}><span>{s}</span><i><u style={{ width: (100 * n) / most + '%' }} /></i><b>{n}</b></Link>
+            })}
+          </Card>
+          <Covers onAdd={() => setCover(true)} />
+        </div>
+      </div>
+
+      <div className="card-head">
+        <h2>فلوس الشهر</h2>
+        <input type="month" value={period} onChange={(e) => e.target.value && setPeriod(e.target.value)} aria-label="الشهر" style={{ width: 'auto' }} />
       </div>
       <div className="grid2">
-        <Card title="الشغل: كسبان ولا خسران" actions={<Link className="btn" to={'/reports?tab=orders&month=' + period}>كل الشغل ←</Link>}>
-          <p className="row tight"><span className="badge ok">{wins} كسبانة</span><span className="badge bad">{losses.length} خسرانة</span><span className="muted">من اللي اتسلّم في الشهر</span></p>
-          {worst.map((p) => (
-            <div className="list-item" key={p.job.id}>
-              <span className="grow"><b>{p.job.title}</b><br /><small className="muted">{p.job.code} · {p.job.client}{p.job.stage === DONE ? '' : ' · لسه شغال'}</small></span>
-              <b className={p.profit < 0 ? 'text-bad' : 'text-ok'}><Signed value={p.profit} /></b>
-              <button className="sm" onClick={() => setProfit(p.job.id)}>التفاصيل</button>
-            </div>
-          ))}
-          {!worst.length && <p className="hint">مفيش شغل اتسلّم في الشهر ده.</p>}
+        <Card title="دخل كام وطلع كام" actions={<Link className="btn sm" to={'/reports?month=' + period}>التقرير ←</Link>}>
+          <div className={'result ' + (r.profit < 0 ? 'bad' : 'ok')}><span>{r.profit < 0 ? 'الشهر خسران' : 'الشهر كسبان'}</span><strong><Signed value={Math.round(r.profit)} /></strong></div>
+          <div className="spend"><span>إيراد الشغل اللي اتسلّم</span><b>{bookMoney(Math.round(r.revenue))}</b><div className="bar"><i className="ok" style={{ width: (100 * r.revenue) / top + '%' }} /></div></div>
+          {spent.map(([label, value]) => <div className="spend" key={label}><span>{label}</span><b>{bookMoney(value)}</b><div className="bar"><i style={{ width: (100 * value) / top + '%' }} /></div></div>)}
+          {target > 0 && <p className="hint">الهدف {bookMoney(Math.round(target))} · اتحقق منه {Math.round((100 * r.revenue) / target)}%</p>}
         </Card>
-        <Card title="الفلوس راحت فين" actions={<Link className="btn" to={'/reports?month=' + period}>التفاصيل ←</Link>}>
-          {spent.map(([label, value]) => (
-            <div className="spend" key={label}><span>{label}</span><b>{bookMoney(value)}</b><div className="bar"><i style={{ width: (100 * value) / Math.max(1, ...spent.map((x) => x[1])) + '%' }} /></div></div>
+        <Card title="كل شغلانة كسبت كام" actions={<Link className="btn sm" to="/accounts/jobs">كل الشغل ←</Link>}>
+          {results.slice(0, 8).map((p) => (
+            <button key={p.job.id} className="watch-row" onClick={() => setProfit(p.job.id)}>
+              <span className="grow"><b>{p.job.title}</b><small>{p.job.code} · {p.job.client}</small></span>
+              <b className={p.state === 'none' ? 'muted' : p.profit < 0 ? 'text-bad' : 'text-ok'}>{p.state === 'none' ? 'من غير سعر' : <Signed value={p.profit} />}</b>
+            </button>
           ))}
-        </Card>
-        <Card title="المبيعات الشهرية">
-          <p className="hint">الأوامر المسلّمة · ج.م</p>
-          {monthly.map(([m, value]) => (
-            <div key={m} style={{ marginBottom: 10 }}>
-              <div className="row"><span className="grow">{m}</span><b>{money(value)}</b></div>
-              <div className="bar"><i style={{ width: (100 * value) / max + '%' }} /></div>
-            </div>
-          ))}
-        </Card>
-        <Card title="هدف المبيعات">
-          {progress === null ? (
-            <p className="hint">اضبط الربح المطلوب وهامش البيع من التقرير.</p>
-          ) : (
-            <>
-              <p><b style={{ fontSize: '1.6rem' }}>{progress}٪</b> من {money(target)} ج.م</p>
-              <div className="bar"><i style={{ width: Math.min(100, progress) + '%' }} /></div>
-              <p className="hint">{progress >= 100 ? 'فوق الهدف' : 'المتبقي'} · {money(Math.abs(target - r.revenue))} ج.م</p>
-            </>
-          )}
-          <div className="list-item"><span className="grow">طلبات لم تتحول لأوامر</span><Link className="btn sm" to="/requests">{data.requests.filter((x) => !x.jobId).length}</Link></div>
-          <div className="list-item"><span className="grow">أوامر سُلّمت خلال الشهر</span><b>{r.jobs.length}</b></div>
+          {!results.length && <p className="empty">مفيش شغل اتسلّم في الشهر ده.</p>}
         </Card>
       </div>
-      <Card title="أقرب التسليمات" actions={<Link className="btn" to="/jobs">كل الأوامر ←</Link>}>
-        <JobsTable jobs={opened.sort((x, y) => x.due.localeCompare(y.due)).slice(0, 6)} onOpen={(id) => openJob(id)} />
+
+      <Card title="آخر اللي حصل">
+        <ul className="history">{moves.shown.map((h, k) => <li key={k}><b>{nameOf(h.by)}</b> · {h.text} {h.id ? <button className="link" onClick={() => openJob(h.id)}>{h.code}</button> : <span className="muted">{h.code}</span>}<small>{dateTime(h.at)}</small></li>)}</ul>
+        {moves.pager}
       </Card>
       {profit && <ProfitModal jobId={profit} onClose={() => setProfit(null)} />}
+      {cover && <CoverForm onClose={() => setCover(false)} />}
     </>
   )
 }

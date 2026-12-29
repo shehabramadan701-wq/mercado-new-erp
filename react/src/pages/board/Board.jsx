@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router-dom'
 import { CalendarDays, Columns3, Rows3, UserRound } from 'lucide-react'
 import { Can, useApp } from '../../data/AppContext'
 import { Card, Pill, Progress, Table } from '../../components/ui'
-import { DONE, PRIORITIES, STAGES, needsRoute, overdue, progressOf } from '../../logic/jobs'
+import { DONE, MAKE, PRIORITIES, STAGES, needsRoute, overdue, progressOf } from '../../logic/jobs'
 import { unreadOf } from '../../logic/chat'
 import { finishWork, holderOf, openWork } from '../../logic/workshop'
 import { matches } from '../../logic/util'
@@ -26,7 +26,7 @@ function JobCard({ j, ownerName, onOpen }) {
     <button className="job-card" onClick={onOpen}>
       <span className="job-top"><span className="code-chip">{j.code}</span><Pill tone={URGENT[j.priority]}>{j.priority}</Pill></span>
       <b>{j.title}</b>
-      <span className="muted">{j.client} · {j.quantity} قطعة</span>
+      <span className="muted">{j.client} · {j.quantity} قطعة{j.stage === MAKE && j.place ? ' · ' + j.place : ''}</span>
       <span className="job-meta"><span><UserRound size={15} /> {ownerName}</span><span><CalendarDays size={15} /> <Due j={j} /></span></span>
       {(missing > 0 || unread > 0) && <span className="job-meta">{unread > 0 && <span className="badge brand">{unread} رسالة جديدة</span>}{missing > 0 && <span className="badge bad">{missing} ناقص</span>}</span>}
       <Progress value={progressOf(j)} />
@@ -42,7 +42,7 @@ function ManagerBoard() {
   const { data, a, save } = useApp()
   const [params] = useSearchParams()
   const [query, setQuery] = useKept('query', '')
-  const [stage, setStage] = useKept('stage', '')
+  const [stage, setStage] = useKept('stage', STAGES.includes(params.get('stage')) ? params.get('stage') : '')
   const [priority, setPriority] = useKept('priority', '')
   const [show, setShow] = useKept('show', ['route', 'open', 'late', 'done'].find((x) => x === params.get('show')) || 'all') // all | open | late | done
   const [view, setView] = useKept('view', 'board')

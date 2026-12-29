@@ -2,19 +2,33 @@
 import { check, day, newId, nextCode, nowISO } from './util'
 import { claimBrief } from './chat'
 
-export const STAGES = ['جديد', 'تصميم', 'موافقة العميل', 'إنتاج', 'تركيب', 'تم التسليم']
+export const STAGES = ['جديد', 'تصميم', 'موافقة العميل', 'عرض السعر', 'إنتاج', 'تركيب', 'تم التسليم']
 export const DONE = 'تم التسليم'
 export const PRIORITIES = ['عادية', 'عالية', 'عاجلة']
 // الأكاونت مانجر: بيستلم كل طلب ويوجّه الشغل بين الأقسام، هو والمدير بس
 export const ACCOUNT_DEPT = 'أكاونت مانجر'
 // القسم المسؤول عن كل مرحلة: أي حد فيه يقدر يسلّم شغلها
 export const STAGE_DEPTS = {
-  'جديد': [ACCOUNT_DEPT], 'تصميم': ['التصميم'], 'موافقة العميل': [ACCOUNT_DEPT],
-  'إنتاج': ['المطبعة'], 'تركيب': ['التركيبات'],
+  'جديد': [ACCOUNT_DEPT], 'تصميم': ['التصميم'], 'موافقة العميل': [ACCOUNT_DEPT], 'عرض السعر': [ACCOUNT_DEPT],
+  'إنتاج': ['المطبعة', 'الورشة'], 'تركيب': ['التركيبات'],
 }
 export const APPROVAL = 'موافقة العميل'
+export const PRICE = 'عرض السعر'
+export const MAKE = 'إنتاج'
+export const INSTALL = 'تركيب'
+// الإنتاج نوعين: مطبعة أو ورشة (j.place)، وكل واحد بمكنه. لو مكنة في المكان الغلط غيّرها من هنا
+export const PLACES = {
+  'المطبعة': ['طباعة أوت دور', 'طباعة إن دور', 'طباعة وقص (Print & Cut)', 'كاتر بلوتر', 'UV مباشر', 'UV DTF', 'سبلميشن (تيشرتات ومجات وهدايا)', 'أوفست', 'ديجيتال'],
+  'الورشة': ['ليزر قطع وحفر', 'ليزر ماركر', 'حفر كريستال 2D / 3D', 'تقطيع وتجميع أكريليك', 'زاوية 45', 'بوكسات مانعة للمياه', 'تكسيح وتلميع', 'يفط وحروف بارزة'],
+}
+// أقسام الموظف: قسمه، واللي المدير فتحهوله مؤقتًا (p.cover)
+export const deptsOf = (p) => [...(p?.depts || []), ...(p?.cover || [])]
+export const stageDepts = (stage, place) => (stage === MAKE && place ? [place] : STAGE_DEPTS[stage] || [])
+export const worksIn = (p, stage, place) => deptsOf(p).some((d) => stageDepts(stage, place).includes(d))
+// اسم المرحلة للناس: الإنتاج بيبان مكانه
+export const stageName = (j) => (j.stage === MAKE && j.place ? j.place : j.stage)
 // المراحل دي عند الأكاونت مانجر على طول من غير «استلم الشغل»
-export const OFFICE = ['جديد', APPROVAL]
+export const OFFICE = ['جديد', APPROVAL, PRICE]
 export const coordinator = (d) => (d.staff.find((p) => !p.system && p.depts?.includes(ACCOUNT_DEPT)) || d.staff.find((p) => !p.system && p.rights?.includes('route')) || d.staff.find((p) => p.system)).name
 // قسم خلّص شغله أو أمر جديد: مستني الأكاونت مانجر يحدد رايح فين
 export const needsRoute = (j) => j.stage !== DONE && (j.waiting === 'route' || OFFICE.includes(j.stage))
@@ -37,7 +51,7 @@ export function stepsOf(j) {
 export function progressOf(j) {
   if (j.stage === DONE) return 100
   const steps = stepsOf(j)
-  return Math.round((100 * STAGES.filter((s) => s !== DONE && (s !== j.stage || j.waiting === 'route') && steps[s]).length) / (STAGES.length - 1))
+  return Math.round((100 * STAGES.filter((s) => s !== DONE && (s !== j.stage || s === PRICE || j.waiting === 'route') && steps[s]).length) / (STAGES.length - 1))
 }
 export const newJobCode = (d) => nextCode(d.jobs, 'MC-')
 export const LEDGER_TYPES = ['تحصيل', 'مصروف', 'مكافأة', 'جزاء']
@@ -105,7 +119,7 @@ export function receiveLine(j, index, by) {
 export function cloneJob(data, j, by) {
   const n = structuredClone(j)
   Object.assign(n, {
-    id: newId(), code: newJobCode(data), stage: 'جديد', owner: coordinator(data), history: [], due: day(3), steps: undefined, holders: undefined, since: undefined, waiting: undefined, chat: undefined,
+    id: newId(), code: newJobCode(data), stage: 'جديد', owner: coordinator(data), history: [], due: day(3), steps: undefined, holders: undefined, since: undefined, waiting: undefined, chat: undefined, receipt: undefined, closing: undefined, place: undefined, machines: undefined,
     ops: { work: [], visits: [], docs: [], designStatus: 'قيد التصميم' }, closedOn: undefined, releasedOn: undefined,
   })
   n.items = n.items.map((i) => ({ ...i, owner: n.owner, delivered: 0, stage: 'جديد', block: '', pending: undefined, lineId: newId(), due: n.due }))

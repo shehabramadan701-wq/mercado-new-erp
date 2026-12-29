@@ -2,7 +2,7 @@
 import { createStore } from './store'
 import { MAIN_KEY, SHOWROOM_KEY, sampleBase, sampleShowroom, upgradeMain, upgradeShowroom } from './seed'
 import { BOARD_KEY, sampleBoard, upgradeBoard } from './boardSeed'
-import { ACCOUNT_DEPT, DONE, OFFICE, STAGE_DEPTS, coordinator, log } from '../logic/jobs'
+import { ACCOUNT_DEPT, APPROVAL, DONE, MAKE, OFFICE, PRICE, STAGES, STAGE_DEPTS, coordinator, log, stepsOf } from '../logic/jobs'
 import { fullRights } from '../logic/access'
 import { settleOffice } from '../logic/workshop'
 import { GENERAL_EXPENSES, JOB_EXPENSES } from '../logic/books'
@@ -20,6 +20,7 @@ export const mainStore = {
     accountFlow()
     expenseList()
     teamNames()
+    priceFlow()
   },
 }
 export const showroomStore = { ...showroom, replace(next) { showroom.replace(next); showroomNames() } }
@@ -165,6 +166,44 @@ function sampleChats(d, first) {
     j.chat = { seen: {}, messages: talk[k % 2].map(([role, kind, text], n) => ({ id: j.id + '-m' + n, to: name, by: role === 'account' ? account : name, role, at: new Date(start + n * 600000).toISOString(), kind, text, files: [] })) }
   })
 }
+
+// مرة واحدة: مرحلة عرض السعر عند الأكاونت مانجر، والإنتاج بقى مطبعة وورشة
+function priceFlow() {
+  if (main.get().priceFlow) return
+  const d = structuredClone(main.get())
+  d.priceFlow = true
+  if (!d.staffDepartments.includes('الورشة')) d.staffDepartments.splice(d.staffDepartments.indexOf('المطبعة') + 1, 0, 'الورشة')
+  for (const c of d.materialDirectory?.families || []) if (/كريليك|ليزر|خشب/.test(c.name) && c.departments && !c.departments.includes('الورشة')) c.departments.push('الورشة')
+  const agreed = (j) => j.items.some((i) => i.price > 0)
+  for (const j of d.jobs) {
+    if (j.stage === MAKE) j.place ??= 'المطبعة'
+    const past = STAGES.indexOf(j.stage) > STAGES.indexOf(PRICE)
+    if (past) {
+      const steps = { ...stepsOf(j) }
+      if (!steps[PRICE]?.by) steps[PRICE] = agreed(j) ? { by: '', at: '' } : { by: '', at: '', skipped: true }
+      j.steps = steps
+    }
+  }
+  if (d.demo) {
+    const at = (n) => new Date(Date.now() - n * 60000).toISOString()
+    if (!d.staff.some((p) => p.depts.includes('الورشة'))) d.staff.push({ name: 'فني الورشة', displayName: 'فني الورشة', depts: ['الورشة'], rights: fullRights(['الورشة']), payroll: { salary: 0, hours: 8, days: 26 } })
+    const making = d.jobs.filter((j) => j.stage === MAKE)
+    if (making.length > 1) Object.assign(making.at(-1), { place: 'الورشة', waiting: 'dept' })
+    const j = d.jobs.filter((x) => x.stage === APPROVAL).at(-1)
+    if (j) {
+      j.steps = { ...stepsOf(j), [APPROVAL]: { by: coordinator(d), at: at(1440).slice(0, 10) } }
+      j.stage = PRICE
+      j.ops.designStatus = 'اعتمد العميل التصميم'
+      for (const i of j.items) if (i.stage !== DONE) i.stage = PRICE
+    }
+    const books = d.staff.find((p) => p.depts.includes('الحسابات'))
+    if (books) d.inbox ??= { seen: {}, messages: [
+      { id: 'demo-m1', with: books.name, by: coordinator(d), role: 'account', at: at(95), text: 'عميل المدار دفع عربون النهارده، سجّليه لو سمحتي', files: [] },
+      { id: 'demo-m2', with: books.name, by: books.name, role: 'staff', at: at(60), text: 'تمام اتسجّل. محتاجة أمر الشراء بتاعهم عشان الفاتورة', files: [] },
+    ] }
+  }
+  try { main.replace(d) } catch { /* مفيش مساحة: البيانات زي ما هي */ }
+}
 function showroomNames() {
   if (showroom.get().teamNames) return
   try { showroom.replace({ ...renameStaff(structuredClone(showroom.get())), teamNames: true }) } catch { /* مفيش مساحة: البيانات زي ما هي */ }
@@ -176,5 +215,6 @@ export const forgetOldBoard = () => localStorage.removeItem(BOARD_KEY)
 const USER_KEY = 'mercado-user'
 export const getUser = () => localStorage.getItem(USER_KEY) || ''
 export const setUser = (name) => (name ? localStorage.setItem(USER_KEY, name) : localStorage.removeItem(USER_KEY))
-teamNames() // بعد تعريف المستخدم الحالي لأنها بتغيّر اسمه
+teamNames() // قبل priceFlow، وبعد تعريف المستخدم الحالي لأنها بتغيّر اسمه
+priceFlow()
 showroomNames()

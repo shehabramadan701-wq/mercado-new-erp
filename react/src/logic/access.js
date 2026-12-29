@@ -1,6 +1,6 @@
 // الصلاحيات: مين يشوف إيه ومين يعدّل إيه
 // كل زرار إضافة أو تعديل أو حذف في السيستم ليه صلاحية لوحده هنا، والشاشات بتسأل a.can('المفتاح')
-import { ACCOUNT_DEPT, DONE, OFFICE, STAGE_DEPTS } from './jobs'
+import { ACCOUNT_DEPT, DONE, OFFICE, deptsOf, worksIn } from './jobs'
 import { ASK_PRICE } from './phases'
 import { designerOf, messagesOf } from './chat'
 
@@ -203,7 +203,7 @@ export function setRights(rights, keys, on, locked = []) {
 
 // صلاحيات الموظف الفعلية: اللي متعلّمة ليه + اللي جاية من قسمه
 export function rightsOf(p) {
-  const all = new Set([...cleanRights(p?.rights), ...deptRights(p?.depts)])
+  const all = new Set([...cleanRights(p?.rights), ...deptRights(p?.depts), ...(p?.cover?.length ? fullRights(p.cover) : [])]) // cover: صلاحية مؤقتة من المدير
   return [...all].filter((k) => needsOf(k).every((n) => all.has(n)))
 }
 
@@ -236,9 +236,9 @@ export function fullRights(depts = [], old = []) {
   if (had.has('designAccess') && had.has('createOrder')) give('designNew')
   if (had.has('designAccess') || had.has('intake')) give('designTime', 'wBlock', 'wPhoto')
   when('trackLabor', 'incidentAdd')
-  if (dept('المطبعة')) give('wBlock', 'wShift', 'wRedo', 'wTime')
+  if (dept('المطبعة') || dept('الورشة')) give('wBlock', 'wShift', 'wRedo', 'wTime')
   if (dept('التركيبات')) give('wBlock', 'wShift', 'wPack', 'wPhoto', 'wDeliver', 'visitBook')
-  if (depts.some((d) => !DEPT_RIGHTS[d] && !['المطبعة', 'التركيبات'].includes(d))) give(...keysOf('workshop')) // قسم جديد مالوش شاشة لوحده
+  if (depts.some((d) => !DEPT_RIGHTS[d] && !['المطبعة', 'الورشة', 'التركيبات'].includes(d))) give(...keysOf('workshop')) // قسم جديد مالوش شاشة لوحده
   if (money && had.has('fixedEdit')) give('fixedAdd')
   when('dailyExpense', 'expenseKind')
   when('cashReview', 'cashEdit')
@@ -268,7 +268,8 @@ const STOCK_ALL = ['matAdd', 'matEdit', 'matCopy', 'stockReceive', 'needAdd', 'n
 export function makeAccess(data, userName) {
   const isManager = userName === MANAGER
   const me = data.staff.find((p) => p.name === userName)
-  const inDept = (d) => !!me?.depts?.includes(d)
+  const depts = deptsOf(me)
+  const inDept = (d) => depts.includes(d)
   const inFactory = !isManager && !!me?.depts?.length && me.depts.every(isFactoryDept) // بيشوف شغل اليوم وأوامر الشغل، من غير تابات الأقسام
   const mine = new Set(rightsOf(me))
   const has = (k) => isManager || mine.has(k)
@@ -281,10 +282,10 @@ export function makeAccess(data, userName) {
     if (has('route') || i.owner === userName) return true
     if (!can('scope')) return false
     const owner = data.staff.find((p) => p.name === i.owner)
-    return !!owner?.depts?.some((d) => me?.depts?.includes(d))
+    return deptsOf(owner).some(inDept)
   }
   // شغل مستني استلام — j.waiting: 'dept' لأي حد في قسم المرحلة، أو 'person' للموظف اللي المدير اختاره
-  const canTake = (j) => j.stage !== DONE && (j.waiting === 'dept' ? !!STAGE_DEPTS[j.stage]?.some(inDept) : j.waiting === 'person' && j.owner === userName)
+  const canTake = (j) => j.stage !== DONE && (j.waiting === 'dept' ? worksIn(me, j.stage, j.place) : j.waiting === 'person' && j.owner === userName)
   const isVisible = (j) => has('route') || canTake(j) || (j.waiting !== 'dept' && (j.owner === userName || !!j.items?.some(ownLine)))
   const visibleJobs = () => data.jobs.filter(isVisible)
   const myLines = (j) => (isVisible(j) ? (j.items || []).filter((i) => canTake(j) || ownLine(i)) : [])
@@ -293,10 +294,11 @@ export function makeAccess(data, userName) {
   // تسليم الشغل: للي الشغل واقف عنده بس. المدير والأكاونت مانجر بيحوّلوا، مش بيسلّموا
   const canDeliver = (j) => !isManager && !j.waiting && j.stage !== DONE && !OFFICE.includes(j.stage) && j.owner === userName
   // له علاقة بالمرحلة الحالية: المسؤول أو أي حد في قسمها
-  const inStage = (j) => isManager || (j.stage !== DONE && (j.owner === userName || !!STAGE_DEPTS[j.stage]?.some(inDept)))
+  const inStage = (j) => isManager || (j.stage !== DONE && (j.owner === userName || worksIn(me, j.stage, j.place)))
   const editableOrder = (j) => isManager || (can('editOrder') && isVisible(j) && (j.items || []).every(ownLine))
   const intakeAccess = (r) => has('reqView') || r.owner === userName || r.survey?.owner === userName || (accounting() && (r.phase === ASK_PRICE || !!r.quotes?.length)) // الحسابات: اللي محتاج تسعير أو اتسعّر
   const canReceive = () => has('intake')
+  const canQuote = () => has('accountQuote') || has('route') // الأكاونت مانجر بيعمل عرض السعر بنفسه، أو يبعته للحسابات
 
   // المخزن
   const invUse = () => any(['stockUse', 'fullRolls', 'stockMove', 'stockCut'])
@@ -340,7 +342,8 @@ export function makeAccess(data, userName) {
     if (isManager) return '/overview'
     if (has('route')) return '/jobs'
     if (inFactory) return '/today'
-    if (has('reqView') || accounting()) return '/requests'
+    if (accounting()) return '/accounts'
+    if (has('reqView')) return '/requests'
     if (canCount()) return '/warehouse/count'
     if (inDept(MODERATOR_DEPT)) return '/warehouse/details'
     if (canShowroom() && !visibleJobs().length && !me?.depts?.some((d) => d !== SHOWROOM_DEPT)) return '/showroom'
@@ -349,7 +352,7 @@ export function makeAccess(data, userName) {
 
   return {
     user: userName, me, isManager, inDept, inFactory, can, any, accounting,
-    ownLine, visibleJobs, isVisible, myLines, canTake, canDeliver, chatAs, inStage, editableOrder, intakeAccess, canReceive,
+    ownLine, visibleJobs, isVisible, myLines, canTake, canDeliver, chatAs, inStage, editableOrder, intakeAccess, canReceive, canQuote,
     invUse, canCount, stockAccess, stockMaterials, canSeeWarehouse, invJobs, jobAccessible,
     canPayroll, canAssets, canReviewCollections, canPrivateExpenses, canPerformance, operationalPanel,
     permittedReports, canManagementExport, canShowroom, canStockDetail, canDesign, canGallery, home,

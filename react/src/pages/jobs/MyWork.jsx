@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { CalendarDays, Clock } from 'lucide-react'
 import { useApp } from '../../data/AppContext'
 import { Card, Modal, Pill, Progress } from '../../components/ui'
-import { DONE, STAGES, overdue, progressOf } from '../../logic/jobs'
+import { DONE, STAGES, overdue, progressOf, stageName } from '../../logic/jobs'
 import { openWork, sinceOf } from '../../logic/workshop'
 import { matches } from '../../logic/util'
 import { JobsTable } from './Jobs'
@@ -11,9 +11,9 @@ import { WorkButton } from './HandOver'
 import DesignChat from './DesignChat'
 import NewMessages from './NewMessages'
 import { messagesOf, unreadOf } from '../../logic/chat'
+import { Navigate } from 'react-router-dom'
 import { useKept, useOpenJob } from '../../components/navigation'
 import JobForm from './JobForm'
-import AccountsDesk from '../accounts/AccountsDesk'
 
 export const URGENT = { 'عادية': 'plain', 'عالية': 'warn', 'عاجلة': 'bad' }
 
@@ -23,7 +23,7 @@ export function WorkCard({ j, onOpen }) {
   return (
     <article className={'work-card stage-' + STAGES.indexOf(j.stage)}>
       <button className="job-card" onClick={onOpen}>
-        <span className="job-top"><span className="code-chip">{j.code}</span><span className="stage-pill">{j.stage}</span></span>
+        <span className="job-top"><span className="code-chip">{j.code}</span><span className="stage-pill">{stageName(j)}</span></span>
         <b>{j.title}</b>
         <span className="muted">{j.client} · {j.quantity} قطعة</span>
         <span className="muted">{[j.size, j.material].filter(Boolean).join(' · ')}</span>
@@ -47,7 +47,8 @@ export function myJobs(data, a) {
 }
 
 export default function MyWork() {
-  return useApp().a.accounting() ? <AccountsDesk /> : <TeamWork />
+  const { a } = useApp()
+  return a.accounting() && !a.me.cover?.length ? <Navigate to="/accounts" replace /> : <TeamWork />
 }
 
 function TeamWork() {
