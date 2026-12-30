@@ -9,7 +9,7 @@ import { staffLabel } from '../../logic/access'
 import { day } from '../../logic/util'
 import { MachinePicks, PersonSelect, PhotoField, TARGETS, targetOf } from '../jobs/HandOver'
 
-const WORK_KEYS = ['المطبعة', 'الورشة', 'تركيب']
+const WORK_KEYS = ['المطبعة', 'ورشة', 'تركيب']
 const options = (keys) => TARGETS.filter((t) => keys.includes(t.key)).map((t) => ({ value: t.key, label: t.label }))
 const WAYS = [
   ['design', 'المصمم الأول', 'المصمم يعمل التصميم ويرجعلك تبعته للعميل، وبعد ما يوافق تعمل عرض السعر.'],

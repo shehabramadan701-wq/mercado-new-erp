@@ -44,7 +44,7 @@ export const TARGETS = [
   { key: APPROVAL, stage: APPROVAL, label: 'مستني رد العميل على التصميم', Icon: MessageCircle },
   { key: PRICE, stage: PRICE, label: 'عرض السعر', Icon: Tag },
   { key: 'المطبعة', stage: MAKE, place: 'المطبعة', label: 'المطبعة', Icon: Printer },
-  { key: 'الورشة', stage: MAKE, place: 'الورشة', label: 'الورشة', Icon: Hammer },
+  { key: 'ورشة', stage: MAKE, place: 'ورشة', label: 'ورشة', Icon: Hammer },
   { key: INSTALL, stage: INSTALL, label: 'التركيبات', Icon: Wrench },
   { key: DONE, stage: DONE, label: 'تسليم للعميل', Icon: PackageCheck },
 ]
@@ -196,7 +196,7 @@ function RouteRow({ j, onDesign }) {
     setOpen({ type: 'quote' })
   }
   const guide = act('guide', ArrowLeftRight, 'سعر أو معاينة الأول')
-  const make = [go('المطبعة', true), go('الورشة', true)]
+  const make = [go('المطبعة', true), go('ورشة', true)]
 
   const [ask, main] = (() => {
     if (j.stage === DONE) return ['الشغل اتسلّم للعميل', [act('back-to', Undo2, 'رجّعه للتنفيذ')]]
@@ -209,9 +209,9 @@ function RouteRow({ j, onDesign }) {
         [<button key="quote" className={asked ? '' : 'primary'} onClick={quote}><Tag size={18} /> اعمل عرض السعر</button>, !asked && act('ask', Send, 'ابعته للحسابات تسعّره')]]
     }
     if (!routing) return [(j.waiting === 'dept' ? 'الشغل ' : 'الشغل دلوقتي عند ') + holderOf(j, nameIn(data, j.owner)), []]
-    if (j.stage === 'جديد') return ['الشغل يروح لمين؟', [go('تصميم', true), go('المطبعة'), go('الورشة'), guide]]
+    if (j.stage === 'جديد') return ['الشغل يروح لمين؟', [go('تصميم', true), go('المطبعة'), go('ورشة'), guide]]
     if (j.stage === 'تصميم') return ['المصمم خلّص. ابعت التصميم للعميل', [go(APPROVAL, true, 'بعتّه للعميل ومستني رده'), go('تصميم', false, 'رجّعه للمصمم')]]
-    if (j.stage === MAKE) return ['الشغل جهز من ' + (j.place || 'الإنتاج') + '. يتركّب ولا يتسلّم على طول؟', [go(INSTALL, true), go(DONE, true), go(j.place === 'الورشة' ? 'المطبعة' : 'الورشة', false, 'لسه له شغل في ' + (j.place === 'الورشة' ? 'المطبعة' : 'الورشة'))]]
+    if (j.stage === MAKE) return ['الشغل جهز من ' + (j.place || 'الإنتاج') + '. يتركّب ولا يتسلّم على طول؟', [go(INSTALL, true), go(DONE, true), go(j.place === 'ورشة' ? 'المطبعة' : 'ورشة', false, 'لسه له شغل في ' + (j.place === 'ورشة' ? 'المطبعة' : 'ورشة'))]]
     return ['التركيب خلص. سلّم للعميل واقفل الأمر', [go(DONE, true)]]
   })()
   const shown = main.flat().filter(Boolean)

@@ -1,10 +1,10 @@
 // صفحة الشغلانة: التفاصيل متقسمة على تبويبات بدل زراير كتير فوق بعض
 import { useState } from 'react'
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowRight, Copy, MessageCircle, Pencil, Printer } from 'lucide-react'
+import { ArrowRight, MessageCircle, Pencil, Printer } from 'lucide-react'
 import { Can, useApp } from '../../data/AppContext'
 import { FormModal, Field, NumberField, Pill, Select, Table, Tabs, Thumb, usePrint } from '../../components/ui'
-import { DONE, MAKE, PRICE, STAGES, cloneJob, log, offerLine, overdue, receiveLine, stageName, stageTone, updateLine } from '../../logic/jobs'
+import { DONE, MAKE, PRICE, STAGES, log, offerLine, overdue, receiveLine, stageName, stageTone, updateLine } from '../../logic/jobs'
 import { staffLabel } from '../../logic/access'
 import { day, dateTime, isImage, money, newId } from '../../logic/util'
 import OrderEditor from './OrderEditor'
@@ -91,8 +91,8 @@ function History({ j }) {
   )
 }
 
-function Items({ j, onEdit, onCopied }) {
-  const { data, a, save, commit } = useApp()
+function Items({ j, onEdit }) {
+  const { data, a, save } = useApp()
   const [print, sheet] = usePrint()
   const items = a.myLines(j)
   const [lineIndex, setLineIndex] = useState(0)
@@ -116,14 +116,6 @@ function Items({ j, onEdit, onCopied }) {
     ))
   }
 
-  function duplicate() {
-    commit((d) => {
-      const n = cloneJob(d, d.jobs.find((x) => x.id === j.id), a.user)
-      d.jobs.unshift(n)
-    }, 'تم إنشاء نسخة من الأوردر')
-    onCopied()
-  }
-
   return (
     <>
       {mine.map(({ i, k }) => (
@@ -137,7 +129,6 @@ function Items({ j, onEdit, onCopied }) {
         {a.editableOrder(j) && <button onClick={onEdit}><Pencil size={16} /> {a.isManager ? 'إدارة الأصناف' : 'تعديل الأصناف'}</button>}
         <PrintButtons j={j} />
         <Can k="clientCopy"><button onClick={printClientCopy}><Printer size={16} /> نسخة العميل</button></Can>
-        {a.can('jobCopy') && <button onClick={duplicate}><Copy size={16} /> تكرار الأوردر</button>}
       </div>
 
       {a.can('progress') && line && (
@@ -317,7 +308,7 @@ function JobDetails({ j }) {
 
   // شاشة القسم بتظهر لأهله، وللي المدير اداله حركة من حركاتها
   const route = a.can('route')
-  const mine = { design: route || a.canDesign(), print: route || a.inDept('المطبعة') || a.inDept('الورشة') || a.any(['wRedo', 'wTime']), install: route || a.inDept('التركيبات') || a.any(['wPack', 'wDeliver', 'visitBook']), accounts: a.accounting() }
+  const mine = { design: route || a.canDesign(), print: route || a.inDept('المطبعة') || a.inDept('ورشة') || a.any(['wRedo', 'wTime']), install: route || a.inDept('التركيبات') || a.any(['wPack', 'wDeliver', 'visitBook']), accounts: a.accounting() }
   let parts = Object.keys(PARTS).filter((k) => mine[k])
   if (!parts.length && a.inStage(j) && STAGE_PART[j.stage]) parts = [STAGE_PART[j.stage]] // قسم جديد مالوش شاشة: بياخد شاشة المرحلة اللي هو فيها
   const tabbed = parts.length > 1
@@ -325,7 +316,7 @@ function JobDetails({ j }) {
   const unread = unreadOf(j, a)
 
   const seen = a.isVisible(j) // الحسابات بتشوف الجزء المالي بس من شغل غيرها
-  const items = seen && <Items j={j} onEdit={() => setEditing(true)} onCopied={() => navigate('/jobs')} />
+  const items = seen && <Items j={j} onEdit={() => setEditing(true)} />
   const more = seen && (
     <>
       {(a.isManager || a.can('trackLabor')) && <details className="card"><summary>ساعات التنفيذ</summary><Hours j={j} /></details>}

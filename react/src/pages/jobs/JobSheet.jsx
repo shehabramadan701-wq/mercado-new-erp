@@ -4,7 +4,6 @@ import { BadgeCheck, Printer, QrCode } from 'lucide-react'
 import { useApp } from '../../data/AppContext'
 import { Card, Field, FormModal, Table, Thumb, usePrint } from '../../components/ui'
 import Qr from '../../components/Qr'
-import { getFile } from '../../data/files'
 import { messagesOf } from '../../logic/chat'
 import { DONE, INSTALL, MAKE } from '../../logic/jobs'
 import { getMat, matName, unitName } from '../../logic/inventory'
@@ -34,7 +33,7 @@ export function DesignFiles({ j }) {
 const Facts = ({ rows }) => <dl className="sheet-facts">{rows.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
 const Signs = ({ names }) => <div className="sheet-signs">{names.map((n) => <span key={n}>{n}<i /></span>)}</div>
 
-function Sheet({ data, j, kind, art }) {
+function Sheet({ data, j, kind }) {
   const contact = data.contacts.find((c) => c.name === j.client)
   const person = contact?.people?.find((p) => p.id === j.contactId)
   const request = data.requests.find((r) => r.jobId === j.id)
@@ -53,12 +52,11 @@ function Sheet({ data, j, kind, art }) {
         ]),
       ]} />
       <Table head={['#', 'الصنف', 'العدد', 'المقاس والمواصفات', ...(work ? ['ملاحظات'] : ['تم'])]}
-        rows={items.map((i, k) => [k + 1, <>{!art && isImage(i.pic) && <Thumb src={i.pic} />} <b>{i.name}</b></>, i.qty, i.spec, work ? i.note !== j.notes && i.note : '☐'])} />
+        rows={items.map((i, k) => [k + 1, <>{kind === 'delivery' && isImage(i.pic) && <Thumb src={i.pic} />} <b>{i.name}</b></>, i.qty, i.spec, work ? i.note !== j.notes && i.note : '☐'])} />
       {j.notes && <p><b>المطلوب:</b> {j.notes}</p>}
       {kind === 'install' && request?.survey?.dimensions && <p><b>المعاينة:</b> {[request.survey.dimensions, request.survey.surface, request.survey.notes].filter(Boolean).join(' · ')}</p>}
       {work && needs.length > 0 && <Table head={['الخامة', 'المطلوب', 'الوحدة']} rows={needs.map((n) => [matName(getMat(data, n.material)), n.qty, unitName(getMat(data, n.material))])} />}
       {kind === 'install' && floor.bag.length > 0 && <p><b>شنطة التركيب:</b> {floor.bag.map((b) => '☐ ' + b.name).join('　')}</p>}
-      {kind !== 'delivery' && (art || floor.marks.length > 0) && <div className="sheet-pics">{art && <img src={art} alt="" />}{kind === 'install' && floor.marks.slice(0, 3).map((m, k) => <img key={k} src={m.pic} alt="" />)}</div>}
       {kind === 'delivery' && !j.receipt?.used && (
         <div className="sheet-qr">
           <Qr text={receiptLink(data, j)} />
@@ -79,20 +77,10 @@ export function PrintButtons({ j }) {
   const route = a.can('route')
   if (!a.can('jobPrint')) return null
 
-  async function go(kind) {
-    let art = ''
-    const pic = kind !== 'delivery' && finalDesign(j)?.files.find((f) => /^image\/(png|jpeg|webp)$/.test(f.type))
-    const blob = pic && (await getFile(pic.id).catch(() => null))
-    if (blob) {
-      art = URL.createObjectURL(blob)
-      const img = new Image()
-      img.src = art
-      await img.decode().catch(() => {})
-      setTimeout(() => URL.revokeObjectURL(art), 60000)
-    }
+  function go(kind) {
     if (kind === 'delivery' && !j.receipt) commit((d) => makeReceipt(d.jobs.find((x) => x.id === j.id)))
     const d = store.get()
-    print(TITLES[kind] + ' · ' + j.code, <Sheet data={d} j={d.jobs.find((x) => x.id === j.id)} kind={kind} art={art} />)
+    print(TITLES[kind] + ' · ' + j.code, <Sheet data={d} j={d.jobs.find((x) => x.id === j.id)} kind={kind} />)
   }
   const button = (kind) => <button key={kind} onClick={() => (kind === 'delivery' && !data.whatsapp ? setAsking(true) : go(kind))}><Printer size={16} /> {TITLES[kind]}{kind === 'delivery' && ' + كود الاستلام'}</button>
   return (

@@ -25,7 +25,6 @@ export const GRANT_GROUPS = [
     createOrder: 'إضافة أمر شغل جديد',
     jobEdit: 'تعديل بيانات الأمر (العميل والميعاد والأولوية)',
     editOrder: 'تعديل أصناف الأمر',
-    jobCopy: 'تكرار الأمر',
     jobPrint: 'طباعة أمر الشغل وإذن التسليم',
     clientCopy: 'طباعة نسخة العميل بالمقاسات والصور',
     jobNote: 'إضافة ملاحظة في سجل المتابعة',
@@ -221,7 +220,7 @@ export function fullRights(depts = [], old = []) {
 
   give('surveyResult', 'jobPrint', 'clientCopy', 'jobNote', 'wDone')
   if (money ? had.has('accountReceive') : had.has('intake')) give('intake', 'reqEdit', 'reqRepeat')
-  when('route', 'reqView', 'quotePrint', 'createOrder', 'jobEdit', 'editOrder', 'jobCopy', 'designProof', 'visitBook')
+  when('route', 'reqView', 'quotePrint', 'createOrder', 'jobEdit', 'editOrder', 'designProof', 'visitBook')
   if (money) {
     out.delete('createOrder')
     when('accountReceive', 'createOrder')
@@ -236,9 +235,9 @@ export function fullRights(depts = [], old = []) {
   if (had.has('designAccess') && had.has('createOrder')) give('designNew')
   if (had.has('designAccess') || had.has('intake')) give('designTime', 'wBlock', 'wPhoto')
   when('trackLabor', 'incidentAdd')
-  if (dept('المطبعة') || dept('الورشة')) give('wBlock', 'wShift', 'wRedo', 'wTime')
+  if (dept('المطبعة') || dept('ورشة')) give('wBlock', 'wShift', 'wRedo', 'wTime')
   if (dept('التركيبات')) give('wBlock', 'wShift', 'wPack', 'wPhoto', 'wDeliver', 'visitBook')
-  if (depts.some((d) => !DEPT_RIGHTS[d] && !['المطبعة', 'الورشة', 'التركيبات'].includes(d))) give(...keysOf('workshop')) // قسم جديد مالوش شاشة لوحده
+  if (depts.some((d) => !DEPT_RIGHTS[d] && !['المطبعة', 'ورشة', 'التركيبات'].includes(d))) give(...keysOf('workshop')) // قسم جديد مالوش شاشة لوحده
   if (money && had.has('fixedEdit')) give('fixedAdd')
   when('dailyExpense', 'expenseKind')
   when('cashReview', 'cashEdit')

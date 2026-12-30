@@ -10,7 +10,7 @@ import { check, dateTime, matches, money, norm } from '../logic/util'
 
 const registry = (d) => (d.staffDepartments ??= [...new Set(d.staff.flatMap((p) => p.depts))])
 const ALL = Object.keys(GRANTS)
-const COVER_DEPTS = ['التصميم', 'المطبعة', 'الورشة', 'التركيبات', ACCOUNT_DEPT, 'الحسابات']
+const COVER_DEPTS = ['التصميم', 'المطبعة', 'ورشة', 'التركيبات', ACCOUNT_DEPT, 'الحسابات']
 
 // صلاحيات تاب واحد: كل صلاحية سطر، وزرار يختار الكل (shown: السطور اللي طالعة في البحث)
 function RightsGroup({ group, shown, rights, locked, onChange }) {

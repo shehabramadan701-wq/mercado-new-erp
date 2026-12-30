@@ -10,7 +10,7 @@ export const ACCOUNT_DEPT = 'أكاونت مانجر'
 // القسم المسؤول عن كل مرحلة: أي حد فيه يقدر يسلّم شغلها
 export const STAGE_DEPTS = {
   'جديد': [ACCOUNT_DEPT], 'تصميم': ['التصميم'], 'موافقة العميل': [ACCOUNT_DEPT], 'عرض السعر': [ACCOUNT_DEPT],
-  'إنتاج': ['المطبعة', 'الورشة'], 'تركيب': ['التركيبات'],
+  'إنتاج': ['المطبعة', 'ورشة'], 'تركيب': ['التركيبات'],
 }
 export const APPROVAL = 'موافقة العميل'
 export const PRICE = 'عرض السعر'
@@ -19,7 +19,7 @@ export const INSTALL = 'تركيب'
 // الإنتاج نوعين: مطبعة أو ورشة (j.place)، وكل واحد بمكنه. لو مكنة في المكان الغلط غيّرها من هنا
 export const PLACES = {
   'المطبعة': ['طباعة أوت دور', 'طباعة إن دور', 'طباعة وقص (Print & Cut)', 'كاتر بلوتر', 'UV مباشر', 'UV DTF', 'سبلميشن (تيشرتات ومجات وهدايا)', 'أوفست', 'ديجيتال'],
-  'الورشة': ['ليزر قطع وحفر', 'ليزر ماركر', 'حفر كريستال 2D / 3D', 'تقطيع وتجميع أكريليك', 'زاوية 45', 'بوكسات مانعة للمياه', 'تكسيح وتلميع', 'يفط وحروف بارزة'],
+  'ورشة': ['ليزر قطع وحفر', 'ليزر ماركر', 'حفر كريستال 2D / 3D', 'تقطيع وتجميع أكريليك', 'زاوية 45', 'بوكسات مانعة للمياه', 'تكسيح وتلميع', 'يفط وحروف بارزة'],
 }
 // أقسام الموظف: قسمه، واللي المدير فتحهوله مؤقتًا (p.cover)
 export const deptsOf = (p) => [...(p?.depts || []), ...(p?.cover || [])]
@@ -113,18 +113,6 @@ export function receiveLine(j, index, by) {
   i.owner = by
   delete i.pending
   log(j, by, 'استلام ' + i.name + ' بواسطة ' + by)
-}
-
-// تكرار الأوردر بكود جديد
-export function cloneJob(data, j, by) {
-  const n = structuredClone(j)
-  Object.assign(n, {
-    id: newId(), code: newJobCode(data), stage: 'جديد', owner: coordinator(data), history: [], due: day(3), steps: undefined, holders: undefined, since: undefined, waiting: undefined, chat: undefined, receipt: undefined, closing: undefined, place: undefined, machines: undefined,
-    ops: { work: [], visits: [], docs: [], designStatus: 'قيد التصميم' }, closedOn: undefined, releasedOn: undefined,
-  })
-  n.items = n.items.map((i) => ({ ...i, owner: n.owner, delivered: 0, stage: 'جديد', block: '', pending: undefined, lineId: newId(), due: n.due }))
-  log(n, by, 'إنشاء نسخة من ' + j.code)
-  return n
 }
 
 // عند تعديل البنود: يحتفظ بالسعر والتكلفة القديمة ويسجّل تغيير الكمية

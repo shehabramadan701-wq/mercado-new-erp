@@ -21,6 +21,7 @@ export const mainStore = {
     expenseList()
     teamNames()
     priceFlow()
+    workshopName()
   },
 }
 export const showroomStore = { ...showroom, replace(next) { showroom.replace(next); showroomNames() } }
@@ -172,8 +173,8 @@ function priceFlow() {
   if (main.get().priceFlow) return
   const d = structuredClone(main.get())
   d.priceFlow = true
-  if (!d.staffDepartments.includes('الورشة')) d.staffDepartments.splice(d.staffDepartments.indexOf('المطبعة') + 1, 0, 'الورشة')
-  for (const c of d.materialDirectory?.families || []) if (/كريليك|ليزر|خشب/.test(c.name) && c.departments && !c.departments.includes('الورشة')) c.departments.push('الورشة')
+  if (!d.staffDepartments.includes('ورشة')) d.staffDepartments.splice(d.staffDepartments.indexOf('المطبعة') + 1, 0, 'ورشة')
+  for (const c of d.materialDirectory?.families || []) if (/كريليك|ليزر|خشب/.test(c.name) && c.departments && !c.departments.includes('ورشة')) c.departments.push('ورشة')
   const agreed = (j) => j.items.some((i) => i.price > 0)
   for (const j of d.jobs) {
     if (j.stage === MAKE) j.place ??= 'المطبعة'
@@ -186,9 +187,9 @@ function priceFlow() {
   }
   if (d.demo) {
     const at = (n) => new Date(Date.now() - n * 60000).toISOString()
-    if (!d.staff.some((p) => p.depts.includes('الورشة'))) d.staff.push({ name: 'فني الورشة', displayName: 'فني الورشة', depts: ['الورشة'], rights: fullRights(['الورشة']), payroll: { salary: 0, hours: 8, days: 26 } })
+    if (!d.staff.some((p) => p.depts.includes('ورشة'))) d.staff.push({ name: 'خالد', displayName: 'خالد', depts: ['ورشة'], rights: fullRights(['ورشة']), payroll: { salary: 0, hours: 8, days: 26 } })
     const making = d.jobs.filter((j) => j.stage === MAKE)
-    if (making.length > 1) Object.assign(making.at(-1), { place: 'الورشة', waiting: 'dept' })
+    if (making.length > 1) Object.assign(making.at(-1), { place: 'ورشة', waiting: 'dept' })
     const j = d.jobs.filter((x) => x.stage === APPROVAL).at(-1)
     if (j) {
       j.steps = { ...stepsOf(j), [APPROVAL]: { by: coordinator(d), at: at(1440).slice(0, 10) } }
@@ -204,6 +205,29 @@ function priceFlow() {
   }
   try { main.replace(d) } catch { /* مفيش مساحة: البيانات زي ما هي */ }
 }
+
+// مرة واحدة: القسم بقى اسمه «ورشة»، و«فني الورشة» التجريبي شغله راح لخالد
+const OLD_DEPT = 'الورشة'
+const OLD_USER = 'فني الورشة'
+function workshopName() {
+  if (main.get().workshopName) return
+  const d = structuredClone(main.get())
+  const old = d.staff.find((p) => p.name === OLD_USER)
+  const real = d.staff.find((p) => p !== old && p.depts.some((x) => x === 'ورشة' || x === OLD_DEPT)) || d.staff.find((p) => p !== old && p.name === 'خالد')
+  const name = real?.name || 'خالد'
+  if (real && old) {
+    d.staff = d.staff.filter((p) => p !== old)
+    real.depts = [...real.depts, 'ورشة']
+  } else if (old) old.displayName = name
+  const names = { [OLD_DEPT]: 'ورشة', [OLD_USER]: name }
+  const walk = (x) => {
+    if (typeof x === 'string') return names[x] || x
+    if (Array.isArray(x)) { const list = x.map(walk); return list.includes('ورشة') ? [...new Set(list)] : list }
+    return x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [names[k] || k, walk(v)])) : x
+  }
+  try { main.replace({ ...walk(d), workshopName: true }) } catch { return /* مفيش مساحة: البيانات زي ما هي */ }
+  if (getUser() === OLD_USER) setUser(name)
+}
 function showroomNames() {
   if (showroom.get().teamNames) return
   try { showroom.replace({ ...renameStaff(structuredClone(showroom.get())), teamNames: true }) } catch { /* مفيش مساحة: البيانات زي ما هي */ }
@@ -217,4 +241,5 @@ export const getUser = () => localStorage.getItem(USER_KEY) || ''
 export const setUser = (name) => (name ? localStorage.setItem(USER_KEY, name) : localStorage.removeItem(USER_KEY))
 teamNames() // قبل priceFlow، وبعد تعريف المستخدم الحالي لأنها بتغيّر اسمه
 priceFlow()
+workshopName()
 showroomNames()
