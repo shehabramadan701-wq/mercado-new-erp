@@ -19,6 +19,7 @@ import Backup from './pages/Backup'
 import Reports from './pages/Reports'
 import AccountsDesk from './pages/accounts/AccountsDesk'
 import JobProfits from './pages/accounts/JobProfits'
+import Closing from './pages/accounts/Closing'
 import Rates from './pages/accounts/Rates'
 import MaterialsSheet from './pages/accounts/MaterialsSheet'
 import Customers from './pages/accounts/Customers'
@@ -102,6 +103,7 @@ export default function App() {
             <Route path="backup" element={<Guard allow={(a) => a.isManager}><Backup /></Guard>} />
             <Route path="accounts" element={<Guard allow={(a) => a.accounting()}><AccountsDesk /></Guard>} />
             <Route path="accounts/jobs" element={<Guard allow={(a) => a.accounting()}><JobProfits /></Guard>} />
+            <Route path="accounts/closing" element={<Guard allow={(a) => a.accounting()}><Closing /></Guard>} />
             <Route path="accounts/rates" element={<Guard allow={(a) => a.accounting()}><Rates /></Guard>} />
             <Route path="accounts/materials" element={<Guard allow={(a) => a.accounting()}><MaterialsSheet /></Guard>} />
             <Route path="accounts/customers" element={<Guard allow={(a) => a.accounting()}><Customers /></Guard>} />

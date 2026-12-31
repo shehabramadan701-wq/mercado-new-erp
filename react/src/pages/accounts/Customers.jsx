@@ -11,11 +11,10 @@ import { jobRevenue } from '../../logic/reports'
 import { JOB_SHEET_HEADERS, jobSheetRows } from '../../logic/reportSheets'
 import { day, matches, monthOf } from '../../logic/util'
 import { downloadWorkbook, sheet } from '../../logic/xlsx'
-import { useOpenJob } from '../../components/navigation'
 import { RequestDetail } from '../requests/Requests'
 import { QuoteSheet } from '../requests/QuotePaper'
-import OrderEditor from '../jobs/OrderEditor'
 import { CollectionDetail, InvoiceForm } from './Collections'
+import { ProfitModal } from './JobProfits'
 import { List, Row } from './Rows'
 import { CreditPill, CreditRatesForm, TermsFields } from './Terms'
 import { clientCredit, saveClientTerms } from '../../logic/credit'
@@ -27,12 +26,9 @@ export default function Customers() {
   const names = customerNames(data)
   const [selected, setSelected] = useState(names[0] || '')
   const [search, setSearch] = useState('')
-  const [month, setMonth] = useState('')
-  const [person, setPerson] = useState('')
   const [tab, setTab] = useState('jobs')
   const [dialog, setDialog] = useState(null)
   const [print, paper] = usePrint()
-  const openJob = useOpenJob()
   const close = () => setDialog(null)
 
   const name = names.includes(selected) ? selected : names[0] || ''
@@ -40,13 +36,13 @@ export default function Customers() {
   const people = companyPeople(card)
   const groups = companyDocuments(data, name)
   const months = [...new Set(Object.values(groups).flatMap((rows) => rows.map((r) => monthOf(r.date))).filter(Boolean))].sort().reverse()
-  const m = months.includes(month) ? month : ''
-  const who = people.some((p) => p.id === person) ? person : ''
   const newest = (list) => list.sort((x, y) => String(y.date || '').localeCompare(String(x.date || '')))
-  const filtered = (key) => newest(filterEntries(groups[key], m, who))
+  const filtered = (key, month, person) => newest(filterEntries(groups[key], month, person))
+  const snapshots = (month, person) => filtered('invoices', month, person).map(({ job, source }) => invoiceSnapshot(data, job, source))
   const jobs = filtered('jobs')
-  const invoices = filtered('invoices').map(({ job, source }) => invoiceSnapshot(data, job, source))
-  const late = total(invoices.filter((s) => s.late), (s) => s.balance)
+  const invoices = snapshots()
+  const lateOf = (list) => total(list.filter((s) => s.late), (s) => s.balance)
+  const late = lateOf(invoices)
   // الطلب اللي اتفتح له أمر شغل بيظهر كأمر شغل بس
   const lists = {
     jobs: [...filtered('requests').filter((x) => !x.source.jobId).map((x) => ({ ...x, request: true })), ...jobs],
@@ -56,13 +52,14 @@ export default function Customers() {
   }
   const tabs = [['jobs', 'الشغل'], ['invoices', 'الفواتير'], ['quotes', 'عروض الأسعار'], ['orders', 'أوامر الشراء']].filter(([k]) => k === 'jobs' || k === 'invoices' || lists[k].length)
   const shown = tabs.some(([k]) => k === tab) ? tab : 'jobs'
-  const pick = (n) => { setSelected(n); setMonth(''); setPerson(''); setTab('jobs') }
+  const pick = (n) => { setSelected(n); setTab('jobs') }
 
-  function exportStatement() {
-    const list = jobs.map((x) => x.source)
+  function exportStatement({ month: m, person: who }) {
+    const list = filtered('jobs', m, who).map((x) => x.source)
+    const invoices = snapshots(m, who)
     const subtitle = [name, who ? contactName(data, name, who) : 'كل مسؤولي التواصل', m || 'كل الشهور', 'استخراج ' + day()].join(' · ')
     downloadWorkbook([
-      sheet('كشف الحساب', ['البند', 'القيمة'], [['إجمالي الفواتير', total(invoices, (r) => r.value)], ['المحصّل', total(invoices, (r) => r.paid)], ['المتبقي', total(invoices, (r) => r.balance)], ['متأخر', late]]),
+      sheet('كشف الحساب', ['البند', 'القيمة'], [['إجمالي الفواتير', total(invoices, (r) => r.value)], ['المحصّل', total(invoices, (r) => r.paid)], ['المتبقي', total(invoices, (r) => r.balance)], ['متأخر', lateOf(invoices)]]),
       sheet('الفواتير', COLLECTION_HEADERS, invoices.map((s) => collectionCells(data, s))),
       sheet('أوامر الشغل', JOB_SHEET_HEADERS, jobSheetRows(data, list)),
       sheet('تعديلات القيمة', ['الأمر', 'التاريخ', 'قبل', 'بعد', 'السبب'], list.flatMap((j) => jobChanges(data, j).map((x) => [j.code, x.date, x.before, x.after, x.note]))),
@@ -82,14 +79,14 @@ export default function Customers() {
     jobs: ({ source: x, request }) => {
       if (request) return <Row key={x.id} title={x.title} sub={'طلب ' + x.code} note={x.phase} onOpen={() => setDialog({ type: 'request', id: x.id })} />
       const [note, tone] = jobNote(x)
-      return <Row key={x.id} title={x.title} sub={x.code + ' · التسليم ' + x.due} value={jobRevenue(x) || undefined} note={note} tone={tone} onOpen={() => openJob(x.id, 'accounts')} />
+      return <Row key={x.id} title={x.title} sub={x.code + ' · التسليم ' + x.due} value={jobRevenue(x) || undefined} note={note} tone={tone} onOpen={() => setDialog({ type: 'profit', id: x.id })} />
     },
     invoices: (s) => (
       <Row key={s.job.id + s.key} title={'فاتورة ' + s.doc.ref} sub={s.job.title + ' · ' + s.doc.date} value={s.value} note={!s.balance ? 'اتدفعت كلها' : 'باقي ' + bookMoney(s.balance)} tone={!s.balance ? 'ok' : s.late ? 'bad' : 'warn'}
         onOpen={() => setDialog({ type: 'invoice', job: s.job.id, key: s.key })} />
     ),
     quotes: (x) => <Row key={x.source.number} title={x.request.title} sub={x.source.number + ' · ' + x.date} value={quoteValue(x.source)} note={x.request.phase} onOpen={() => setDialog({ type: 'quote', row: x })} />,
-    orders: (x) => <Row key={x.job.id + x.source.ref} title={'أمر شراء ' + x.source.ref} sub={[x.job.code, x.job.title, x.source.note].filter(Boolean).join(' · ')} value={x.source.value} note={x.date} onOpen={() => openJob(x.job.id, 'accounts')} />,
+    orders: (x) => <Row key={x.job.id + x.source.ref} title={'أمر شراء ' + x.source.ref} sub={[x.job.code, x.job.title, x.source.note].filter(Boolean).join(' · ')} value={x.source.value} note={x.date} onOpen={() => setDialog({ type: 'profit', id: x.job.id })} />,
   }
 
   return (
@@ -114,7 +111,11 @@ export default function Customers() {
               <div className="client-head">
                 <h2>{name}</h2>
                 <CreditPill credit={clientCredit(data, name)} />
-                <Can k="clientEdit"><button className="sm" onClick={() => setDialog({ type: 'company', name })}>تعديل البيانات</button></Can>
+                <div className="client-actions">
+                  <Can k="clientEdit"><button onClick={() => setDialog({ type: 'company', name })}>تعديل</button></Can>
+                  {groups.jobs.length > 0 && <Can k="statementExport"><button onClick={() => setDialog({ type: 'statement' })}>كشف حساب</button></Can>}
+                  {groups.jobs.length > 0 && <Can k="invoiceAdd"><button className="primary" onClick={() => setDialog({ type: 'newInvoice' })}>+ فاتورة</button></Can>}
+                </div>
               </div>
               <p className="client-contact">{[card?.phone, card?.address].filter(Boolean).join(' · ') || 'مفيش تليفون ولا عنوان متسجل'}</p>
               <div className="client-money">
@@ -122,19 +123,7 @@ export default function Customers() {
                 <div><span>دفع</span><strong>{bookMoney(total(invoices, (s) => s.paid))}</strong></div>
                 <div><span>باقي عليه</span><strong className={late ? 'text-bad' : ''}>{bookMoney(total(invoices, (s) => s.balance))}</strong>{late > 0 && <small className="text-bad">متأخر {bookMoney(late)}</small>}</div>
               </div>
-              <div className="actions">
-                {jobs.length > 0 && <Can k="invoiceAdd"><button className="primary" onClick={() => setDialog({ type: 'newInvoice' })}>+ فاتورة</button></Can>}
-                {a.canReceive() && <button onClick={() => setDialog({ type: 'newRequest' })}>+ طلب جديد</button>}
-                {jobs.length > 0 && <Can k="statementExport"><button onClick={exportStatement}>كشف حساب Excel</button></Can>}
-              </div>
-
-              <Tabs tabs={tabs.map(([k, label]) => [k, label + ' (' + lists[k].length + ')'])} value={shown} onChange={setTab} />
-              {(months.length > 1 || people.length > 1) && (
-                <div className="toolbar">
-                  {months.length > 1 && <select aria-label="الشهر" value={m} onChange={(e) => setMonth(e.target.value)}><option value="">كل الشهور</option>{months.map((x) => <option key={x} value={x}>{monthName(x)}</option>)}</select>}
-                  {people.length > 1 && <select aria-label="مسؤول التواصل" value={who} onChange={(e) => setPerson(e.target.value)}><option value="">كل المسؤولين</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}
-                </div>
-              )}
+              <div className="line-tabs"><Tabs tabs={tabs.map(([k, label]) => [k, label + ' (' + lists[k].length + ')'])} value={shown} onChange={setTab} /></div>
               {lists[shown].length ? <List key={name + shown} rows={lists[shown]}>{row[shown]}</List> : <p className="empty">{shown === 'jobs' ? 'مفيش شغل للعميل ده لسه.' : 'مفيش فواتير لسه.'}</p>}
 
               <details className="client-more" key={name}>
@@ -164,6 +153,13 @@ export default function Customers() {
           <Can k="clientTerms"><TermsFields terms={dialog.name ? card?.terms : null} /></Can>
         </FormModal>
       )}
+      {dialog?.type === 'profit' && <ProfitModal jobId={dialog.id} onClose={close} />}
+      {dialog?.type === 'statement' && (
+        <FormModal title={'كشف حساب · ' + name} submitLabel="نزّل Excel" onClose={close} onSubmit={exportStatement}>
+          <Select label="الشهر" name="month" options={[{ value: '', label: 'كل الشهور' }, ...months.map((x) => ({ value: x, label: monthName(x) }))]} />
+          {people.length > 1 && <Select label="المسؤول عند العميل" name="person" options={[{ value: '', label: 'كل المسؤولين' }, ...people.map((p) => ({ value: p.id, label: p.name }))]} />}
+        </FormModal>
+      )}
       {dialog?.type === 'rates' && <CreditRatesForm onClose={close} />}
       {dialog?.type === 'person' && (
         <FormModal title={dialog.person ? 'تعديل مسؤول التواصل' : 'إضافة مسؤول تواصل · ' + name} onClose={close} onSubmit={(f) => commit((d) => savePerson(d, a, name, dialog.person?.id, f), 'تم حفظ مسؤول التواصل')}>
@@ -183,7 +179,6 @@ export default function Customers() {
         </FormModal>
       )}
       {dialog?.type === 'newInvoice' && <InvoiceForm jobs={jobs.map((x) => x.source)} onClose={close} />}
-      {dialog?.type === 'newRequest' && <OrderEditor preset={{ client: name, contactId: who }} onClose={close} />}
       {dialog?.type === 'request' && <RequestDetail id={dialog.id} onClose={close} />}
       {dialog?.type === 'invoice' && <CollectionDetail jobId={dialog.job} invKey={dialog.key} onClose={close} />}
       {dialog?.type === 'quote' && (

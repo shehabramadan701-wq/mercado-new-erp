@@ -223,11 +223,11 @@ function Panel({ j, part, chat = true, focus }) {
   if (part === 'accounts') {
     return (
       <>
-        <OpsFile j={j} part="accounts" />
         <section className="card">
           <h2>تكلفة الشغلانة والفاتورة</h2>
           <JobCost j={j} />
         </section>
+        <OpsFile j={j} part="accounts" />
         {j.revisions?.length > 0 && (
           <details className="card">
             <summary>تعديلات الكمية والسعر</summary>

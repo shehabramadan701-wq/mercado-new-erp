@@ -80,6 +80,23 @@ export default function JobCost({ j }) {
         {p.revenue > 0 && <span><bdi dir="ltr">{p.margin}%</bdi> من البيع</span>}
       </div>
       {p.missing.length > 0 && <p className="notice warn">تكلفة «{p.missing.join('، ')}» لسه متسجلتش، فالمكسب الحقيقي أقل من اللي ظاهر. سجّلها من «سعر وتكلفة الأصناف».</p>}
+      <section className="closing-box">
+        <h3>العمولة والتقفيل</h3>
+        <Commission j={j} values={p.commissions} />
+        <div className="closing-line">
+          {open ? (
+            <>
+              <div><b>تقفيل الحساب</b><small>{j.stage === DONE ? 'بعد التقفيل محدش يعدّل غير المدير' : 'بيفتح بعد ما الشغل يتسلّم للعميل'}</small></div>
+              <button className="primary" disabled={j.stage !== DONE} onClick={() => save((d) => closeAccount(d, a, j.id), 'اتقفل حساب الشغلانة')}><Lock size={18} /> اقفل الحساب</button>
+            </>
+          ) : (
+            <>
+              <div><b>الحساب متقفل</b><small>{data.staff.find((x) => x.name === j.closing.by)?.displayName || j.closing.by} · <bdi>{j.closing.date}</bdi></small></div>
+              {a.isManager && <button onClick={() => save((d) => reopenAccount(d, a, j.id), 'اتفتح الحساب للتعديل')}>افتحه للتعديل</button>}
+            </>
+          )}
+        </div>
+      </section>
       <div className="details-grid">
         <div><span>دفع العميل</span><CreditPill credit={jobCredit(data, j)} /></div>
         {[['سعر البيع', p.revenue], ['كل التكاليف', p.cost], ['المفوتر', total(invoices, (s) => s.value)], ['المتبقي على العميل', total(invoices, (s) => s.balance)]].map(([k, v]) => (
@@ -103,17 +120,6 @@ export default function JobCost({ j }) {
         <Table empty="مفيش تكاليف تشغيل مسجلة." head={['البند', 'الوقت / الكمية', 'الأفراد', 'التكلفة', 'التاريخ', 'البيان']} rows={rows.map((r) => [r.name, r.units, r.multiplier, money(r.total), r.date, r.note])} />
         {a.any(['fixedAdd', 'fixedEdit']) && <button onClick={() => setDialog('settings')}>إعداد بنود المصاريف</button>}
       </details>}
-      <Commission j={j} values={p.commissions} />
-      <div className="row" style={{ marginTop: 14 }}>
-        {open ? (j.stage === DONE
-          ? <button className="primary" onClick={() => save((d) => closeAccount(d, a, j.id), 'اتقفل حساب الشغلانة')}><Lock size={18} /> تقفيل حساب الشغلانة</button>
-          : <span className="hint">تقفيل الحساب بيفتح بعد ما الشغل يتسلّم للعميل.</span>) : (
-          <>
-            <span className="badge ok">الحساب متقفل · {data.staff.find((x) => x.name === j.closing.by)?.displayName || j.closing.by} · <bdi>{j.closing.date}</bdi></span>
-            {a.isManager && <button className="sm" onClick={() => save((d) => reopenAccount(d, a, j.id), 'اتفتح الحساب للتعديل')}>فتح الحساب للتعديل</button>}
-          </>
-        )}
-      </div>
       {dialog === 'add' && <AddCost j={j} onClose={() => setDialog('')} />}
       {dialog === 'settings' && <FixedCostsModal onClose={() => setDialog('')} />}
       {dialog === 'invoice' && <InvoiceForm jobs={[j]} onClose={() => setDialog('')} />}

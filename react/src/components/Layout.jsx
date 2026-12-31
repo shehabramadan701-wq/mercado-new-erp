@@ -30,6 +30,7 @@ const TITLES = {
   '/reports': 'التقارير والربحية',
   '/accounts': 'المطلوب من الحسابات',
   '/accounts/jobs': 'حساب كل شغلانة',
+  '/accounts/closing': 'العمولة والتقفيل',
   '/accounts/customers': 'ملفات الشركات والعملاء',
   '/accounts/rates': 'التكلفة وسعر البيع',
   '/accounts/materials': 'سجل الخامات',
@@ -48,6 +49,7 @@ export function accountLinks(a) {
   return [
     ['/accounts', 'المطلوب النهارده', a.accounting()],
     ['/accounts/jobs', 'حساب كل شغلانة', a.accounting()],
+    ['/accounts/closing', 'العمولة والتقفيل', a.accounting()],
     ['/accounts/customers', 'العملاء والفواتير', a.accounting()],
     ['/accounts/expenses', 'المصاريف والخزنة', canExpenses(a)],
     ['/accounts/rates', 'الأسعار والتكلفة', a.accounting()],

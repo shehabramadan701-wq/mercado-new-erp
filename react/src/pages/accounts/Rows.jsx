@@ -1,5 +1,5 @@
 // سطر واحد لكل شغلانة أو فاتورة: الدوسة عليه بتفتح التفاصيل، وزرار واحد للمطلوب لو فيه
-import { Check as Tick, X } from 'lucide-react'
+import { Check as Tick, ChevronLeft, X } from 'lucide-react'
 import { usePage } from '../../components/ui'
 import { bookMoney } from '../../logic/books'
 
@@ -13,6 +13,7 @@ export function Row({ title, sub, checks, value, note, tone = 'info', onOpen, ac
       </button>
       <strong>{value !== undefined && bookMoney(value)}</strong>
       <span className={'badge ' + tone}>{note}</span>
+      {action === undefined && <ChevronLeft size={18} className="muted" />}
       {action && <button className="primary" onClick={onAction}>{action}</button>}
     </div>
   )

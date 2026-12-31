@@ -997,20 +997,27 @@ div.job-card { display: grid; }
   .desk-row .desk-info { margin-inline: 0; }
 }
 
-/* ---------- العمولة ---------- */
-.commission { margin-top: 18px; padding: 4px 16px 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
-.commission h3 { margin: 10px 0 4px; }
-.commission-line { display: grid; grid-template-columns: minmax(0, 1fr) 120px 120px; align-items: center; gap: 12px; min-height: 60px; }
-.commission-line + .commission-line { border-top: 1px solid var(--line); }
-.commission-line small { display: block; color: var(--muted); }
-.commission-line svg { justify-self: center; color: var(--muted); }
-.commission-line strong { text-align: end; white-space: nowrap; }
-@media (max-width: 720px) { .commission-line { grid-template-columns: minmax(0, 1fr) 96px auto; gap: 10px; } }
+/* ---------- العمولة والتقفيل ---------- */
+.closing-box { margin-bottom: 14px; padding: 4px 16px; border: 1px solid var(--brand); border-radius: var(--radius); }
+.closing-box h3 { margin: 12px 0 4px; }
+.closing-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 62px; border-top: 1px solid var(--line); }
+.closing-line small { display: block; color: var(--muted); }
+.commission-pick { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
+.commission-pick select { width: 100px; }
+.closing-line .commission-pick { flex-direction: row-reverse; }
+
+/* تابات خط واحد، والبحث في آخر السطر */
+.line-tabs { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
+.line-tabs .tabs { flex-wrap: nowrap; gap: 4px; min-width: 0; margin: 0; overflow-x: auto; scrollbar-width: none; }
+.line-tabs .tabs button { flex: none; padding: 0 10px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: var(--muted); }
+.line-tabs .tabs button[aria-pressed='true'] { border-bottom-color: var(--brand); color: var(--ink); }
+.line-tabs input { width: 240px; margin-bottom: 8px; }
+@media (max-width: 720px) { .line-tabs:has(input) { flex-direction: column-reverse; align-items: stretch; } .line-tabs input { width: 100%; } }
 
 /* ---------- صفحة العميل ---------- */
 .client-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .client-head h2 { margin: 0; }
-.client-head .sm { margin-inline-start: auto; }
+.client-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-start: auto; }
 .client-contact { margin: 6px 0 16px; color: var(--muted); }
 .client-money { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 16px; border-radius: var(--radius); background: var(--bg); }
 .client-money > div { padding: 14px 18px; }
@@ -1018,10 +1025,11 @@ div.job-card { display: grid; }
 .client-money span, .client-money small { display: block; color: var(--muted); font-size: .9rem; }
 .client-money strong { display: block; margin-top: 4px; font-size: 1.3rem; }
 .client-money .text-bad { color: var(--bad); }
-.desk-row.plain { grid-template-columns: minmax(0, 1fr) 120px 170px; }
+.desk-row.plain { grid-template-columns: minmax(0, 1fr) auto 150px 18px; }
 .client-more { margin-top: 14px; border-top: 1px solid var(--line); }
 @media (max-width: 720px) {
   .client-money > div { padding: 10px; }
   .client-money strong { font-size: 1rem; }
   .desk-row.plain { grid-template-columns: 1fr auto; }
+  .desk-row.plain > svg { display: none; }
 }
