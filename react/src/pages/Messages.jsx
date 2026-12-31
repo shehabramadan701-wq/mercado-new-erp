@@ -1,4 +1,4 @@
-// تاب الرسائل: الأكاونت مانجر بيختار الموظف ويكلمه، والموظف بيفتح شاته معاه على طول، والمدير بيتفرج
+// تاب الرسائل: الأكاونت مانجر بيختار الموظف ويكلمه، والموظف بيفتح شاته معاه على طول، والمدير يدخل أي شات ويكتب
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ArrowRight, Lock, X } from 'lucide-react'
@@ -32,15 +32,11 @@ function Room({ name, title, onBack }) {
       <div className="card-head">
         {onBack && <button type="button" className="chat-back" onClick={onBack} aria-label="رجوع للأسماء"><ArrowRight size={20} /></button>}
         <h2>{title}</h2>
-        <span className="muted"><Lock size={15} /> {role === 'viewer' ? 'مشاهدة بس' : 'خاص بينكم'}</span>
+        <span className="muted"><Lock size={15} /> {role === 'manager' ? 'رسالتك هتوصل للاتنين' : 'خاص بينكم'}</span>
       </div>
-      <ChatList chat={chat} mine={(m) => (role === 'viewer' ? m.role === 'account' : m.role === role)} viewer={role === 'viewer'} nameOf={nameOf} seen={(m) => inboxSeen(data, m)} extra={link} empty={role === 'viewer' ? 'لسه مفيش رسايل.' : 'اكتب رسالة أو سجّل ريكورد.'} />
-      {role !== 'viewer' && (
-        <>
-          {about && <p className="chat-about">بخصوص <b>{about.code} · {about.title}</b><button type="button" onClick={drop} aria-label="شيل الشغلانة"><X size={16} /></button></p>}
-          <Composer key={name} write={(d, m) => { sendInbox(d, a, name, { ...m, job: about?.id }) ; if (about) setTimeout(drop) }} />
-        </>
-      )}
+      <ChatList chat={chat} mine={(m) => m.role === role} nameOf={nameOf} seen={(m) => inboxSeen(data, m)} extra={link} empty="اكتب رسالة أو سجّل ريكورد." />
+      {about && <p className="chat-about">بخصوص <b>{about.code} · {about.title}</b><button type="button" onClick={drop} aria-label="شيل الشغلانة"><X size={16} /></button></p>}
+      <Composer key={name} write={(d, m) => { sendInbox(d, a, name, { ...m, job: about?.id }) ; if (about) setTimeout(drop) }} />
     </section>
   )
 }

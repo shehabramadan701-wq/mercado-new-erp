@@ -1,5 +1,5 @@
 // تاب التصميم: المطلوب من العميل وشغل المصمم بيترفعوا لوحدهم، والشات للاستفسارات بس
-// كله بين الأكاونت مانجر والمصمم اللي ماسك الشغل، والمدير بيتفرج
+// كله بين الأكاونت مانجر والمصمم اللي ماسك الشغل، والمدير يقدر يكتب في الشات
 import { useEffect, useRef, useState } from 'react'
 import { Check as Tick, CheckCheck, Download, FileText, Image, Lightbulb, Lock, Mic, Paperclip, PenTool, Plus, Send, Sparkles, StickyNote, Trash2, X } from 'lucide-react'
 import { useApp } from '../../data/AppContext'
@@ -170,8 +170,8 @@ export function Composer({ write, first = '' }) {
   )
 }
 
-// الرسايل نفسها. viewer: المدير بيتفرج فبيظهر اسم كل واحد. extra: حاجة تظهر فوق الرسالة
-export function ChatList({ chat, mine, viewer, nameOf, seen, empty, extra }) {
+// الرسايل نفسها. اسم اللي كتب بيظهر عند المدير، وفوق رسايل المدير عند الباقي. extra: حاجة تظهر فوق الرسالة
+export function ChatList({ chat, mine, nameOf, seen, empty, extra }) {
   const { a } = useApp()
   const box = useRef(null)
   useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight }, [chat.length, chat[0]?.id])
@@ -183,7 +183,7 @@ export function ChatList({ chat, mine, viewer, nameOf, seen, empty, extra }) {
         return [
           date !== (k && localDay(chat[k - 1].at)) && <span key={'d' + m.id} className="chat-day">{dayName(date)}</span>,
           <article key={m.id} className={(mine(m) ? 'mine' : '') + (k && mine(chat[k - 1]) === mine(m) && date === localDay(chat[k - 1].at) ? ' next' : '') + (only ? ' only-pic' : '')}>
-            {viewer && <b className="chat-name">{nameOf(m.by)}</b>}
+            {m.by !== a.user && (a.isManager || m.role === 'manager') && <b className="chat-name">{nameOf(m.by)}</b>}
             {extra?.(m)}
             {m.files.length > 0 && <div className="chat-files">{m.files.map((f) => <ChatFile key={f.id} file={f} />)}</div>}
             {m.text && <p dir="auto">{m.text}</p>}
@@ -234,7 +234,7 @@ export default function DesignChat({ j, focus }) {
   const account = nameOf(coordinator(data))
   const designer = to ? nameOf(to) : 'المصمم اللي هيستلم'
   const brief = role === 'account' && to && to === now && !all.length ? clientBrief(j, to).length : 0
-  const mine = (m) => (role === 'viewer' ? m.role === 'account' : m.by === a.user)
+  const mine = (m) => m.by === a.user
   const add = (kind, first) => setForm({ kind, first })
 
   return (
@@ -248,11 +248,11 @@ export default function DesignChat({ j, focus }) {
         </div>
         <section className="card chat">
           <div className="card-head">
-            <h2>{role === 'viewer' ? account + ' و' + designer : role === 'designer' ? account : designer}</h2>
-            <span className="muted" title="الشات خاص، والمدير يقدر يشوفه"><Lock size={15} /> {role === 'viewer' ? 'مشاهدة بس' : 'للاستفسارات'}</span>
+            <h2>{role === 'manager' ? account + ' و' + designer : role === 'designer' ? account : designer}</h2>
+            <span className="muted" title="الشات خاص، والمدير يقدر يشوفه"><Lock size={15} /> {role === 'manager' ? 'رسالتك هتوصل للاتنين' : 'للاستفسارات'}</span>
           </div>
-          <ChatList chat={chat} mine={mine} viewer={role === 'viewer'} nameOf={nameOf} seen={(m) => seenBy(j, m)} empty={role === 'viewer' ? 'لسه مفيش رسايل.' : 'عندك سؤال؟ اكتبه أو سجّل ريكورد.'} />
-          {role !== 'viewer' && <Composer key={to} write={toJob(j, to, a)} />}
+          <ChatList chat={chat} mine={mine} nameOf={nameOf} seen={(m) => seenBy(j, m)} empty="عندك سؤال؟ اكتبه أو سجّل ريكورد." />
+          <Composer key={to} write={toJob(j, to, a)} />
         </section>
       </div>
       {form && <UploadForm j={j} to={to} {...form} onClose={() => setForm(null)} />}

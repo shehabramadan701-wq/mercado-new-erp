@@ -932,8 +932,8 @@ div.job-card { display: grid; }
 .watch-tabs b { font-size: 1.2rem; }
 .page .card .watch-row { display: flex; justify-content: flex-start; width: 100%; gap: 14px; padding: 10px 8px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; text-align: start; white-space: normal; }
 .page .card .watch-row:hover { background: var(--bg); }
-.watch-row .grow, .desk-line .grow { flex: 1; min-width: 0; }
-.watch-row small, .desk-line small { display: block; color: var(--muted); font-weight: 400; }
+.watch-row .grow { flex: 1; min-width: 0; }
+.watch-row small { display: block; color: var(--muted); font-weight: 400; }
 .watch-note { max-width: 50%; color: var(--muted); font-size: .92rem; text-align: end; }
 .team-load { border-top: 1px solid var(--line); }
 .team-load summary { display: flex; align-items: center; gap: 10px; min-height: 54px; }
@@ -945,22 +945,52 @@ div.job-card { display: grid; }
 .stage-line i { height: 14px; border-radius: 99px; background: var(--bg); overflow: hidden; }
 .stage-line u { display: block; height: 100%; border-radius: 99px; background: var(--stage); }
 .stage-line b { text-align: center; }
-.desk-top { display: flex; gap: 12px; margin-bottom: 16px; }
-.desk-top input { flex: 1; min-width: 0; }
-.card-head h2:has(.step-no) { display: flex; align-items: center; gap: 10px; }
-.step-no { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--brand-fill); color: #fff; font-style: normal; font-size: 1rem; }
-.step-no.ok { background: var(--ok-soft); color: var(--ok); }
-.desk-line { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
-.desk-value { min-width: 130px; text-align: end; }
-.desk-line .badge { display: inline-flex; align-items: center; gap: 4px; }
 @media (max-width: 760px) {
-  .desk-line { flex-wrap: wrap; gap: 8px 12px; }
-  .desk-line .grow { flex-basis: calc(100% - 120px); }
-  .desk-line > .row { flex: 1; justify-content: flex-end; }
-  .desk-value { min-width: 0; text-align: start; }
   .watch-row { flex-wrap: wrap; }
   .watch-note { max-width: 100%; flex-basis: 100%; text-align: start; }
 }
 @media (max-width: 560px) {
   .route-row > div { grid-template-columns: 1fr; }
+}
+
+/* ---------- المطلوب النهارده (الحسابات) ---------- */
+.desk-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.desk-tabs button { --tone: var(--info); --soft: var(--info-soft); display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 2px 12px; padding: 14px 16px; text-align: start; white-space: normal; background: var(--card); box-shadow: var(--shadow); }
+.desk-tabs .warn { --tone: var(--warn); --soft: var(--warn-soft); }
+.desk-tabs .bad { --tone: var(--bad); --soft: var(--bad-soft); }
+.desk-tabs .ok { --tone: var(--ok); --soft: var(--ok-soft); }
+.desk-tabs button[aria-pressed='true'] { background: var(--soft); border-color: var(--tone); box-shadow: inset 0 0 0 1px var(--tone); }
+.desk-tabs i { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--soft); color: var(--tone); }
+.desk-tabs button[aria-pressed='true'] i { background: var(--card); }
+.desk-tabs b { display: block; font-size: 1.02rem; }
+.desk-tabs small { display: block; margin-top: 2px; color: var(--muted); font-weight: 400; }
+.desk-tabs strong { color: var(--tone); font-size: 1.7rem; line-height: 1; }
+.desk-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+.desk-bar > div { flex: 1; min-width: 0; }
+.desk-bar h2, .desk-bar p { margin: 0; }
+.desk-bar input { width: min(280px, 100%); }
+.desk-row { display: grid; grid-template-columns: minmax(0, 1fr) 130px 150px 132px; align-items: center; gap: 16px; padding: 6px 0; border-top: 1px solid var(--line); }
+.page .desk-info { display: block; min-width: 0; padding: 8px; border: 0; background: none; text-align: start; white-space: normal; font-weight: 400; }
+.page .desk-info:hover { background: var(--bg); }
+.desk-info b { display: block; font-size: 1.05rem; }
+.desk-info small { display: block; margin-top: 3px; color: var(--muted); }
+.desk-row > strong { font-size: 1.1rem; white-space: nowrap; }
+.desk-row > .badge { justify-self: start; padding: 4px 12px; font-size: .86rem; }
+.desk-row > .primary { justify-content: center; }
+.desk-checks { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 5px; font-size: .88rem; }
+.desk-checks span { display: inline-flex; align-items: center; gap: 4px; color: var(--ok); }
+.desk-checks .no { color: var(--bad); }
+.desk-done { display: grid; justify-items: center; gap: 8px; padding: 34px 0; color: var(--ok); font-weight: 700; }
+@media (max-width: 1100px) { .desk-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .desk-tabs { gap: 8px; }
+  .desk-tabs button { grid-template-columns: 1fr auto; padding: 12px; }
+  .desk-tabs i, .desk-tabs small { display: none; }
+  .desk-bar { flex-wrap: wrap; }
+  .desk-bar > div { flex-basis: 100%; }
+  .desk-bar input { flex: 1; width: auto; min-width: 0; }
+  .desk-row { grid-template-columns: 1fr auto; gap: 6px 12px; padding: 10px 0; }
+  .desk-row .desk-info, .desk-row > .primary { grid-column: 1 / -1; }
+  .desk-row > * { margin-inline: 8px; }
+  .desk-row .desk-info { margin-inline: 0; }
 }

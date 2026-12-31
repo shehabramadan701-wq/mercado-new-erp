@@ -1,11 +1,11 @@
 // الصلاحيات: مين يشوف إيه ومين يعدّل إيه
 // كل زرار إضافة أو تعديل أو حذف في السيستم ليه صلاحية لوحده هنا، والشاشات بتسأل a.can('المفتاح')
+import { MANAGER } from './staffNames'
 import { ACCOUNT_DEPT, DONE, OFFICE, deptsOf, worksIn } from './jobs'
 import { ASK_PRICE } from './phases'
 import { designerOf, messagesOf } from './chat'
 
-export { ACCOUNT_DEPT }
-export const MANAGER = 'محمود' // حساب المدير الأساسي
+export { ACCOUNT_DEPT, MANAGER }
 
 // الصلاحيات متقسمة حسب تابات السيستم (بنفس الشكل اللي بتظهر بيه في بطاقة الموظف)
 // open: الصلاحية اللي بتفتح التاب، وباقي صلاحيات القسم محتاجاها
@@ -289,7 +289,7 @@ export function makeAccess(data, userName) {
   const visibleJobs = () => data.jobs.filter(isVisible)
   const myLines = (j) => (isVisible(j) ? (j.items || []).filter((i) => canTake(j) || ownLine(i)) : [])
   // شات التصميم: account بيكتب لكل المصممين، designer لشاته هو بس، viewer (المدير) بيشوف الكل
-  const chatAs = (j) => (isManager ? 'viewer' : has('route') ? 'account' : me && (designerOf(j) === userName || messagesOf(j).some((m) => m.to === userName)) ? 'designer' : '')
+  const chatAs = (j) => (isManager ? 'manager' : has('route') ? 'account' : me && (designerOf(j) === userName || messagesOf(j).some((m) => m.to === userName)) ? 'designer' : '')
   // تسليم الشغل: للي الشغل واقف عنده بس. المدير والأكاونت مانجر بيحوّلوا، مش بيسلّموا
   const canDeliver = (j) => !isManager && !j.waiting && j.stage !== DONE && !OFFICE.includes(j.stage) && j.owner === userName
   // له علاقة بالمرحلة الحالية: المسؤول أو أي حد في قسمها

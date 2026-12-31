@@ -1,6 +1,7 @@
 // الهيكل الثابت: القائمة الجانبية + الشريط العلوي + الصفحة
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { deskCount } from '../logic/desk'
 import {
   LayoutDashboard, Clock, Inbox, Wallet, PenTool, Package, Columns3,
   Users, TrendingUp, Download, Store, MessageCircle, Plus, Menu, Moon, Sun, LogOut, ChevronDown, ChevronLeft, Lock,
@@ -65,20 +66,23 @@ export function warehouseLinks(a) {
 }
 
 // تاب بيفتح تحته تابات فرعية (الحسابات، المخزن)
-function NavGroup({ label, Icon, base, links }) {
+// counts: {لينك: عدد}، ولو التاب مقفول المجموع بيظهر عليه
+function NavGroup({ label, Icon, base, links, counts = {} }) {
   const { pathname } = useLocation()
   const inside = pathname.startsWith(base)
   const [open, setOpen] = useState(inside)
   useEffect(() => { if (inside) setOpen(true) }, [inside])
   if (!links.length) return null
+  const sum = links.reduce((n, [to]) => n + (counts[to] || 0), 0)
   return (
     <>
       <button className={'navitem' + (inside ? ' active' : '')} onClick={() => setOpen(!open)} aria-expanded={open}>
         <Icon size={20} /> {label}
         <span className="grow" />
+        {!open && sum > 0 && <span className="nav-count">{sum}</span>}
         {open ? <ChevronDown size={18} /> : <ChevronLeft size={18} />}
       </button>
-      {open && links.map(([to, name]) => <NavLink key={to} to={to} end className="sub">{name}</NavLink>)}
+      {open && links.map(([to, name]) => <NavLink key={to} to={to} end className="sub">{name}{counts[to] > 0 && <span className="nav-count">{counts[to]}</span>}</NavLink>)}
     </>
   )
 }
@@ -107,6 +111,7 @@ export default function Layout({ onSignOut }) {
   useScrollPlace()
 
   const route = a.can('route')
+  const desk = useMemo(() => (a.accounting() ? deskCount(data) : 0), [data, a])
   const fresh = route ? data.requests.filter((r) => [NEW, SURVEYED].includes(r.phase)).length : 0
   const unread = data.jobs.filter((j) => unreadOf(j, a)).length // عدد الشغل اللي فيه جديد، مش عدد الرسايل
   const item = (to, label, Icon, count, hint) => (
@@ -127,7 +132,7 @@ export default function Layout({ onSignOut }) {
         {inboxRole(a) && item('/messages', 'الرسائل', MessageCircle, unreadInbox(data, a).length, 'رسايل جديدة')}
 
         {(a.isManager || accounts.length > 0 || warehouse.length > 0) && <small>الأقسام</small>}
-        <NavGroup label="الحسابات" Icon={Wallet} base="/accounts" links={accounts} />
+        <NavGroup label="الحسابات" Icon={Wallet} base="/accounts" links={accounts} counts={{ '/accounts': desk }} />
         <NavGroup label="المخزن" Icon={Package} base="/warehouse" links={warehouse} />
         {a.canDesign() && !a.canGallery() && !a.inFactory && item('/design', 'التصميم', PenTool)}
         {a.isManager && item('/team', 'الموارد البشرية', Users)}

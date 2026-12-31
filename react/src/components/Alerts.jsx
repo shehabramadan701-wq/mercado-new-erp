@@ -28,12 +28,15 @@ function beep() {
 
 // كل حاجة مستنية المستخدم: مفتاح ثابت ونص التنبيه
 function waitingFor(data, a) {
-  if (a.isManager) return []
   const nameOf = (name) => data.staff.find((p) => p.name === name)?.displayName || name
   const route = a.can('route')
-  return [
+  const news = [
     ...unreadInbox(data, a).map((m) => [m.id, 'رسالة من ' + nameOf(m.by)]),
     ...data.jobs.flatMap((j) => unreadMessages(j, a).map((m) => [m.id, 'جديد في ' + j.code + ' من ' + nameOf(m.by)])),
+  ]
+  if (a.isManager) return news // المدير بيتنبّه بالردود عليه بس
+  return [
+    ...news,
     ...data.jobs.filter((j) => (route ? needsRoute(j) && j.history.at(-1)?.by !== a.user : a.canTake(j))).map((j) => [[j.id, j.stage, j.place, j.waiting, j.steps?.[j.stage]?.at].join('|'), (route ? 'مستني توجيهك: ' : 'شغل جديد: ') + j.title]),
     ...data.requests.filter((r) => (route ? [NEW, SURVEYED].includes(r.phase) && r.history.at(-1)?.by !== a.user : a.accounting() && r.phase === ASK_PRICE)).map((r) => [r.id + r.phase, (route ? 'طلب جديد: ' : 'محتاج تسعير: ') + r.title]),
   ]

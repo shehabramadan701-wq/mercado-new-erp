@@ -1,7 +1,8 @@
-// شات التصميم: على كل أمر شغل، بين الأكاونت مانجر والمصمم اللي ماسك الشغل بس. المدير بيشوف كل الشاتات من غير ما يكتب
+// شات التصميم: على كل أمر شغل، بين الأكاونت مانجر والمصمم اللي ماسك الشغل، والمدير يقدر يكتب في أي شات
 // kind: msg رسالة في الشات (استفسارات)، والباقي حاجات مرفوعة لوحدها: مطلوب العميل أو شغل المصمم
 // كل مصمم ليه شات لوحده (m.to = اسم المصمم)، ومفيش مصمم بيشوف شات زميله
 // m.to فاضية: اتكتبت قبل ما حد يستلم التصميم، وبتبقى بتاعة اللي هيستلم
+import { MANAGER } from './staffNames'
 import { check, newId, nowISO, unique } from './util'
 
 export const KINDS = {
@@ -10,7 +11,7 @@ export const KINDS = {
 }
 export const CLIENT_KINDS = ['photos', 'ref', 'notes', 'ask']
 export const WORK_KINDS = ['proof', 'final']
-export const kindsFor = (role) => ['msg', ...(role === 'account' ? CLIENT_KINDS : WORK_KINDS)]
+export const kindsFor = (role) => ['msg', ...(role === 'account' ? CLIENT_KINDS : role === 'designer' ? WORK_KINDS : [])]
 
 const DESIGN = 'تصميم'
 export const messagesOf = (j) => j.chat?.messages || []
@@ -33,7 +34,7 @@ export function threadsOf(j, a) {
 
 export function sendMessage(d, j, a, { to = '', kind, text = '', files = [] }) {
   const role = a.chatAs(j)
-  check(['account', 'designer'].includes(role), 'الشات بين الأكاونت مانجر والمصمم بس')
+  check(role, 'الشات بين الأكاونت مانجر والمصمم والمدير بس')
   check(kindsFor(role).includes(kind), 'اختار نوع الرسالة')
   if (kind === 'photos' || WORK_KINDS.includes(kind)) check(files.length, 'ضيف الملف الأول')
   check(text || files.length || kind === 'ask', 'اكتب رسالة أو ضيف ملف')
@@ -56,12 +57,15 @@ export function claimBrief(j, name) {
 
 const seenKey = (a, to) => a.user + '|' + to
 export function unreadMessages(j, a, threads = threadsOf(j, a)) {
-  if (!messagesOf(j).length || a.isManager) return []
-  return messagesOf(j).filter((m) => threads.includes(m.to) && m.by !== a.user && m.at > (j.chat.seen[seenKey(a, m.to)] || ''))
+  const list = messagesOf(j)
+  if (!list.length) return []
+  // المدير بيتنبّه بالرد في الشات اللي كتب فيه بس
+  const mine = (to) => list.findLast((m) => m.to === to && m.by === a.user)?.at
+  return list.filter((m) => threads.includes(m.to) && m.by !== a.user && m.at > (j.chat.seen[seenKey(a, m.to)] || '') && (!a.isManager || m.at > (mine(m.to) || '9')))
 }
 export const unreadOf = (j, a, threads) => unreadMessages(j, a, threads).length
-// حد غير اللي كتبها فتح الشات بعدها
-export const seenBy = (j, m) => Object.entries(j.chat.seen).some(([k, at]) => k.endsWith('|' + m.to) && !k.startsWith(m.by + '|') && at >= m.at)
+// حد غير اللي كتبها فتح الشات بعدها. قراية المدير لوحدها مش معناها إنها وصلت لصاحبها
+export const seenBy = (j, m) => Object.entries(j.chat.seen).some(([k, at]) => k.endsWith('|' + m.to) && !k.startsWith(m.by + '|') && !k.startsWith(MANAGER + '|') && at >= m.at)
 export function markSeen(j, a, to) {
   if (j.chat) j.chat.seen[seenKey(a, to)] = messagesOf(j).filter((m) => m.to === to).at(-1)?.at || ''
 }

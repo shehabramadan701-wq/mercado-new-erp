@@ -22,7 +22,7 @@ import { holderOf } from '../../logic/workshop'
 import { phaseTone, requestFor } from '../../logic/requests'
 import { AGREED, ASK_PRICE, NO_PRICE, SURVEY } from '../../logic/phases'
 import { jobRevenue } from '../../logic/reports'
-import { inboxRole } from '../../logic/inbox'
+import { inboxPeople, inboxRole } from '../../logic/inbox'
 import QuoteForm from '../requests/QuoteForm'
 import { DesignFiles, PrintButtons, ReceiptCard } from './JobSheet'
 
@@ -294,13 +294,13 @@ export default function JobPage() {
 
 // المدير بيشوف تاب لكل قسم؛ والموظف بيشوف شغل قسمه على طول من غير تابات
 function JobDetails({ j }) {
-  const { a } = useApp()
+  const { data, a } = useApp()
   const navigate = useNavigate()
   const { key } = useLocation()
   const [params, setParams] = useSearchParams()
   const [editing, setEditing] = useState(false)
   const [changing, setChanging] = useState(false)
-  const [first] = useState(() => params.get('tab') || (a.chatAs(j) === 'account' && unreadOf(j, a) ? 'design' : 'follow')) // رسالة جديدة: افتح على الشات
+  const [first] = useState(() => params.get('tab') || (['account', 'manager'].includes(a.chatAs(j)) && unreadOf(j, a) ? 'design' : 'follow')) // رسالة جديدة: افتح على الشات
   const [focus] = useState(params.get('tab') === 'design') // جاي من رسالة أو توجيه للمصمم: انزل على الشات
   const asked = params.get('tab') || first
   const setTab = (next) => setParams({ tab: next }, { replace: true })
@@ -325,6 +325,7 @@ function JobDetails({ j }) {
     </>
   )
 
+  const talkTo = route && j.owner !== a.user ? j.owner : '' // المصمم مالوش رسايل هنا، شاته في تاب التصميم
   return (
     <div className="job-page">
       <header>
@@ -333,7 +334,7 @@ function JobDetails({ j }) {
           <h2>{j.title}</h2>
           <p><span className="code-chip">{j.code}</span> <Pill tone={stageTone(j.stage)}>{stageName(j)}</Pill> {j.client}</p>
         </div>
-        {['account', 'staff'].includes(inboxRole(a)) && <button onClick={() => navigate('/messages?job=' + j.code + (route && j.owner !== a.user ? '&with=' + encodeURIComponent(j.owner) : ''))}><MessageCircle size={18} /> {route ? 'رسالة عن الشغلانة' : 'اسأل الأكاونت مانجر'}</button>}
+        {inboxRole(a) && (!talkTo || inboxPeople(data, a).includes(talkTo)) && <button onClick={() => navigate('/messages?job=' + j.code + (talkTo ? '&with=' + encodeURIComponent(talkTo) : ''))}><MessageCircle size={18} /> {route ? 'رسالة عن الشغلانة' : 'اسأل الأكاونت مانجر'}</button>}
         {a.can('jobEdit') && a.isVisible(j) && <button onClick={() => setChanging(true)}><Pencil size={18} /> تعديل بيانات الأمر</button>}
       </header>
       {seen && <HandOver j={j} onDesign={() => setTab('design')} />}
