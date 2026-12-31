@@ -93,7 +93,7 @@ export default function LineEditor({ item, index, onChange, onRemove, notify }) 
       <div className="form">
         <Field label="اسم المنتج" required value={item.name} onChange={(e) => set({ name: e.target.value })} />
         <NumberField label="عدد المنتجات" step="1" min="1" value={item.qty} onChange={(e) => set({ qty: +e.target.value })} />
-        <Select label="الخدمة / التشغيل" options={data.services.map((s) => ({ value: s.id, label: s.name }))} value={item.svc} onChange={(e) => set({ svc: e.target.value })} />
+        {data.services.length > 0 && <Select label="الخدمة / التشغيل" options={data.services.map((s) => ({ value: s.id, label: s.name }))} value={item.svc} onChange={(e) => set({ svc: e.target.value })} />}
         <Select label="نوع المقاسات" options={SHAPES} value={item.shape || 'flat'} onChange={(e) => set({ shape: e.target.value })} />
         <NumberField label="العرض سم" step=".01" value={dims.w} onChange={(e) => setDims({ w: +e.target.value })} />
         <NumberField label="الطول سم" step=".01" value={dims.h} onChange={(e) => setDims({ h: +e.target.value })} />

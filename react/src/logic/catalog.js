@@ -126,6 +126,15 @@ export function saveProduct(d, id, f, specs, photo) {
   return svc
 }
 
+// منتج البند. لو اسم جديد بيتضاف لدليل المنتجات لوحده، والحسابات تحط سعره بعدين
+export function productOf(d, item) {
+  const found = d.services.find((s) => s.id === item.svc) || d.services.find((s) => norm(s.name) === norm(item.name))
+  if (found) return found
+  const svc = { id: newId(), name: item.name.trim(), category: 'عام', cost: 0, sale: 0, photo: '', specs: [], mats: [] }
+  d.services.push(svc)
+  return svc
+}
+
 export function saveVendor(d, id, f) {
   check(f.name, 'اكتب اسم المورد')
   d.vendorBook ??= []

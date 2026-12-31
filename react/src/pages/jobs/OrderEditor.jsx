@@ -5,6 +5,8 @@ import { useApp } from '../../data/AppContext'
 import { Field, Modal, NumberField, Select, Table, Thumb } from '../../components/ui'
 import { availableFor, demand, getMat, itemSpec, matName, applyNeeds } from '../../logic/inventory'
 import { recordDiff, log } from '../../logic/jobs'
+import { customerNames } from '../../logic/books'
+import { productOf } from '../../logic/catalog'
 import { newRequest } from '../../logic/requests'
 import { check, day, newId, norm, round, unique } from '../../logic/util'
 import LineEditor from './LineEditor'
@@ -53,13 +55,15 @@ function QuickPicker({ onAdd }) {
 
   function add() {
     try {
-      check(product, 'اختار منتجًا')
+      const typed = query.trim()
+      check(product || typed, 'اكتب اسم المنتج')
       const w = Number(size.w), h = Number(size.h), qty = Number(size.n)
       check(w > 0 && h > 0 && qty > 0 && Number.isInteger(qty), 'راجع المقاس والعدد')
-      const missing = productOptions(product).find((x) => x.required && !choices[x.name])
+      const missing = product && productOptions(product).find((x) => x.required && !choices[x.name])
       check(!missing, 'اختار ' + (missing?.name || 'المواصفة'))
       const picked = Object.entries(choices).map(([n, v]) => n + ' · ' + v).join('، ')
-      onAdd({ name: productName(product), svc: product.id, dimensions: { w, h, d: 10 }, qty, note: [picked, size.notes.trim()].filter(Boolean).join(' — '), parts: [], deferredMaterial: true, pic: product.photo || '' })
+      onAdd({ name: product ? productName(product) : typed, svc: product?.id, dimensions: { w, h, d: 10 }, qty, note: [picked, size.notes.trim()].filter(Boolean).join(' — '), parts: [], deferredMaterial: true, pic: product?.photo || '' })
+      if (!product) setQuery('')
       setSize({ w: '', h: '', n: 1, notes: '' })
       setMessage('تمت الإضافة')
     } catch (e) {
@@ -70,8 +74,8 @@ function QuickPicker({ onAdd }) {
   return (
     <section className="card">
       <div className="card-head">
-        <h2>اختار المنتج</h2>
-        <input type="search" placeholder="بحث عن منتج" value={query} onChange={(e) => setQuery(e.target.value)} style={{ maxWidth: 260 }} />
+        <h2>{data.services.length ? 'اختار المنتج' : 'اكتب اسم المنتج'}</h2>
+        <input type="search" placeholder={data.services.length ? 'دوّر على منتج أو اكتب اسم جديد' : 'مثال: استيكر، لوحة، بوكس'} value={query} onChange={(e) => setQuery(e.target.value)} style={{ maxWidth: 260 }} />
       </div>
       <div className="tabs">
         {categories.map((c, i) => (
@@ -83,7 +87,7 @@ function QuickPicker({ onAdd }) {
           <button key={s.id} type="button" aria-pressed={product?.id === s.id} onClick={() => { setProductId(s.id); setChoices({}) }}>
             <Thumb src={s.photo} /> {productName(s)}
           </button>
-        )) : <span className="muted">لا توجد منتجات مطابقة.</span>}
+        )) : <span className="muted">{query.trim() ? 'منتج جديد: «' + query.trim() + '». اكتب المقاس والعدد ودوس إضافة البند.' : 'اكتب اسم المنتج في الخانة اللي فوق.'}</span>}
       </div>
       {product && productOptions(product).map((spec) => (
         <div key={spec.name}>
@@ -183,8 +187,7 @@ export default function OrderEditor({ kind = 'request', recordId, preset, onClos
       check(header.due, 'حدد ميعاد التسليم')
       check(items.length, 'أضف بندًا واحدًا على الأقل')
       const ready = items.map((i) => {
-        const svc = data.services.find((s) => s.id === i.svc)
-        check(i.name.trim() && svc, 'حدد اسم المنتج والخدمة')
+        check(i.name.trim(), 'اكتب اسم المنتج')
         check(i.parts.length || i.deferredMaterial, 'أضف مكونات كل منتج')
         for (const p of i.parts) check(getMat(data, p.id), 'اختار خامة كل مكون في ' + i.name)
         if (i.shape === 'box') {
@@ -192,10 +195,14 @@ export default function OrderEditor({ kind = 'request', recordId, preset, onClos
           check(i.panelsConfirmed, 'أكد مراجعة مقاسات قطع البوكس مع المصمم')
         }
         demand(data, [i])
-        return { ...i, spec: itemSpec(data, i), lineId: i.lineId || newId(), groupId: i.groupId || newId(), kind: svc.name, groupName: i.name }
+        return { ...i, spec: itemSpec(data, i), lineId: i.lineId || newId(), groupId: i.groupId || newId(), groupName: i.name }
       })
       const quantity = ready.reduce((s, i) => s + Number(i.qty), 0)
       commit((d) => {
+        for (const i of ready) {
+          const svc = productOf(d, i)
+          Object.assign(i, { svc: svc.id, kind: svc.name })
+        }
         if (record) {
           const target = (isJob ? d.jobs : d.requests).find((x) => x.id === record.id)
           recordDiff(target, ready, a.user)
@@ -222,7 +229,7 @@ export default function OrderEditor({ kind = 'request', recordId, preset, onClos
     <Modal title={record ? 'اختيار الخامات ومقاسات البنود' : 'طلب عميل · بنود ومكونات'} onClose={onClose}>
       <div className="form">
         <Field label="العميل" required list="clientNames" value={header.client} onChange={(e) => pickClient(e.target.value)} />
-        <datalist id="clientNames">{data.contacts.map((c) => <option key={c.name} value={c.name} />)}</datalist>
+        <datalist id="clientNames">{customerNames(data).map((c) => <option key={c} value={c} />)}</datalist>
         <Field label="عنوان الطلب" value={header.title} onChange={(e) => setH({ title: e.target.value })} hint="لو فاضي هياخد اسم أول بند" />
         <Field label="ميعاد التسليم" type="date" required value={header.due} onChange={(e) => setH({ due: e.target.value })} />
       </div>

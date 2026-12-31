@@ -1,12 +1,13 @@
 // النسخ الاحتياطي: تصدير واستيراد كل البيانات (النظام الرئيسي والمعرض)
+import { useEffect, useState } from 'react'
 import { useApp } from '../data/AppContext'
 import { Card } from '../components/ui'
 import { forgetOldBoard, showroomStore } from '../data/stores'
 import { upgradeBoard } from '../data/boardSeed'
 import { mergeBoard } from '../logic/mergeBoard'
-import { emptyMain, emptyShowroom, sampleMain, sampleShowroom } from '../data/seed'
+import { clearedMain, emptyShowroom, sampleMain, sampleShowroom } from '../data/seed'
 import { chatFiles } from '../logic/chat'
-import { getFile, pruneFiles, putFile } from '../data/files'
+import { OLD_COPY, getFile, pruneFiles, putFile } from '../data/files'
 import { day, download } from '../logic/util'
 import { askConfirm } from '../components/ErrorAlert'
 
@@ -38,6 +39,16 @@ const dropUnused = (data) => pruneFiles(new Set(chatFiles(data).map((f) => f.id)
 
 export default function Backup() {
   const { data, store, notify } = useApp()
+  const [old, setOld] = useState(null)
+  useEffect(() => { getFile(OLD_COPY).then((x) => setOld(x || null), () => {}) }, [])
+
+  async function downloadOld() {
+    try {
+      const x = JSON.parse(await old.text())
+      download('Mercado-old-' + day() + '.json', await mainBackup(x.main))
+      download('Mercado-showroom-old-' + day() + '.json', JSON.stringify(x.showroom))
+    } catch (err) { notify(err.message, 'bad') }
+  }
 
   async function restore(e, target, check) {
     const file = e.target.files[0]
@@ -67,7 +78,7 @@ export default function Backup() {
     if (!(await askConfirm('هيتم مسح كل بيانات ' + label + ' والبدء من جديد. صدّرت نسخة احتياطية الأول؟', { title: 'مسح كل البيانات؟', ok: 'امسح' }))) return
     if (window.prompt('اكتب كلمة: مسح') !== 'مسح') return
     if (target === store) forgetOldBoard()
-    target.replace(empty())
+    target.replace(empty(target.get()))
     if (target === store) await dropUnused(store.get()).catch(() => {})
     notify('تم مسح البيانات')
   }
@@ -90,11 +101,15 @@ export default function Backup() {
         </div>
       </Card>
       <Card title="البدء من جديد">
-        <p className="hint">النظام بيبدأ ببيانات تجريبية عشان تجرّب. لما تبدأ الشغل الحقيقي امسحها من هنا.</p>
+        <p className="hint">المسح بيشيل كل الشغل والحسابات والمخزن، ويسيب المستخدمين وصلاحياتهم.</p>
         <div className="actions">
-          <button className="danger" onClick={() => reset(store, emptyMain, 'النظام الرئيسي')}>مسح بيانات النظام الرئيسي</button>
+          <button className="danger" onClick={() => reset(store, clearedMain, 'النظام الرئيسي')}>مسح بيانات النظام الرئيسي</button>
           <button className="danger" onClick={() => reset(showroomStore, emptyShowroom, 'المعرض')}>مسح بيانات المعرض</button>
         </div>
+        {old && <>
+          <p className="hint">البيانات اللي كانت قبل ما السيستم يبدأ فاضي لسه محفوظة على الجهاز ده.</p>
+          <div className="actions"><button onClick={downloadOld}>تنزيل البيانات القديمة</button></div>
+        </>}
         <p className="hint">عايز ترجع للبيانات التجريبية؟ ده بيمسح الموجود ويحط بدله أمثلة في كل الصفحات.</p>
         <div className="actions">
           <button onClick={() => { reset(store, sampleMain, 'النظام الرئيسي'); }}>تحميل بيانات تجريبية للنظام الرئيسي</button>

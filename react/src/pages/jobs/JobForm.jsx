@@ -15,7 +15,7 @@ export default function JobForm({ job, onClose }) {
       <datalist id="jf-materials">{unique(data.materials.map((m) => m.name)).map((m) => <option key={m} value={m} />)}</datalist>
       <Field label="اسم الشغلانة" name="title" required defaultValue={job?.title} />
       <Field label="العميل" name="client" list="jf-clients" required defaultValue={job?.client} />
-      {!job && <Select label="نوع الشغل" name="svc" options={data.services.map((s) => ({ value: s.id, label: s.name }))} />}
+      {!job && data.services.length > 0 && <Select label="نوع الشغل" name="svc" options={data.services.map((s) => ({ value: s.id, label: s.name }))} />}
       {!job && <NumberField label="الكمية" name="quantity" step="1" min="1" required defaultValue={1} />}
       <NumberField label="العرض (سم)" name="w" required defaultValue={w || ''} />
       <NumberField label="الطول (سم)" name="h" required defaultValue={h || ''} />

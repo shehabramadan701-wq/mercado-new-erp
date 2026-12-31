@@ -2,6 +2,7 @@
 // لما نعمل Laravel: نغيّر الدوال دي بس عشان ترفع وتجيب من السيرفر.
 import { newId } from '../logic/util'
 
+export const OLD_COPY = 'before-fresh' // البيانات اللي كانت قبل ما السيستم يبدأ فاضي
 const MAX = 50 * 1024 * 1024
 let opening = null
 const open = () => (opening ??= new Promise((resolve, reject) => {
@@ -37,5 +38,6 @@ export async function saveFiles(files) {
 // يمسح أي ملف مفيش رسالة بتشاور عليه (بعد استيراد نسخة أو مسح البيانات)
 export async function pruneFiles(keep) {
   const ids = await run('readonly', (s) => s.getAllKeys())
+  if (ids.includes(OLD_COPY)) return // ملفات النسخة القديمة لسه محتاجينها
   await removeFiles(ids.filter((id) => !keep.has(id)))
 }

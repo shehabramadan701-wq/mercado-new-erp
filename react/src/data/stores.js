@@ -1,11 +1,12 @@
 // المخزنين: النظام الرئيسي (وفيه كل أوامر الشغل) والمعرض
 import { createStore } from './store'
-import { MAIN_KEY, SHOWROOM_KEY, sampleBase, sampleShowroom, upgradeMain, upgradeShowroom } from './seed'
+import { MAIN_KEY, SHOWROOM_KEY, clearedMain, sampleBase, sampleShowroom, twoItemShowroom, upgradeMain, upgradeShowroom } from './seed'
 import { BOARD_KEY, sampleBoard, upgradeBoard } from './boardSeed'
 import { ACCOUNT_DEPT, APPROVAL, DONE, MAKE, OFFICE, PRICE, STAGES, STAGE_DEPTS, coordinator, log, stepsOf } from '../logic/jobs'
 import { fullRights } from '../logic/access'
 import { settleOffice } from '../logic/workshop'
 import { GENERAL_EXPENSES, JOB_EXPENSES } from '../logic/books'
+import { OLD_COPY, putFile } from './files'
 import { mergeBoard } from '../logic/mergeBoard'
 
 const main = createStore(MAIN_KEY, sampleBase, upgradeMain)
@@ -13,7 +14,7 @@ const showroom = createStore(SHOWROOM_KEY, sampleShowroom, upgradeShowroom)
 export const mainStore = {
   ...main,
   replace(next) {
-    main.replace(next)
+    main.replace({ ...next, startFresh: true })
     absorbBoard() // نسخة احتياطية من قبل ضم اللوحة
     sampleWaiting()
     officeFlow()
@@ -261,3 +262,17 @@ priceFlow()
 workshopName()
 simpleTerms()
 showroomNames()
+
+// مرة واحدة: السيستم بدأ فاضي للتجربة، والمعرض فيه صنفين بس. اللي كان موجود بيتحفظ الأول على الجهاز، ولو ماتحفظش مفيش حاجة بتتمسح
+export async function startFresh() {
+  if (main.get().startFresh) return
+  try {
+    await putFile(OLD_COPY, new Blob([JSON.stringify({ main: main.get(), showroom: showroom.get() })], { type: 'application/json' }))
+    if (main.get().startFresh) return // تاب تاني سبق
+    showroom.replace(twoItemShowroom(showroom.get()))
+    main.replace({ ...clearedMain(main.get()), startFresh: true })
+    forgetOldBoard()
+  } catch (e) {
+    console.error('تعذر حفظ البيانات القديمة، فمفيش حاجة اتمسحت', e)
+  }
+}

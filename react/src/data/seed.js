@@ -40,6 +40,16 @@ export function emptyMain() {
   }
 }
 
+// يمسح كل الشغل ويسيب المستخدمين وصلاحياتهم والإعدادات. المرتبات بترجع صفر
+const SETTINGS = ['staffDepartments', 'creditRates', 'whatsapp', 'waitingReady', 'officeFlow', 'expenseList', 'teamNames', 'priceFlow', 'workshopName', 'simpleTerms']
+export function clearedMain(old) {
+  const d = emptyMain()
+  for (const k of SETTINGS) if (old[k] !== undefined) d[k] = old[k]
+  d.staff = old.staff.map(({ name, displayName, code, depts, rights, system }) => ({ name, displayName, ...(code && { code }), depts, rights, ...(system ? { system } : { payroll: { salary: 0, hours: 8, days: 26 } }) }))
+  if (old.companyBooks?.expenseKinds) d.companyBooks.expenseKinds = old.companyBooks.expenseKinds
+  return d
+}
+
 // المعرض: داتا ومخزن منفصلين تمامًا عن النظام الرئيسي
 // مخزن الهدايا والدروع: أصناف بألوان/مقاسات + حركات
 export function emptyShowroom() {
@@ -52,6 +62,14 @@ export function emptyShowroom() {
     suppliers: [],
     quotes: [],
   }
+}
+
+// المعرض للتجربة: أول صنفين بس برصيد افتتاحي، من غير عروض ولا حركات قديمة
+export function twoItemShowroom(old) {
+  const items = old.items.slice(0, 2)
+  const at = new Date().toISOString()
+  const moves = items.flatMap((p) => p.variants).filter((v) => v.qty > 0).map((v) => ({ id: 'open-' + v.id, variant: v.id, type: 'opening', qty: v.qty, balance: v.qty, note: 'رصيد افتتاحي', by: MANAGER, at }))
+  return { ...emptyShowroom(), categories: old.categories, departments: old.departments, items, moves, teamNames: true }
 }
 
 // مرة واحدة: الموديريتور بقى قسم، و«المخزن التفصيلي» و«متابعة الشغل» بقوا صلاحيات
@@ -119,7 +137,7 @@ export function upgradeMain(d) {
 }
 
 export function upgradeShowroom(d) {
-  if (d.version !== 2 || (d.demo && d.demo < DEMO) || (!d.demo && !d.items?.length && !d.moves?.length)) return sampleShowroom() // نسخة المعرض القديمة أو بيانات تجريبية أقدم
+  if (d.version !== 2 || (d.demo && d.demo < DEMO)) return sampleShowroom() // نسخة المعرض القديمة أو بيانات تجريبية أقدم
   const base = emptyShowroom()
   for (const k of Object.keys(base)) d[k] ??= base[k]
   return d
