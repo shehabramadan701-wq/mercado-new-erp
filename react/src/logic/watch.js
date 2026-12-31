@@ -4,6 +4,7 @@ import { holderOf, openWork, sinceOf } from './workshop'
 import { collectionRows, invoiceDocs } from './books'
 import { jobRevenue } from './reports'
 import { jobProfit } from './profit'
+import { needsCommission } from './commission'
 import { ASK_PRICE, NO_PRICE } from './phases'
 import { day } from './util'
 
@@ -32,6 +33,7 @@ export function watchList(d, a) {
     ['short', 'ناقصه حاجة', 'bad', openWork(open).map(({ j, e }) => row(j, e.note + (e.person ? ' · على ' + nameIn(d, e.person) : '') + ' · ' + daysText(daysFrom(e.when)), daysFrom(e.when)))],
     ['noprice', 'شغال من غير سعر', 'bad', d.jobs.filter((j) => unpriced(d, j)).map((j) => row(j, at(j)))],
     ['loss', 'خسران', 'bad', sort(d.jobs.filter((j) => !j.closing).map((j) => [j, jobProfit(d, j, a)]).filter(([, p]) => p.state === 'loss').map(([j, p]) => ({ ...row(j, 'خسارة ' + Math.round(-p.profit).toLocaleString('en-US') + ' ج.م', -p.profit), profit: true })))],
+    ['commission', 'مستني تحدد العمولة', 'warn', sort(done.filter(needsCommission).map((j) => ({ ...row(j, (j.closing ? 'الحسابات قفلتها · ' : '') + 'اتسلّم ' + daysText(daysFrom(j.closedOn || j.due)), daysFrom(j.closedOn || j.due)), profit: true })))],
     ['noinvoice', 'اتسلّم من غير فاتورة', 'warn', sort(done.filter((j) => !invoiceDocs(j).length).map((j) => row(j, 'اتسلّم ' + daysText(daysFrom(j.closedOn || j.due)), daysFrom(j.closedOn || j.due))))],
     ['noreceipt', 'العميل ما أكّدش الاستلام', 'warn', sort(done.filter((j) => j.receipt && !j.receipt.used).map((j) => row(j, 'اتسلّم ' + daysText(daysFrom(j.closedOn)), daysFrom(j.closedOn))))],
   ].map(([key, label, tone, rows]) => ({ key, label, tone, rows }))

@@ -1,6 +1,7 @@
 // نتيجة الشهر والتقارير (نفس معادلات النظام القديم)
 import { DONE, costs, extras, sales } from './jobs'
 import { monthOf } from './util'
+import { jobCommission } from './profit'
 
 export const cents = (n) => Math.round((n + Number.EPSILON) * 100) / 100
 const total = (rows, read) => cents(rows.reduce((s, r) => s + (Number(read(r)) || 0), 0))
@@ -53,9 +54,10 @@ export function monthResult(d, period) {
   const paid = total(figures, (r) => r.paidMonth)
   const due = total(figures, (r) => r.due)
   const rework = total((b.incidents || []).filter((i) => i.approved && monthOf(i.date) === period && i.kind !== 'saving'), (i) => i.cost)
+  const commission = total(jobs, (j) => jobCommission(d, j))
   return {
-    jobs, expenses, rework, disposal, revenue, direct, payroll, recurring, depreciation, petty, privateCost, paid, due,
-    profit: cents(revenue - direct - payroll - recurring - depreciation - petty - privateCost - rework),
+    jobs, expenses, rework, commission, disposal, revenue, direct, payroll, recurring, depreciation, petty, privateCost, paid, due,
+    profit: cents(revenue - direct - payroll - recurring - depreciation - petty - privateCost - rework - commission),
   }
 }
 
@@ -64,7 +66,7 @@ export function monthSpent(r) {
   const onJobs = total(r.expenses.filter((e) => !e.private && (e.job || e.request)), (e) => e.value)
   return [
     ['خامات وتنفيذ الشغل', r.direct], ['مرتبات الشهر', r.payroll], ['إيجار وكهرباء ومصاريف شهرية', r.recurring], ['أوبر ومعاينات ونثريات الشغل', onJobs],
-    ['نثريات عامة', cents(r.petty - onJobs)], ['تكاليف المدير', r.privateCost], ['خسائر إعادة التنفيذ', r.rework], ['إهلاك المكن والأصول', r.depreciation],
+    ['نثريات عامة', cents(r.petty - onJobs)], ['تكاليف المدير', r.privateCost], ['العمولات', r.commission], ['خسائر إعادة التنفيذ', r.rework], ['إهلاك المكن والأصول', r.depreciation],
   ]
 }
 
@@ -73,7 +75,7 @@ export function reportRows(r, plan = {}) {
   return [
     ['إيراد الأوامر المسلّمة', r.revenue], ['تكلفة مباشرة مسجلة أو تقديرية', r.direct], ['مرتبات الشهر', r.payroll],
     ['المصاريف الشهرية', r.recurring], ['الإهلاك', r.depreciation], ['النثريات', r.petty], ['تكاليف المدير', r.privateCost],
-    ['خسائر إعادة التنفيذ', r.rework], ['نتيجة الشهر التقديرية', r.profit], ['مقابل بيع أو استبدال أصول', r.disposal],
+    ['العمولات', r.commission], ['خسائر إعادة التنفيذ', r.rework], ['نتيجة الشهر التقديرية', r.profit], ['مقابل بيع أو استبدال أصول', r.disposal],
     ['دفعات الأصول', r.paid], ['الأقساط المستحقة غير المدفوعة', r.due],
     ['هدف المبيعات للربح المطلوب', plan.margin ? cents(((overhead + r.depreciation + Number(plan.target || 0)) * 100) / plan.margin) : 'حدد الهامش'],
     ['هدف المبيعات لتغطية السيولة', plan.margin ? cents(((overhead + r.paid + r.due) * 100) / plan.margin) : 'حدد الهامش'],

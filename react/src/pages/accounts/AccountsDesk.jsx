@@ -75,7 +75,7 @@ export default function AccountsDesk() {
       const review = () => setDialog({ type: 'profit', id: j.id })
       return (
         <Row key={j.id} title={j.title} sub={j.client + ' · ' + j.code} value={p.profit} note={p.profit < 0 ? 'خسارة' : 'مكسب'} tone={p.profit < 0 ? 'bad' : 'ok'}
-          checks={[['الخامات', !p.missing.length && p.materials > 0], ['أوبر ونثريات', expensesOf(data, j, a).length > 0], ['السعر', p.revenue > 0]]}
+          checks={[['الخامات', !p.missing.length && p.materials > 0], ['أوبر ونثريات', expensesOf(data, j, a).length > 0], ['السعر', p.revenue > 0], [j.commission ? 'العمولة' : 'العمولة: مستنية المدير', !!j.commission]]}
           onOpen={review} action="راجع واقفل" onAction={review} />
       )
     },

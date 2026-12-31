@@ -93,7 +93,7 @@ export default function App() {
           <Route path="board" element={<Navigate to="/jobs" replace />} />
           {/* تابات الأقسام: مقفولة على موظفين المصنع حتى لو فتحوا اللينك */}
           <Route element={<Guard allow={(a) => !a.inFactory}><Outlet /></Guard>}>
-            <Route path="design" element={<Guard allow={(a) => a.canDesign() && !a.canGallery()}><Design /></Guard>} />
+            <Route path="design" element={<Guard allow={(a) => !a.isManager && a.canDesign() && !a.canGallery()}><Design /></Guard>} />
             <Route path="gallery" element={<Guard allow={(a) => a.canGallery()}><Gallery /></Guard>} />
             <Route path="warehouse" element={<Guard allow={(a) => a.canSeeWarehouse()}><Warehouse /></Guard>} />
             <Route path="warehouse/count" element={<Guard allow={(a) => a.canCount()}><QuickCount /></Guard>} />

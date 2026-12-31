@@ -134,7 +134,7 @@ export default function Layout({ onSignOut }) {
         {(a.isManager || accounts.length > 0 || warehouse.length > 0) && <small>الأقسام</small>}
         <NavGroup label="الحسابات" Icon={Wallet} base="/accounts" links={accounts} counts={{ '/accounts': desk }} />
         <NavGroup label="المخزن" Icon={Package} base="/warehouse" links={warehouse} />
-        {a.canDesign() && !a.canGallery() && !a.inFactory && item('/design', 'التصميم', PenTool)}
+        {!a.isManager && a.canDesign() && !a.canGallery() && !a.inFactory && item('/design', 'التصميم', PenTool)}
         {a.isManager && item('/team', 'الموارد البشرية', Users)}
         {(a.isManager || (a.operationalPanel() && !a.inFactory)) && item('/reports', a.isManager ? 'التقارير والربحية' : 'المهام المفوّضة', TrendingUp)}
         {a.isManager && item('/backup', 'النسخ الاحتياطي', Download)}

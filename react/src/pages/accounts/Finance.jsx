@@ -140,16 +140,16 @@ export default function Finance() {
   ].filter((t) => jobs.some((j) => j.id === t.job) && (!month || String(t.date).startsWith(month)))
   const head = ['التاريخ', 'رقم الأوردر', 'العميل', 'الصنف', 'الحركة', 'المبلغ', 'البيان', 'الموظف', 'سجّلها']
   const rows = tx.map((t) => { const j = jobs.find((x) => x.id === t.job); return [t.date, j.code, j.client, t.item, t.type, t.value, t.detail, t.employee, t.by] })
-  const profitHead = ['الأوردر', 'العميل', 'شهر التسليم', 'قيمة البيع', 'الخامات', 'العمالة والتشغيل', 'أوبر ونثريات', 'إعادة تنفيذ', 'إجمالي التكلفة', 'المكسب', 'المحصّل', 'المتبقي']
+  const profitHead = ['الأوردر', 'العميل', 'شهر التسليم', 'قيمة البيع', 'الخامات', 'العمالة والتشغيل', 'أوبر ونثريات', 'العمولة', 'إعادة تنفيذ', 'إجمالي التكلفة', 'المكسب', 'المحصّل', 'المتبقي']
   const profit = jobs.filter((j) => !month || j.due.startsWith(month)).map((j) => {
     const revenue = jobRevenue(j)
     const paid = ledgerSum(data, j, 'تحصيل')
     const p = jobProfit(data, j, a)
-    return [j.code, j.client, j.due.slice(0, 7), revenue, p.materials, cents(p.labor + p.operating), p.spent, p.rework, p.cost, p.profit, paid, revenue - paid]
+    return [j.code, j.client, j.due.slice(0, 7), revenue, p.materials, cents(p.labor + p.operating), p.spent, p.commission, p.rework, p.cost, p.profit, paid, revenue - paid]
   })
   const fmt = (list, moneyCols) => list.map((r) => r.map((v, k) => (moneyCols.includes(k) ? money(v) : v)))
   const ledgerTable = <Table head={head} rows={fmt(rows, [5])} />
-  const profitTable = <Table head={profitHead} rows={fmt(profit, [3, 4, 5, 6, 7, 8, 9, 10, 11])} />
+  const profitTable = <Table head={profitHead} rows={fmt(profit, [3, 4, 5, 6, 7, 8, 9, 10, 11, 12])} />
 
   return (
     <>

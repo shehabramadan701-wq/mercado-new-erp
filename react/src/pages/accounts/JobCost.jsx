@@ -8,6 +8,7 @@ import { DONE } from '../../logic/jobs'
 import { PROFIT_STATES, PROFIT_TONES, closeAccount, expensesOf, jobProfit, reopenAccount } from '../../logic/profit'
 import { jobCredit } from '../../logic/credit'
 import { CreditPill } from './Terms'
+import Commission from './Commission'
 import { day, money } from '../../logic/util'
 import { ExpenseForm, ExpensesTable } from './Expenses'
 import { FixedCostsModal } from './Rates'
@@ -85,6 +86,7 @@ export default function JobCost({ j }) {
           <div key={k}><span>{k}</span><b>{bookMoney(v)}</b></div>
         ))}
       </div>
+      <Commission j={j} value={p.commission} />
       <div className="actions">
         {open && <Can k="orderPricing"><button onClick={() => setDialog('pricing')}>سعر وتكلفة الأصناف</button></Can>}
         {open && <Can k="operatingAdd"><button onClick={() => setDialog(hasRates ? 'add' : 'settings')}>+ إيجار أو كهرباء أو تشغيل</button></Can>}

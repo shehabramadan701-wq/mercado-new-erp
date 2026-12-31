@@ -128,7 +128,7 @@ export default function Customers() {
         <section className="card">
           <div className="actions">
             <Can k="clientAdd"><button className="primary" onClick={() => setDialog({ type: 'company' })}>+ عميل جديد</button></Can>
-            {a.isManager && <button onClick={() => setDialog({ type: 'rates' })}>نسب الآجل</button>}
+            {a.isManager && <button onClick={() => setDialog({ type: 'rates' })}>نسب الآجل والعمولة</button>}
           </div>
           <input type="search" placeholder="الاسم أو رقم التليفون" aria-label="بحث في العملاء" value={search} onChange={(e) => setSearch(e.target.value)} />
           <div className="picklist" style={{ marginTop: 12 }}>

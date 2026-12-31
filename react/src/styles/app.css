@@ -996,3 +996,10 @@ div.job-card { display: grid; }
   .desk-row > * { margin-inline: 8px; }
   .desk-row .desk-info { margin-inline: 0; }
 }
+
+/* ---------- العمولة ---------- */
+.commission { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
+.commission > svg { flex: none; color: var(--muted); }
+.commission .grow { flex: 1; min-width: 0; }
+.commission span, .commission small { display: block; color: var(--muted); font-size: .88rem; }
+.commission b { font-size: 1.1rem; }

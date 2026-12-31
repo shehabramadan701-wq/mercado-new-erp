@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { useApp } from '../../data/AppContext'
 import { FormModal, NumberField, Pill, Select } from '../../components/ui'
+import { COMMISSION_BASES, commissionSetup, saveCommissionSetup } from '../../logic/commission'
 import { CREDIT_DAYS, CREDIT_RATES, creditFor, creditLabel, creditRates, saveClientTerms, saveCreditRates } from '../../logic/credit'
 
 export function CreditPill({ credit }) {
@@ -50,14 +51,19 @@ export function TermsForm({ name, terms, onClose }) {
 export function CreditRatesForm({ onClose }) {
   const { data, a, commit } = useApp()
   const all = creditRates(data)
+  const setup = commissionSetup(data)
   const field = (k, label) => <NumberField key={k} label={label} name={'r' + k} max={100} required defaultValue={all[k]} />
   return (
-    <FormModal title="نسب الآجل" onClose={onClose} onSubmit={(f) => commit((d) => saveCreditRates(d, a, f), 'تم حفظ النسب')}>
+    <FormModal title="نسب الآجل والعمولة" onClose={onClose} onSubmit={(f) => commit((d) => { saveCreditRates(d, a, f); saveCommissionSetup(d, a, f) }, 'تم حفظ النسب')}>
       <p className="full muted">نسبة العميل = نسبة المدة + النسب اللي تختارها له. التعديل بيمشي على العروض والفواتير الجديدة بس.</p>
       <h3 className="full">نسبة كل مدة %</h3>
       {CREDIT_DAYS.map((n) => field(n, n + ' يوم'))}
       <h3 className="full">نسب بتتجمع على المدة %</h3>
       {CREDIT_RATES.map((k) => field(k, k))}
+      <h3 className="full">العمولة</h3>
+      <NumberField label="الداخلية (ثابتة) %" name="internal" max={100} defaultValue={setup.internal || ''} />
+      <Select label="العمولة بتتحسب من" name="base" options={Object.entries(COMMISSION_BASES).map(([value, label]) => ({ value, label }))} defaultValue={setup.base} />
+      <p className="full muted">الخارجية بتختار نسبتها على كل شغلانة لوحدها. أي تغيير هنا بيمشي على الشغل اللي هتحدد عمولته بعد كده.</p>
     </FormModal>
   )
 }

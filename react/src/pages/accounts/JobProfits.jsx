@@ -51,10 +51,10 @@ export default function JobProfits({ period: fixed }) {
           </select>
         </div>
         <Table
-          head={['الأمر', 'الشغلانة', 'البيع', 'الخامات', 'العمالة والتشغيل', 'النثريات', 'الإعادة', 'المكسب', '']}
+          head={['الأمر', 'الشغلانة', 'البيع', 'الخامات', 'العمالة والتشغيل', 'النثريات', 'العمولة', 'الإعادة', 'المكسب', '']}
           empty="مفيش شغل بالاختيار ده."
           rows={list.filter((p) => !state || p.state === state).map((p) => [
-            p.job.code, <span className="item-name"><b>{p.job.title}</b><br /><small className="muted">{p.job.client}</small></span>, money(p.revenue), money(p.materials), money(p.labor + p.operating), money(p.spent), money(p.rework),
+            p.job.code, <span className="item-name"><b>{p.job.title}</b><br /><small className="muted">{p.job.client}</small></span>, money(p.revenue), money(p.materials), money(p.labor + p.operating), money(p.spent), money(p.commission), money(p.rework),
             <b className={p.profit < 0 ? 'text-bad' : 'text-ok'}><bdi dir="ltr">{money(p.profit)}</bdi><br /><ProfitBadge p={p} /></b>, <button className="sm" onClick={() => setOpen(p.job.id)}>الحساب</button>,
           ])}
         />
