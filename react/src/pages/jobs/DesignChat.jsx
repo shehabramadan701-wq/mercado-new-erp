@@ -1,7 +1,7 @@
 // تاب التصميم: المطلوب من العميل وشغل المصمم بيترفعوا لوحدهم، والشات للاستفسارات بس
 // كله بين الأكاونت مانجر والمصمم اللي ماسك الشغل، والمدير يقدر يكتب في الشات
 import { useEffect, useRef, useState } from 'react'
-import { Check as Tick, CheckCheck, Download, FileText, Image, Lightbulb, Lock, Mic, Paperclip, PenTool, Plus, Send, Sparkles, StickyNote, Trash2, X } from 'lucide-react'
+import { Check as Tick, CheckCheck, Download, FileText, Image, Lightbulb, Lock, Mic, Paperclip, PenTool, Plus, Send, ShieldCheck, Sparkles, StickyNote, Trash2, X } from 'lucide-react'
 import { useApp } from '../../data/AppContext'
 import { FormModal, Modal, Tabs, TextArea } from '../../components/ui'
 import { showError } from '../../components/ErrorAlert'
@@ -182,8 +182,8 @@ export function ChatList({ chat, mine, nameOf, seen, empty, extra }) {
         const only = m.files.length > 0 && !m.text && m.files.every(isPicture)
         return [
           date !== (k && localDay(chat[k - 1].at)) && <span key={'d' + m.id} className="chat-day">{dayName(date)}</span>,
-          <article key={m.id} className={(mine(m) ? 'mine' : '') + (k && mine(chat[k - 1]) === mine(m) && date === localDay(chat[k - 1].at) ? ' next' : '') + (only ? ' only-pic' : '')}>
-            {m.by !== a.user && (a.isManager || m.role === 'manager') && <b className="chat-name">{nameOf(m.by)}</b>}
+          <article key={m.id} className={(mine(m) ? 'mine' : '') + (k && mine(chat[k - 1]) === mine(m) && date === localDay(chat[k - 1].at) ? ' next' : '') + (only ? ' only-pic' : '') + (m.role === 'manager' ? ' boss' : '')}>
+            {m.role === 'manager' ? <b className="chat-name"><ShieldCheck size={16} /> {m.by === a.user ? 'أنت · المدير' : 'المدير'}</b> : a.isManager && <b className="chat-name">{nameOf(m.by)}</b>}
             {extra?.(m)}
             {m.files.length > 0 && <div className="chat-files">{m.files.map((f) => <ChatFile key={f.id} file={f} />)}</div>}
             {m.text && <p dir="auto">{m.text}</p>}

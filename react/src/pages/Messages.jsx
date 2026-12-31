@@ -32,7 +32,7 @@ function Room({ name, title, onBack }) {
       <div className="card-head">
         {onBack && <button type="button" className="chat-back" onClick={onBack} aria-label="رجوع للأسماء"><ArrowRight size={20} /></button>}
         <h2>{title}</h2>
-        <span className="muted"><Lock size={15} /> {role === 'manager' ? 'رسالتك هتوصل للاتنين' : 'خاص بينكم'}</span>
+        <span className="muted"><Lock size={15} /> {role === 'manager' ? 'رسالتك هتوصل للاتنين' : 'بينكم، والمدير معاكم'}</span>
       </div>
       <ChatList chat={chat} mine={(m) => m.role === role} nameOf={nameOf} seen={(m) => inboxSeen(data, m)} extra={link} empty="اكتب رسالة أو سجّل ريكورد." />
       {about && <p className="chat-about">بخصوص <b>{about.code} · {about.title}</b><button type="button" onClick={drop} aria-label="شيل الشغلانة"><X size={16} /></button></p>}

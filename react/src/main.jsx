@@ -6,6 +6,7 @@ import '@fontsource/ibm-plex-sans-arabic/500.css'
 import '@fontsource/ibm-plex-sans-arabic/700.css'
 import './styles/app.css'
 import App from './App.jsx'
+import { keepFresh } from './components/freshVersion'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
@@ -14,3 +15,5 @@ createRoot(document.getElementById('root')).render(
     </HashRouter>
   </StrictMode>,
 )
+
+keepFresh()

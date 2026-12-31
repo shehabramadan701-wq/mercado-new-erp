@@ -815,6 +815,8 @@ div.job-card { display: grid; }
 .chat-list article > small { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); font-size: .72rem; white-space: nowrap; }
 .chat-list .chat-files, .chat-name { flex-basis: 100%; }
 .chat-name { color: var(--info); font-size: .82rem; }
+.chat-list article.boss { border: 2px solid var(--brand); }
+.boss .chat-name { display: flex; align-items: center; gap: 5px; color: var(--brand-text); font-size: .92rem; }
 .chat-list article.only-pic { padding: 4px; }
 .chat-list .seen { color: var(--seen); }
 .chat-list .chat-pic img { width: 200px; height: 170px; }
