@@ -22,6 +22,7 @@ export const mainStore = {
     teamNames()
     priceFlow()
     workshopName()
+    simpleTerms()
   },
 }
 export const showroomStore = { ...showroom, replace(next) { showroom.replace(next); showroomNames() } }
@@ -78,8 +79,8 @@ function officeFlow() {
       if (!inDept) j.waiting = 'dept'
       else if (!j.history.some((h) => h.text === 'استلم الشغل · ' + j.stage)) log(j, j.owner, 'استلم الشغل · ' + j.stage)
     }
-    d.creditRates ??= { 30: 3, 60: 6, 90: 9, 120: 12, A: 1, B: 2, C: 3, D: 4 }
-    const terms = { 'شركة المدار للكابلات': { type: 'credit', days: 60, rates: ['A', 'B'] }, 'شركة النخبة للصناعات': { type: 'credit', days: 30, rates: ['A'] } }
+    d.creditRates ??= { 30: 3, 60: 6, 90: 9, 120: 12 }
+    const terms = { 'شركة المدار للكابلات': { type: 'credit', days: 60 }, 'شركة النخبة للصناعات': { type: 'credit', days: 30 } }
     for (const c of d.contacts) c.terms ??= terms[c.name]
   }
   try { main.replace(d) } catch { /* مفيش مساحة: البيانات زي ما هي */ }
@@ -228,6 +229,22 @@ function workshopName() {
   try { main.replace({ ...walk(d), workshopName: true }) } catch { return /* مفيش مساحة: البيانات زي ما هي */ }
   if (getUser() === OLD_USER) setUser(name)
 }
+// مرة واحدة: نسب A B C D اتشالت من الآجل، والعمولة بقت خارجية وداخلية كل واحدة لوحدها. العروض والفواتير القديمة أسعارها زي ما هي
+function simpleTerms() {
+  if (main.get().simpleTerms) return
+  const d = structuredClone(main.get())
+  d.simpleTerms = true
+  for (const k of ['A', 'B', 'C', 'D']) delete d.creditRates?.[k]
+  for (const c of d.contacts) delete c.terms?.rates
+  delete d.commission
+  for (const j of d.jobs) {
+    const c = j.commission
+    if (!c?.kind) continue
+    if (c.kind === 'none') delete j.commission
+    else j.commission = { [c.kind]: { percent: c.percent || 0, ...(c.amount && { amount: c.amount }), by: c.by, at: c.at } }
+  }
+  try { main.replace(d) } catch { /* مفيش مساحة: البيانات زي ما هي */ }
+}
 function showroomNames() {
   if (showroom.get().teamNames) return
   try { showroom.replace({ ...renameStaff(structuredClone(showroom.get())), teamNames: true }) } catch { /* مفيش مساحة: البيانات زي ما هي */ }
@@ -242,4 +259,5 @@ export const setUser = (name) => (name ? localStorage.setItem(USER_KEY, name) : 
 teamNames() // قبل priceFlow، وبعد تعريف المستخدم الحالي لأنها بتغيّر اسمه
 priceFlow()
 workshopName()
+simpleTerms()
 showroomNames()

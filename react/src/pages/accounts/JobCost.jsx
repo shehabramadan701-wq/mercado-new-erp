@@ -86,7 +86,6 @@ export default function JobCost({ j }) {
           <div key={k}><span>{k}</span><b>{bookMoney(v)}</b></div>
         ))}
       </div>
-      <Commission j={j} value={p.commission} revenue={p.revenue} />
       <div className="actions">
         {open && <Can k="orderPricing"><button onClick={() => setDialog('pricing')}>سعر وتكلفة الأصناف</button></Can>}
         {open && <Can k="operatingAdd"><button onClick={() => setDialog(hasRates ? 'add' : 'settings')}>+ إيجار أو كهرباء أو تشغيل</button></Can>}
@@ -104,6 +103,7 @@ export default function JobCost({ j }) {
         <Table empty="مفيش تكاليف تشغيل مسجلة." head={['البند', 'الوقت / الكمية', 'الأفراد', 'التكلفة', 'التاريخ', 'البيان']} rows={rows.map((r) => [r.name, r.units, r.multiplier, money(r.total), r.date, r.note])} />
         {a.any(['fixedAdd', 'fixedEdit']) && <button onClick={() => setDialog('settings')}>إعداد بنود المصاريف</button>}
       </details>}
+      <Commission j={j} values={p.commissions} />
       <div className="row" style={{ marginTop: 14 }}>
         {open ? (j.stage === DONE
           ? <button className="primary" onClick={() => save((d) => closeAccount(d, a, j.id), 'اتقفل حساب الشغلانة')}><Lock size={18} /> تقفيل حساب الشغلانة</button>

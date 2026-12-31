@@ -1,8 +1,7 @@
 // أول صفحة في الحسابات: 4 حاجات مطلوبة، يدوس على واحدة تفتح قايمتها، وكل سطر ليه زرار واحد. الدوسة على السطر نفسه بتفتح التفاصيل
 import { useState } from 'react'
-import { Banknote, Check as Tick, CircleCheckBig, LockKeyhole, ReceiptText, Tag, X } from 'lucide-react'
+import { Banknote, Check, CircleCheckBig, LockKeyhole, ReceiptText, Tag } from 'lucide-react'
 import { useApp } from '../../data/AppContext'
-import { usePage } from '../../components/ui'
 import { bookMoney, total } from '../../logic/books'
 import { deskWork } from '../../logic/desk'
 import { jobRevenue } from '../../logic/reports'
@@ -16,26 +15,7 @@ import { RequestDetail } from '../requests/Requests'
 import { useKept, useOpenJob } from '../../components/navigation'
 import { CollectionDetail, InvoiceForm } from './Collections'
 import { ExpenseForm } from './Expenses'
-
-function Row({ title, sub, checks, value, note, tone = 'info', onOpen, action, onAction }) {
-  return (
-    <div className="desk-row">
-      <button className="desk-info" onClick={onOpen} title="التفاصيل">
-        <b>{title}</b>
-        <small>{sub}</small>
-        {checks && <span className="desk-checks">{checks.map(([label, ok]) => <span key={label} className={ok ? '' : 'no'}>{ok ? <Tick size={15} /> : <X size={15} />} {label}</span>)}</span>}
-      </button>
-      <strong>{value !== undefined && bookMoney(value)}</strong>
-      <span className={'badge ' + tone}>{note}</span>
-      {action && <button className="primary" onClick={onAction}>{action}</button>}
-    </div>
-  )
-}
-
-function List({ rows, children }) {
-  const { shown, pager } = usePage(rows, 8)
-  return <>{shown.map(children)}{pager}</>
-}
+import { List, Row } from './Rows'
 
 const money = (n) => bookMoney(Math.round(n))
 
@@ -90,7 +70,7 @@ export default function AccountsDesk() {
           <button key={k} className={work[k].length ? tone : 'ok'} aria-pressed={k === key} onClick={() => setPicked(k)}>
             <i><Icon size={22} /></i>
             <span><b>{label}</b><small>{work[k].length ? note : none}</small></span>
-            <strong>{work[k].length || <Tick size={26} />}</strong>
+            <strong>{work[k].length || <Check size={26} />}</strong>
           </button>
         ))}
       </div>

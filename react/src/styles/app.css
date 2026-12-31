@@ -998,11 +998,30 @@ div.job-card { display: grid; }
 }
 
 /* ---------- العمولة ---------- */
-.commission { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
-.commission > svg { flex: none; color: var(--muted); }
-.commission .grow { flex: 1; min-width: 0; }
-.commission span, .commission small { display: block; color: var(--muted); font-size: .88rem; }
-.commission b { font-size: 1.1rem; }
-.commission-kinds { display: grid; gap: 8px; }
-.commission-kinds .choice { justify-content: flex-start; padding: 8px 14px; }
-.commission-kinds small { display: block; color: var(--muted); font-weight: 400; }
+.commission { margin-top: 18px; padding: 4px 16px 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
+.commission h3 { margin: 10px 0 4px; }
+.commission-line { display: grid; grid-template-columns: minmax(0, 1fr) 120px 120px; align-items: center; gap: 12px; min-height: 60px; }
+.commission-line + .commission-line { border-top: 1px solid var(--line); }
+.commission-line small { display: block; color: var(--muted); }
+.commission-line svg { justify-self: center; color: var(--muted); }
+.commission-line strong { text-align: end; white-space: nowrap; }
+@media (max-width: 720px) { .commission-line { grid-template-columns: minmax(0, 1fr) 96px auto; gap: 10px; } }
+
+/* ---------- صفحة العميل ---------- */
+.client-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.client-head h2 { margin: 0; }
+.client-head .sm { margin-inline-start: auto; }
+.client-contact { margin: 6px 0 16px; color: var(--muted); }
+.client-money { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 16px; border-radius: var(--radius); background: var(--bg); }
+.client-money > div { padding: 14px 18px; }
+.client-money > div + div { border-inline-start: 1px solid var(--line); }
+.client-money span, .client-money small { display: block; color: var(--muted); font-size: .9rem; }
+.client-money strong { display: block; margin-top: 4px; font-size: 1.3rem; }
+.client-money .text-bad { color: var(--bad); }
+.desk-row.plain { grid-template-columns: minmax(0, 1fr) 120px 170px; }
+.client-more { margin-top: 14px; border-top: 1px solid var(--line); }
+@media (max-width: 720px) {
+  .client-money > div { padding: 10px; }
+  .client-money strong { font-size: 1rem; }
+  .desk-row.plain { grid-template-columns: 1fr auto; }
+}

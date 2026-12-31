@@ -247,8 +247,6 @@ export function companyDocuments(d, name) {
     invoices: jobs.flatMap((j) => docs(j, (doc) => doc.type?.startsWith('فاتورة'))),
   }
 }
-export const CLIENT_TABS = { requests: 'الطلبات', quotes: 'عروض الأسعار', jobs: 'أوامر الشغل', orders: 'أوامر شراء PO', invoices: 'الفواتير' }
-export const JOB_FILTERS = { all: 'كل أوامر الشغل', open: 'مفتوحة', closed: 'مقفلة / مسلّمة', changed: 'القيمة اتعدلت' }
 export const filterEntries = (entries, month = '', person = '') => entries.filter((e) => (!month || monthOf(e.date) === month) && (!person || e.person === person))
 
 export function saveCustomer(d, a, oldName, f) {
@@ -267,12 +265,6 @@ export function savePerson(d, a, company, id, f) {
   else list.push({ ...f, id: newId() })
 }
 
-export function addCompanyMonth(d, a, company, month) {
-  check(a.can('monthAdd') && isMonth(month), 'اختار شهر وسنة')
-  const c = ensureCompany(d, company)
-  c.months ??= []
-  if (!c.months.includes(month)) c.months.push(month)
-}
 
 export function addPurchaseOrder(d, a, company, f) {
   const jobs = d.jobs.filter((j) => j.client === company)

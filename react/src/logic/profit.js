@@ -3,7 +3,7 @@ import { DONE, extras, ledgerSum, log } from './jobs'
 import { cents, books, jobRevenue, timeCost } from './reports'
 import { jobOf, orderRework, total } from './books'
 import { check, day } from './util'
-import { commissionValue } from './commission'
+import { commissionValues } from './commission'
 
 const ALL = { canPrivateExpenses: () => true } // العمولة رقم واحد عند الكل، حتى لو فيه مصاريف المدير بس اللي بيشوفها
 // مصروف اتسجل على طلب قبل ما يتفتح له أمر (زي أوبر المعاينة) بيتحسب على الأمر بتاعه
@@ -22,11 +22,12 @@ export function jobProfit(d, j, a) {
   const revenue = cents(jobRevenue(j))
   const own = materials + extra + labor + operating + rework
   const hidden = j.commission ? total(expensesOf(d, j, ALL), (e) => e.value) - total(expensesOf(d, j, a), (e) => e.value) : 0
-  const commission = commissionValue(j, revenue, own + spent + hidden)
+  const commissions = commissionValues(j, revenue, own + spent + hidden)
+  const commission = cents(commissions.in + commissions.out)
   const cost = cents(own + spent + commission)
   const profit = cents(revenue - cost)
   return {
-    job: j, revenue, cost, profit, labor, operating, spent, rework, commission, materials: cents(materials + extra),
+    job: j, revenue, cost, profit, labor, operating, spent, rework, commission, commissions, materials: cents(materials + extra),
     margin: revenue ? Math.round((100 * profit) / revenue) : 0,
     state: !revenue ? 'none' : profit < 0 ? 'loss' : 'win',
     missing: (j.items || []).filter((i) => !i.unitCost).map((i) => i.name), // من غيرها الربح بيبان أعلى من الحقيقة

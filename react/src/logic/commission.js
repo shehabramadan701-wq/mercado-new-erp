@@ -1,44 +1,28 @@
-// العمولة: فلوس صاحب الشركة بيدفعها أحيانًا على شغلانة، وبتختلف من شغلانة لشغلانة. اللي مالهاش عمولة مفيش عليها حاجة
-// المدير بس اللي بيكتبها ويعدّلها. الحسابات بتشوف مبلغها من غير النوع ولا النسبة ولا لمين
-// j.commission: {kind: in | out, percent أو amount, base, to, by, at}. النسبة بتتحفظ على الشغلانة، فتغيير الإعداد مش بيغيّر القديم
+// عمولة الشغلانة نوعين، وممكن يبقوا مع بعض أو مفيش خالص:
+// out خارجية: 10% لحد 90% من إجمالي الفاتورة (أو العرض لو لسه مفيش فاتورة)، بتختارها الحسابات أو المدير
+// in داخلية: 1.5% أو 2% من صافي الربح بعد كل التكاليف والخارجية، بيحددها المدير بس، والحسابات بتشوف مبلغها من غير تفاصيل
+// j.commission: {in: {percent, by, at}, out: {percent أو amount, by, at}}
 import { log } from './jobs'
 import { cents } from './reports'
-import { jobOf } from './books'
+import { openAccount, jobOf } from './books'
 import { check, day } from './util'
 
-export const COMMISSION_KINDS = { in: 'داخلية', out: 'خارجية' }
-export const OUT_PERCENTS = Array.from({ length: 17 }, (_, k) => 10 + k * 5) // 10% لحد 90%
-export const internalRate = (d) => d.commission?.internal || 0
+export const COMMISSION_PERCENTS = { in: [1.5, 2], out: Array.from({ length: 17 }, (_, k) => 10 + k * 5) }
 
-// النسبة من سعر البيع. (base = profit: عمولات اتسجلت قبل كده من المكسب، وبتفضل زي ما هي)
-export function commissionValue(j, revenue, cost) {
-  const c = j.commission
-  if (!c) return 0
-  if (c.amount) return c.amount
-  return cents((Math.max(0, c.base === 'profit' ? revenue - cost : revenue) * (c.percent || 0)) / 100)
+export function commissionValues(j, revenue, cost) {
+  const { in: inside, out } = j.commission || {}
+  const external = out ? out.amount || cents((Math.max(0, revenue) * out.percent) / 100) : 0
+  return { out: external, in: inside ? cents((Math.max(0, revenue - cost - external) * inside.percent) / 100) : 0 }
 }
 
-export function saveCommission(d, a, jobId, f) {
-  check(a.isManager, 'العمولة بيحددها المدير بس')
+export const canCommission = (a, j, kind) => a.isManager || (kind === 'out' && a.accounting() && !j.closing)
+
+export function saveCommission(d, a, jobId, kind, percent) {
   const j = jobOf(d, jobId)
-  if (f.kind === 'none') {
-    if (j.commission) log(j, a.user, 'شال عمولة الشغلانة')
-    delete j.commission
-    return
-  }
-  check(COMMISSION_KINDS[f.kind], 'اختار نوع العمولة')
-  if (f.kind === 'in' && f.internal) saveInternalRate(d, a, f.internal)
-  const amount = f.kind === 'out' && f.percent === 'amount' ? cents(Number(f.amount)) : 0
-  const percent = f.kind === 'in' ? internalRate(d) : amount ? 0 : Number(f.percent)
-  check(f.kind !== 'in' || percent > 0, 'اكتب نسبة العمولة الداخلية')
-  check(f.kind !== 'out' || amount > 0 || OUT_PERCENTS.includes(percent), 'اختار النسبة أو اكتب المبلغ')
-  j.commission = { kind: f.kind, percent, amount, base: 'sale', to: f.to || '', by: a.user, at: day() }
-  log(j, a.user, 'سجّل عمولة على الشغلانة') // السجل بيشوفه غير المدير، فمن غير تفاصيل
-}
-
-export function saveInternalRate(d, a, value) {
-  check(a.isManager, 'العمولة بيحددها المدير بس')
-  const internal = Number(value) || 0
-  check(internal >= 0 && internal <= 100, 'النسبة لازم تكون من 0 لـ 100')
-  d.commission = { internal }
+  if (!a.isManager) openAccount(j)
+  check(canCommission(a, j, kind), 'العمولة دي بيحددها المدير بس')
+  check(!percent || COMMISSION_PERCENTS[kind].includes(percent), 'اختار نسبة من القايمة')
+  j.commission = { ...j.commission, [kind]: percent ? { percent, by: a.user, at: day() } : undefined }
+  if (!j.commission.in && !j.commission.out) delete j.commission
+  log(j, a.user, 'عدّل عمولة الشغلانة') // السجل بيشوفه غير المدير، فمن غير تفاصيل
 }

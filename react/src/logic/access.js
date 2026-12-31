@@ -71,10 +71,9 @@ export const GRANT_GROUPS = [
   { id: 'invoices', title: 'الحسابات · الفواتير والعملاء', hint: 'ملفات الشركات · الفواتير · التحصيل', open: 'accountsAccess', rights: {
     clientAdd: 'إضافة شركة أو عميل',
     clientEdit: 'تعديل بيانات الشركة',
-    clientTerms: 'تحديد العميل كاش ولا آجل ومدته ونسبه',
+    clientTerms: 'تحديد العميل كاش ولا آجل ومدته',
     personAdd: 'إضافة مسؤول تواصل',
     personEdit: 'تعديل مسؤول تواصل',
-    monthAdd: 'إضافة شهر في ملف الشركة',
     poAdd: 'إضافة أمر شراء PO',
     docAdd: 'إضافة مستند على أمر الشغل',
     invoiceAdd: 'إضافة فاتورة عميل',

@@ -39,7 +39,7 @@ export function InvoiceForm({ jobs, onClose }) {
   let preview
   try {
     const p = invoicePrice(base, available.filter((c) => picked.includes(c.id)), raise ? mode : 'amount', raise ? increase || 0 : 0, credit)
-    preview = [p.credit > 0 && 'نسبة الآجل ' + money(p.credit) + ' ج.م', credit.percent > 0 && credit.included && 'سعر الأمر فيه نسبة الآجل', 'إجمالي الفاتورة ' + money(p.value) + ' ج.م'].filter(Boolean).join(' · ')
+    preview = [a.isManager && p.credit > 0 && 'نسبة الآجل ' + money(p.credit) + ' ج.م', a.isManager && credit.percent > 0 && credit.included && 'سعر الأمر فيه نسبة الآجل', 'إجمالي الفاتورة ' + money(p.value) + ' ج.م'].filter(Boolean).join(' · ')
   } catch (e) {
     preview = e.message
   }

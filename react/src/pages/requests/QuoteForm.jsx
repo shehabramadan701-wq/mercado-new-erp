@@ -30,7 +30,7 @@ export default function QuoteForm({ requestId, onClose, onEditItems, onDone }) {
   )
   const [fees, setFees] = useState([])
   const [valid, setValid] = useState(day(14))
-  const [terms, setTerms] = useState(() => last?.terms || creditLabel({ ...clientCredit(data, r.client), rates: [] }))
+  const [terms, setTerms] = useState(() => last?.terms || creditLabel(clientCredit(data, r.client)))
   const [labor, setLabor] = useState({ key: '', hours: 1 })
 
   if (!a.canQuote()) {
@@ -191,7 +191,7 @@ export default function QuoteForm({ requestId, onClose, onEditItems, onDone }) {
         </div>
         <div className="notice credit-sum">
           <CreditPill credit={credit} />
-          {credit.percent > 0 && <span>{money(before)} + نسبة الآجل {money(total - before)}</span>}
+          {a.isManager && credit.percent > 0 && <span>{money(before)} + نسبة الآجل {money(total - before)}</span>}
           <b>إجمالي عرض العميل {money(total)} جنيه</b>
         </div>
         <div className="modal-foot">
