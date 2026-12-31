@@ -1003,3 +1003,6 @@ div.job-card { display: grid; }
 .commission .grow { flex: 1; min-width: 0; }
 .commission span, .commission small { display: block; color: var(--muted); font-size: .88rem; }
 .commission b { font-size: 1.1rem; }
+.commission-kinds { display: grid; gap: 8px; }
+.commission-kinds .choice { justify-content: flex-start; padding: 8px 14px; }
+.commission-kinds small { display: block; color: var(--muted); font-weight: 400; }

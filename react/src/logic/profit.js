@@ -37,13 +37,12 @@ export const PROFIT_STATES = { win: 'كسبانة', loss: 'خسرانة', none: 
 export const PROFIT_TONES = { win: 'ok', loss: 'bad', none: 'warn' }
 
 // ---------------- تقفيل حساب الشغلانة ----------------
-export const jobCommission = (d, j) => (j.commission?.percent ? jobProfit(d, j, ALL).commission : 0)
+export const jobCommission = (d, j) => (j.commission ? jobProfit(d, j, ALL).commission : 0)
 
 export function closeAccount(d, a, jobId) {
   const j = jobOf(d, jobId)
   check(a.accounting() && j.stage === DONE && !j.closing, 'التقفيل بعد ما الشغل يتسلّم للعميل')
-  check(!a.isManager || j.commission, 'حدد عمولة الشغلانة الأول')
-  j.closing = { date: day(), by: a.user, ...(!j.commission && { noCommission: true }) }
+  j.closing = { date: day(), by: a.user }
   log(j, a.user, 'تقفيل حساب الشغلانة')
 }
 

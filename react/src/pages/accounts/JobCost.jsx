@@ -86,7 +86,7 @@ export default function JobCost({ j }) {
           <div key={k}><span>{k}</span><b>{bookMoney(v)}</b></div>
         ))}
       </div>
-      <Commission j={j} value={p.commission} />
+      <Commission j={j} value={p.commission} revenue={p.revenue} />
       <div className="actions">
         {open && <Can k="orderPricing"><button onClick={() => setDialog('pricing')}>سعر وتكلفة الأصناف</button></Can>}
         {open && <Can k="operatingAdd"><button onClick={() => setDialog(hasRates ? 'add' : 'settings')}>+ إيجار أو كهرباء أو تشغيل</button></Can>}
