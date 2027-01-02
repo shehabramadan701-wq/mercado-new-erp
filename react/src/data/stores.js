@@ -14,7 +14,7 @@ const showroom = createStore(SHOWROOM_KEY, sampleShowroom, upgradeShowroom)
 export const mainStore = {
   ...main,
   replace(next) {
-    main.replace({ ...next, startFresh: true })
+    main.replace({ ...next, startFresh: true, companies: true })
     absorbBoard() // نسخة احتياطية من قبل ضم اللوحة
     sampleWaiting()
     officeFlow()
@@ -265,6 +265,18 @@ showroomNames()
 
 // مرة واحدة: السيستم بدأ فاضي للتجربة، والمعرض فيه صنفين بس. اللي كان موجود بيتحفظ الأول على الجهاز، ولو ماتحفظش مفيش حاجة بتتمسح
 export async function startFresh() {
+  await clearOnce()
+  const d = main.get()
+  // مرة واحدة: بيانات الـ10 شركات بتنزل لو السيستم فاضي. لو فيه شغل متسجل مفيش حاجة بتتغير
+  if (!d.startFresh || d.companies || d.jobs.length || d.requests.length || d.contacts.length || d.materials.length || d.services.length) return
+  try { mainStore.replace(await companiesData()) } catch (e) { console.error('تعذر تحميل بيانات الشركات', e) }
+}
+export async function companiesData() {
+  const res = await fetch(import.meta.env.BASE_URL + 'data/companies.json', { signal: AbortSignal.timeout(20000) })
+  if (!res.ok) throw new Error('تعذر تحميل بيانات الشركات')
+  return res.json()
+}
+async function clearOnce() {
   if (main.get().startFresh) return
   try {
     await putFile(OLD_COPY, new Blob([JSON.stringify({ main: main.get(), showroom: showroom.get() })], { type: 'application/json' }))

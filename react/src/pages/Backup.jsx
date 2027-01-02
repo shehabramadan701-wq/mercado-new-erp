@@ -2,10 +2,10 @@
 import { useEffect, useState } from 'react'
 import { useApp } from '../data/AppContext'
 import { Card } from '../components/ui'
-import { forgetOldBoard, showroomStore } from '../data/stores'
+import { companiesData, forgetOldBoard, showroomStore } from '../data/stores'
 import { upgradeBoard } from '../data/boardSeed'
 import { mergeBoard } from '../logic/mergeBoard'
-import { clearedMain, emptyShowroom, sampleMain, sampleShowroom } from '../data/seed'
+import { clearedMain, emptyShowroom, sampleShowroom } from '../data/seed'
 import { chatFiles } from '../logic/chat'
 import { OLD_COPY, getFile, pruneFiles, putFile } from '../data/files'
 import { day, download } from '../logic/util'
@@ -74,13 +74,16 @@ export default function Backup() {
     }
   }
 
-  async function reset(target, empty, label) {
+  async function reset(target, empty, label, done = 'تم مسح البيانات') {
     if (!(await askConfirm('هيتم مسح كل بيانات ' + label + ' والبدء من جديد. صدّرت نسخة احتياطية الأول؟', { title: 'مسح كل البيانات؟', ok: 'امسح' }))) return
     if (window.prompt('اكتب كلمة: مسح') !== 'مسح') return
-    if (target === store) forgetOldBoard()
-    target.replace(empty(target.get()))
+    try {
+      const next = await empty(target.get())
+      if (target === store) forgetOldBoard()
+      target.replace(next)
+    } catch (err) { return notify(err.message, 'bad') }
     if (target === store) await dropUnused(store.get()).catch(() => {})
-    notify('تم مسح البيانات')
+    notify(done)
   }
 
   return (
@@ -112,7 +115,7 @@ export default function Backup() {
         </>}
         <p className="hint">عايز ترجع للبيانات التجريبية؟ ده بيمسح الموجود ويحط بدله أمثلة في كل الصفحات.</p>
         <div className="actions">
-          <button onClick={() => { reset(store, sampleMain, 'النظام الرئيسي'); }}>تحميل بيانات تجريبية للنظام الرئيسي</button>
+          <button onClick={() => reset(store, companiesData, 'النظام الرئيسي', 'بيانات الشركات نزلت')}>تحميل بيانات الـ10 شركات</button>
           <button onClick={() => reset(showroomStore, sampleShowroom, 'المعرض')}>تحميل بيانات تجريبية للمعرض</button>
         </div>
       </Card>
